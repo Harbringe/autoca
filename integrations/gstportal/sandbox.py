@@ -11,12 +11,13 @@ import datetime
 import json
 import time
 
-from integrations.sandbox_client import SandboxClient, SandboxError
+from integrations.sandbox_client import SandboxClient, SandboxError, provider_error
 
 from .base import GstPortal, PortalError, PortalNotReady, PortalSession, PortalSessionExpired
 
 NOT_READY = {"RET2B1023", "RET2B1016"}
 SESSION_ERRORS = {"AUTH4033", "AUTH403"}
+SOURCE = "primary"  # the taxpayer's own GST portal login (Sandbox also offers "secondary")
 
 
 def _expiry(data: dict) -> datetime.datetime:
@@ -31,7 +32,7 @@ def _check(reply: dict, *, signing_in: bool = False) -> dict:
 
     While signing in there is no session to have ended, so a session-style code is the provider's own refusal and is shown as it is."""
     outer = reply.get("data") or {}
-    error = outer.get("error") or {}
+    error = provider_error(outer)
     code = error.get("error_cd")
     if code in NOT_READY:
         raise PortalNotReady(str(error.get("message") or "The portal has no GSTR-2B for that month yet."))
@@ -47,6 +48,9 @@ class SandboxGstPortal(GstPortal):
         self.client = SandboxClient(api_key, api_secret, base_url, timeout)
 
     def _call(self, *args, **kwargs) -> dict:
+        # The reference calls x-source optional ("primary" by default), but the live service refuses a taxpayer call
+        # without it: "Missing required request parameters: [x-source]" (HTTP 400, seen 2026-11-30).
+        kwargs["headers"] = {"x-source": SOURCE, **(kwargs.get("headers") or {})}
         try:
             return self.client.call(*args, **kwargs)
         except SandboxError as exc:

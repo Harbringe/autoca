@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from integrations.sandbox_client import LIVE_URL, SandboxClient, SandboxError
+from integrations.sandbox_client import LIVE_URL, SandboxClient, SandboxError, provider_error
 
 from .base import GstinLookupError, GstinNotFound, GstinVerifier, TaxpayerDetails
 
@@ -30,11 +30,14 @@ class SandboxGstinVerifier(GstinVerifier):
                 raise GstinNotFound(f"{gstin} is not a valid GSTIN.") from exc
             raise GstinLookupError(str(exc)) from exc
         outer = reply.get("data") or {}
-        error = outer.get("error") or {}
+        error = provider_error(outer)
         if error.get("error_cd") == NOT_FOUND:
             raise GstinNotFound(f"{gstin} is not on the portal.")
         if str(outer.get("status_cd")) != "1" or not isinstance(outer.get("data"), dict):
-            raise GstinLookupError(str(error.get("message") or "The provider gave no details."))
+            if error:
+                code = f" [{error.get('error_cd')}]" if error.get("error_cd") else ""
+                raise GstinLookupError(f"{error.get('message') or 'The provider refused the check.'}{code}")
+            raise GstinLookupError("The provider gave no details.")
         d = outer["data"]
         addr = (d.get("pradr") or {}).get("addr") or {}
         return TaxpayerDetails(

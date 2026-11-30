@@ -66,6 +66,18 @@ def test_search_gstin_no_record_and_invalid_and_failure():
         verifier({"code": 200, "data": {"status_cd": "0", "error": {"error_cd": "X", "message": "boom"}}}).lookup(GSTIN)
 
 
+def test_a_flat_error_from_the_live_service_is_read_not_lost():
+    # Seen live 2026-11-30: data.error_cd and data.message sit directly in data, with no status_cd and no nested error.
+    with pytest.raises(GstinLookupError, match=r"boom \[X1\]"):
+        verifier({"code": 200, "data": {"error_cd": "X1", "message": "boom"}}).lookup(GSTIN)
+    with pytest.raises(GstinNotFound):
+        verifier({"code": 200, "data": {"error_cd": "FO8000", "message": "No records found"}}).lookup(GSTIN)
+    with pytest.raises(PortalError, match="OTP server is down"):
+        portal({"code": 200, "data": {"error_cd": "TEC4001", "message": "OTP server is down"}}).request_otp(GSTIN, "u")
+    with pytest.raises(PortalSessionExpired):
+        portal({"code": 200, "data": {"error_cd": "AUTH4033", "message": "Invalid Session"}}).refresh("T")
+
+
 def test_otp_and_verify_follow_the_reference():
     p = portal({"code": 200, "data": {"status_cd": "1"}},
                {"code": 200, "data": {"status_cd": "1", "access_token": "TOKEN", "session_expiry": 1712947711000}})
@@ -75,6 +87,25 @@ def test_otp_and_verify_follow_the_reference():
     assert otp_call[:2] == ("POST", "/gst/compliance/tax-payer/otp") and otp_call[2]["body"] == {"username": "user@example.com", "gstin": GSTIN}
     assert verify_call[1] == "/gst/compliance/tax-payer/otp/verify" and verify_call[2]["params"] == {"otp": 575757}
     assert session.token == "TOKEN" and session.expires_at.year == 2024
+
+
+def test_every_portal_call_says_its_source():
+    # The live service answers HTTP 400 "Missing required request parameters: [x-source]" without it.
+    ok = {"code": 200, "data": {"status_cd": "1", "access_token": "T", "data": {}}}
+    p = portal(ok, ok, ok, ok)
+    p.request_otp(GSTIN, "u")
+    p.verify_otp(GSTIN, "u", "123456")
+    p.refresh("T")
+    p.fetch_gstr2b("T", 2026, 9)
+    assert [c[2]["headers"] for c in p.client.call.calls] == [{"x-source": "primary"}] * 4
+
+
+def test_the_client_sends_extra_headers_beside_its_own(monkeypatch):
+    client = SandboxClient("key_test_x", "secret_test_x")
+    seen = {}
+    monkeypatch.setattr(client, "_send", lambda method, path, *, headers, body=None, params=None: seen.update(headers) or {})
+    client.call("POST", "/gst/compliance/tax-payer/otp", token="TAXPAYER", headers={"x-source": "primary", "authorization": "spoof"})
+    assert seen == {"x-source": "primary", "authorization": "TAXPAYER", "x-api-key": "key_test_x"}
 
 
 def test_a_refused_otp_and_a_dead_session_are_told_apart():

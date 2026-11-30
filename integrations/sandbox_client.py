@@ -31,6 +31,19 @@ class SandboxError(RuntimeError):
         self.payload = payload or {}
 
 
+def provider_error(outer: dict) -> dict:
+    """The ``{error_cd, message}`` Sandbox put in an answer's ``data``, or ``{}``.
+
+    The reference nests it (``data.error.error_cd``), but live answers also come flat (``data.error_cd``, ``data.message``,
+    with no ``status_cd``); both are read so the provider's own words reach the person."""
+    nested = outer.get("error")
+    if isinstance(nested, dict) and nested:
+        return nested
+    if outer.get("error_cd"):
+        return {"error_cd": outer.get("error_cd"), "message": outer.get("message")}
+    return {}
+
+
 class SandboxClient:
     def __init__(self, api_key: str = "", api_secret: str = "", base_url: str = "", timeout: float = 30.0):
         self.api_key = api_key or ""
@@ -56,10 +69,13 @@ class SandboxClient:
             self._token, self._token_until = token, time.time() + APP_TOKEN_SECONDS
             return token
 
-    def call(self, method: str, path: str, *, token: str | None = None, body: dict | None = None, params: dict | None = None) -> dict:
-        """One call with ``token`` (the taxpayer's) or, by default, the application token."""
-        headers = {"authorization": token or self.app_token(), "x-api-key": self.api_key}
-        return self._send(method, path, headers=headers, body=body, params=params)
+    def call(
+        self, method: str, path: str, *, token: str | None = None, body: dict | None = None, params: dict | None = None,
+        headers: dict | None = None,
+    ) -> dict:
+        """One call with ``token`` (the taxpayer's) or, by default, the application token; ``headers`` adds to the usual ones."""
+        sent = {**(headers or {}), "authorization": token or self.app_token(), "x-api-key": self.api_key}
+        return self._send(method, path, headers=sent, body=body, params=params)
 
     def _send(self, method: str, path: str, *, headers: dict, body: dict | None = None, params: dict | None = None) -> dict:
         if not self.configured:

@@ -1,6 +1,7 @@
 """A small HTTP client for Sandbox (sandbox.co.in), the provider behind the GSTIN check and the GSTR-2B fetch.
 
-Two kinds of token: the *application* token, made from the API key and secret (valid 24 hours, kept in this process), and a
+Two kinds of token: the *application* token, made from the API key and secret (valid 24 hours, kept in the shared cache so every
+process uses the same one -- see ``app_token``), and a
 *taxpayer* token made from the taxpayer's own OTP (valid 6 hours, kept by the caller, never here). Neither is logged and neither
 is a Bearer token -- Sandbox wants it bare in the ``authorization`` header.
 
@@ -10,6 +11,7 @@ live one, by ``base_url``. Standard library only, like the model adapters.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
@@ -29,6 +31,17 @@ class SandboxError(RuntimeError):
         super().__init__(message)
         self.status = status
         self.payload = payload or {}
+
+
+def _shared_cache():
+    """Django's cache (Redis on the server, shared by every process), or None outside a configured Django."""
+    try:
+        from django.core.cache import cache
+
+        cache.get("sandbox-cache-probe")
+        return cache
+    except Exception:  # noqa: BLE001 -- no Django or no cache: fall back to this process's own memory
+        return None
 
 
 def provider_error(outer: dict) -> dict:
@@ -58,15 +71,32 @@ class SandboxClient:
     def configured(self) -> bool:
         return bool(self.api_key and self.api_secret)
 
+    def _cache_key(self) -> str:
+        digest = hashlib.sha256(f"{self.base_url}|{self.api_key}".encode()).hexdigest()[:24]
+        return f"sandbox-app-token:{digest}"
+
     def app_token(self) -> str:
+        """The application token, shared by every process through the cache.
+
+        Sandbox ties a taxpayer's OTP to the application token that asked for it, so the OTP request and its verification must
+        carry the same one. With several server processes each signing in on its own, the verification usually landed in another
+        process and the portal answered "Invalid Session" (seen live 2026-11-30, three gunicorn workers)."""
         with self._lock:
             if self._token and time.time() < self._token_until:
                 return self._token
+            cache, key = _shared_cache(), self._cache_key()
+            shared = cache.get(key) if cache is not None else None
+            if shared:
+                self._token, self._token_until = shared, time.time() + 300  # look again in a while, in case it was renewed
+                return shared
             reply = self._send("POST", "/authenticate", headers={"x-api-key": self.api_key, "x-api-secret": self.api_secret})
             token = (reply.get("data") or {}).get("access_token")
             if not token:
                 raise SandboxError("Sandbox did not give an access token.", payload=reply)
-            self._token, self._token_until = token, time.time() + APP_TOKEN_SECONDS
+            if cache is not None:
+                cache.add(key, token, APP_TOKEN_SECONDS)  # another process may have signed in meanwhile: its token wins
+                token = cache.get(key) or token
+            self._token, self._token_until = token, time.time() + (300 if cache is not None else APP_TOKEN_SECONDS)
             return token
 
     def call(

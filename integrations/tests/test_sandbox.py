@@ -85,8 +85,14 @@ def test_otp_and_verify_follow_the_reference():
     session = p.verify_otp(GSTIN, "user@example.com", "575757")
     otp_call, verify_call = p.client.call.calls
     assert otp_call[:2] == ("POST", "/gst/compliance/tax-payer/otp") and otp_call[2]["body"] == {"username": "user@example.com", "gstin": GSTIN}
-    assert verify_call[1] == "/gst/compliance/tax-payer/otp/verify" and verify_call[2]["params"] == {"otp": 575757}
+    assert verify_call[1] == "/gst/compliance/tax-payer/otp/verify" and verify_call[2]["params"] == {"otp": "575757"}
     assert session.token == "TOKEN" and session.expires_at.year == 2024
+
+
+def test_an_otp_keeps_its_leading_zero():
+    p = portal({"code": 200, "data": {"status_cd": "1", "access_token": "TOKEN"}})
+    p.verify_otp(GSTIN, "u", " 038747 ")
+    assert p.client.call.calls[0][2]["params"] == {"otp": "038747"}
 
 
 def test_every_portal_call_says_its_source():
@@ -106,6 +112,65 @@ def test_the_client_sends_extra_headers_beside_its_own(monkeypatch):
     monkeypatch.setattr(client, "_send", lambda method, path, *, headers, body=None, params=None: seen.update(headers) or {})
     client.call("POST", "/gst/compliance/tax-payer/otp", token="TAXPAYER", headers={"x-source": "primary", "authorization": "spoof"})
     assert seen == {"x-source": "primary", "authorization": "TAXPAYER", "x-api-key": "key_test_x"}
+
+
+class SharedCache:
+    """Stands in for Redis: one store for every 'process'."""
+
+    def __init__(self):
+        self.store = {}
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def add(self, key, value, timeout=None):
+        return self.store.setdefault(key, value) == value
+
+
+def test_every_process_uses_the_same_application_token(monkeypatch):
+    # Sandbox ties an OTP to the application token that asked for it; a second process signing in on its own made the
+    # verification fail with "Invalid Session" (three gunicorn workers on the server).
+    shared = SharedCache()
+    monkeypatch.setattr("integrations.sandbox_client._shared_cache", lambda: shared)
+    issued = iter(["TOKEN-A", "TOKEN-B"])
+    signins = []
+
+    def fake_send(self, method, path, *, headers, body=None, params=None):
+        signins.append(path)
+        return {"data": {"access_token": next(issued)}}
+
+    monkeypatch.setattr(SandboxClient, "_send", fake_send)
+    first, second = SandboxClient("key_live_x", "secret_live_x", "https://api.sandbox.co.in"), SandboxClient("key_live_x", "secret_live_x", "https://api.sandbox.co.in")
+    assert first.app_token() == second.app_token() == "TOKEN-A"
+    assert signins == ["/authenticate"]
+    # A different key or environment does not borrow the token.
+    other = SandboxClient("key_test_x", "secret_test_x", "https://test-api.sandbox.co.in")
+    assert other.app_token() == "TOKEN-B"
+
+
+def test_two_processes_signing_in_at_once_settle_on_one_token(monkeypatch):
+    shared = SharedCache()
+    monkeypatch.setattr("integrations.sandbox_client._shared_cache", lambda: shared)
+    client = SandboxClient("key_live_x", "secret_live_x")
+    shared.store[client._cache_key()] = "WINNER"  # the other process stored its token while this one was signing in
+    real_get = shared.get
+    calls = {"n": 0}
+
+    def get_after_first_miss(key):
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real_get(key)
+
+    shared.get = get_after_first_miss
+    monkeypatch.setattr(SandboxClient, "_send", lambda self, *a, **k: {"data": {"access_token": "LOSER"}})
+    assert client.app_token() == "WINNER"
+
+
+def test_without_a_cache_the_token_is_kept_in_the_process(monkeypatch):
+    monkeypatch.setattr("integrations.sandbox_client._shared_cache", lambda: None)
+    signins = []
+    monkeypatch.setattr(SandboxClient, "_send", lambda self, *a, **k: signins.append(1) or {"data": {"access_token": "T"}})
+    client = SandboxClient("key_live_x", "secret_live_x")
+    assert client.app_token() == client.app_token() == "T" and len(signins) == 1
 
 
 def test_a_refused_otp_and_a_dead_session_are_told_apart():
@@ -135,6 +200,30 @@ def test_gstr2b_comes_back_in_the_shape_the_upload_reads():
     assert out == {"data": inner}
     method, path, kwargs = p.client.call.calls[0]
     assert (method, path, kwargs["token"]) == ("GET", "/gst/compliance/tax-payer/gstrs/gstr-2b/2026/09", "T")
+
+
+def test_gstr2b_as_the_live_service_sends_it_one_level_deeper():
+    # Seen live 2026-12-01: the return sits under data.data.data, beside a chksum, not under data.data as the reference shows.
+    inner = {"gstin": GSTIN, "rtnprd": "092026", "docdata": {"b2b": [{"ctin": "29ABCPE1234F1ZA", "inv": [{"inum": "INV-1"}]}]}}
+    p = portal({"code": 200, "data": {"status_cd": 1, "data": {"data": inner, "chksum": "abc"}}})
+    assert json.loads(p.fetch_gstr2b("T", 2026, 9)) == {"data": inner}
+
+
+def test_a_split_gstr2b_one_level_deeper_is_joined_too(monkeypatch):
+    monkeypatch.setattr("integrations.gstportal.sandbox.time.sleep", lambda s: None)
+    first = {"gstin": GSTIN, "rtnprd": "092026", "docdata": {"b2b": []}}
+    page = lambda ctin: {"code": 200, "data": {"status_cd": 1, "data": {"data": {"docdata": {"b2b": [{"ctin": ctin, "inv": []}]}}}}}  # noqa: E731
+    p = portal({"code": 200, "data": {"status_cd": "3", "data": {"data": {**first, "fc": 2}}}}, page("A"), page("B"))
+    out = json.loads(p.fetch_gstr2b("T", 2026, 9))
+    assert [s["ctin"] for s in out["data"]["docdata"]["b2b"]] == ["A", "B"]
+
+
+def test_a_month_with_no_gstr2b_says_why_in_plain_words():
+    refusal = {"code": 200, "data": {"status_cd": "0", "error": {"error_cd": "RET2B1018", "message": "GSTR2B form is not applicable for given return period"}}}
+    with pytest.raises(PortalNotReady) as caught:
+        portal(refusal).fetch_gstr2b("T", 2026, 10)
+    text = str(caught.value)
+    assert "October 2026" in text and "quarterly" in text
 
 
 def test_a_split_gstr2b_is_joined_page_by_page(monkeypatch):

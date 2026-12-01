@@ -344,7 +344,7 @@ function Steps({
               </p>
               {errors[step.key] ? <InlineError error={errors[step.key]} /> : null}
             </div>
-            <div className="flex flex-wrap gap-2 sm:justify-end">
+            <div className="flex flex-wrap gap-2 sm:max-w-md sm:justify-end">
               {step.key === 'register' && canPrepare && (
                 <>
                   <input ref={registerInput} type="file" className="sr-only" tabIndex={-1} aria-label="Purchase register file" accept={REGISTER_FORMATS.join(',')} onChange={(e) => void picked('register', e.target.files, e.target)} />

@@ -305,9 +305,11 @@ def _other_months(run: ReconRun):
 def reconcile_run(run: ReconRun) -> matching.Reconciliation:
     """Match the run's two datasets and store the verdicts, replacing earlier ones."""
     _require_open(run)
-    if not run.register_rows.exists():
+    # An empty side is a real answer once it has been loaded: books with no purchase bills for the month, or a GSTR-2B in
+    # which no supplier reported anything. Matching then lists everything on the other side as missing from this one.
+    if not (run.register_from_books or run.register_document_id or run.register_rows.exists()):
         raise GstError("Upload the purchase register first.")
-    if not run.portal_rows.exists():
+    if not (run.portal_document_id or run.portal_rows.exists()):
         raise GstError("Upload the GSTR-2B first.")
 
     # A party the client already treats as reverse-charge stays that way here.

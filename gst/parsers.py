@@ -92,8 +92,17 @@ def parse_gstr2b_json(data: bytes) -> ParsedPortal:
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise GstParseError(f"Not a JSON file: {exc.__class__.__name__}") from exc
     body = doc.get("data") if isinstance(doc, dict) else None
-    if not isinstance(body, dict) or "docdata" not in body:
-        raise GstParseError("This does not look like a GSTR-2B download (no data.docdata).")
+    # Saved from the Sandbox API the return sits one level deeper, at data.data, beside a chksum.
+    for _ in range(2):
+        if isinstance(body, dict) and "docdata" not in body and "rtnprd" not in body and isinstance(body.get("data"), dict):
+            body = body["data"]
+    if not isinstance(body, dict) or ("docdata" not in body and "rtnprd" not in body):
+        raise GstParseError(
+            "This does not look like a GSTR-2B download: it has no invoice sections (data.docdata) and no return period. "
+            "Download GSTR-2B as JSON from the portal (Returns > GSTR-2B), not GSTR-2A or GSTR-1."
+        )
+    # A month in which no supplier reported anything comes without docdata: an empty return, not a wrong file.
+    body.setdefault("docdata", {})
     if not isinstance(body["docdata"], dict):
         raise GstParseError("GSTR-2B: data.docdata should be an object of sections.")
 

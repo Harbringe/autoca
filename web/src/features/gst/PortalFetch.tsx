@@ -56,7 +56,9 @@ export function PortalFetch({
         <CloudDownload /> Fetch from the GST portal
       </Button>
       {error && (
-        <p role="alert" className="basis-full text-sm text-destructive sm:text-right">
+        // Capped in width: the steps' button column is sized to its content, and a long portal message would otherwise widen
+        // it until the step's own text is squeezed to a word per line.
+        <p role="alert" className="basis-full text-sm text-destructive sm:ml-auto sm:max-w-md sm:text-right">
           {error}
         </p>
       )}

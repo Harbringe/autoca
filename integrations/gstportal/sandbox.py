@@ -65,9 +65,12 @@ class SandboxGstPortal(GstPortal):
         _check(self._call("POST", "/gst/compliance/tax-payer/otp", body={"username": username, "gstin": gstin}), signing_in=True)
 
     def verify_otp(self, gstin: str, username: str, otp: str) -> PortalSession:
-        if not str(otp).isdigit():
+        otp = str(otp).strip()
+        if not otp.isdigit():
             raise PortalError("The OTP is digits only.")
-        reply = self._call("POST", "/gst/compliance/tax-payer/otp/verify", params={"otp": int(otp)}, body={"username": username, "gstin": gstin})
+        # Sent as text, exactly as typed: as a number an OTP like 038747 lost its leading zero and the portal refused it
+        # with AUTH4033 "Invalid Session" (seen live 2026-11-30). The reference types it as a string.
+        reply = self._call("POST", "/gst/compliance/tax-payer/otp/verify", params={"otp": otp}, body={"username": username, "gstin": gstin})
         data = _check(reply, signing_in=True)
         if not data.get("access_token"):
             raise PortalError("The portal did not start a session.")
@@ -81,15 +84,47 @@ class SandboxGstPortal(GstPortal):
 
     def fetch_gstr2b(self, token: str, year: int, month: int) -> bytes:
         path = f"/gst/compliance/tax-payer/gstrs/gstr-2b/{year}/{month:02d}"
-        first = _check(self._call("GET", path, token=token))
-        body = dict(first.get("data") or {})
+        try:
+            first = _check(self._call("GET", path, token=token))
+        except PortalError as exc:
+            if "not applicable" in str(exc).lower():
+                raise PortalNotReady(_not_applicable(year, month)) from exc
+            raise
+        middle = first.get("data") if isinstance(first.get("data"), dict) else {}
+        body = dict(_return_of(first))
         if str(first.get("status_cd")) == "3":
-            pages = int(first.get("fc") or body.get("fc") or 1)
+            pages = int(first.get("fc") or middle.get("fc") or body.pop("fc", None) or 1)
             for number in range(1, pages + 1):
                 time.sleep(0.2)
                 more = _check(self._call("GET", path, token=token, params={"file_number": number}))
-                _merge(body, more.get("data") or {})
+                _merge(body, _return_of(more))
+        body.pop("fc", None)
         return json.dumps({"data": body}).encode()
+
+
+def _return_of(answer: dict) -> dict:
+    """The GSTR-2B itself (gstin, rtnprd, docdata) inside an answer's ``data``.
+
+    The reference puts it at ``data``; the live service (seen 2026-12-01) puts it one level deeper, at ``data.data``, beside
+    a ``chksum``. Whichever level holds ``docdata`` or ``rtnprd`` is the return."""
+    level = answer.get("data") if isinstance(answer.get("data"), dict) else {}
+    for _ in range(3):
+        if "docdata" in level or "rtnprd" in level:
+            return level
+        deeper = level.get("data")
+        if not isinstance(deeper, dict):
+            break
+        level = deeper
+    return answer.get("data") if isinstance(answer.get("data"), dict) else {}
+
+
+def _not_applicable(year: int, month: int) -> str:
+    named = datetime.date(year, month, 1).strftime("%B %Y")
+    return (
+        f"The GST portal has no GSTR-2B for {named}. A taxpayer who files quarterly gets GSTR-2B only for the last month of "
+        "each quarter (June, September, December, March), covering the whole quarter; try that month. Otherwise the GSTIN "
+        "was not registered then, or was under the composition scheme."
+    )
 
 
 def _merge(into: dict, page: dict) -> None:

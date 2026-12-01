@@ -81,3 +81,25 @@ def test_a_signed_off_run_cannot_have_its_register_replaced(api, client_record, 
 
     assert again.status_code == 409 and again.json()["code"] == "gst_rule"
 
+
+
+def test_books_with_no_bills_for_the_month_still_match_and_show_every_2b_invoice_as_missing(api, client_record):
+    # Seen live 2026-12-01: a GSTR-2B with 34 suppliers, and no purchase bills booked for the month. The match was refused with
+    # "Upload the purchase register first" although the register had just been taken from the books.
+    base, run = _start(api, client_record)
+    loaded = api.post(f"{base}/runs/{run}/register-from-books/")
+    assert loaded.status_code == 200 and loaded.json()["rows"] == 0
+    assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart").status_code == 200
+
+    reconciled = api.post(f"{base}/runs/{run}/reconcile/")
+
+    assert reconciled.status_code == 200, reconciled.content
+    kinds = {g["kind"] for g in reconciled.json()["groups"]}
+    assert kinds and "matched" not in kinds and "missing_in_2b" not in kinds
+
+
+def test_without_loading_a_register_the_match_is_still_refused(api, client_record):
+    base, run = _start(api, client_record)
+    assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart").status_code == 200
+    refused = api.post(f"{base}/runs/{run}/reconcile/")
+    assert refused.status_code == 409 and "register" in refused.json()["detail"].lower()

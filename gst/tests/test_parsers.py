@@ -46,6 +46,18 @@ def test_portal_json_reads_amounts_exactly_and_the_period():
     assert cn.section is Section.CDN and a.gstin == G and a.supplier_name == "Acme Traders"
 
 
+def test_portal_json_one_level_deeper_as_sandbox_returns_it_is_read():
+    inner = json.loads(portal())["data"]
+    wrapped = json.dumps({"data": {"data": inner, "chksum": "x"}}).encode()
+    assert len(parse_gstr2b_json(wrapped).invoices) == 3
+
+
+def test_a_gstr2b_with_no_documents_is_an_empty_month_not_a_refusal():
+    empty = json.dumps({"data": {"gstin": "29ABCDE1234F1Z5", "rtnprd": "082026", "itcsumm": {}}}).encode()
+    p = parse_gstr2b_json(empty)
+    assert p.invoices == [] and p.period_start == datetime.date(2026, 8, 1)
+
+
 def test_portal_json_refuses_other_json():
     with pytest.raises(GstParseError):
         parse_gstr2b_json(b'{"hello": 1}')

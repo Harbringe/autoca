@@ -263,6 +263,7 @@ class RunReportSerializer(serializers.Serializer):
     signed_off_at = serializers.DateTimeField(allow_null=True)
     has_register = serializers.BooleanField(help_text="The purchase register has been uploaded, or taken from the books.")
     register_from_books = serializers.BooleanField(help_text="The register is the books' own purchase bills, not a file.")
+    register_note = serializers.CharField(allow_blank=True, help_text="A warning when no invoice in the register falls in the run's period; empty otherwise.")
     has_portal = serializers.BooleanField(help_text="GSTR-2B has been uploaded.")
     summary = ReportSummarySerializer()
     gstr3b = ReportGstr3bLineSerializer(

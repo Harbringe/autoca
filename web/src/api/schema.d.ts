@@ -10499,6 +10499,8 @@ export interface components {
             has_register: boolean;
             /** @description The register is the books' own purchase bills, not a file. */
             register_from_books: boolean;
+            /** @description A warning when no invoice in the register falls in the run's period; empty otherwise. */
+            register_note: string;
             /** @description GSTR-2B has been uploaded. */
             has_portal: boolean;
             summary: components["schemas"]["ReportSummary"];

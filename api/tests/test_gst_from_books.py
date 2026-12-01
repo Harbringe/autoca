@@ -191,3 +191,24 @@ def test_tallys_gstr2b_report_uploads_as_the_register_with_gstins_from_the_parti
 
     kinds = {g["kind"]: g["count"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]}
     assert kinds == {"matched": 1, "invalid_gstin": 1}  # Acme's GSTIN came from its party; the other has none to find
+
+
+def test_a_register_from_an_earlier_period_loads_with_a_warning_and_a_later_one_is_refused(api, client_record, books):
+    # Seen 2026-12-01: Tally's report for October-December 2025 went into a November 2026 run without a word. Earlier invoices
+    # can be claimed late, so that loads with a warning naming the run that fits; invoices after the period never belong.
+    from gst.tests.test_parsers import tally_report
+
+    base, _reg, run = _quarterly(api, client_record, "2026-09")
+    run = run.json()["id"]
+    row = lambda day: (day, "Acme Supplies", "Purchase", "9", "INV-9", day, "-100.00", "", "-9.00", "-9.00", "", "-18.00", "118.00", "Yes", "")  # noqa: E731
+
+    earlier = api.post(f"{base}/runs/{run}/register/", _file("report.xml", tally_report(row("2-Dec-25"))), format="multipart")
+    assert earlier.status_code == 200, earlier.content
+    note = earlier.json()["run"]["register_note"]
+    assert "02 Dec 2025" in note and "July 2026 to September 2026" in note and "October-December 2025" in note
+
+    later = api.post(f"{base}/runs/{run}/register/", _file("late.xml", tally_report(row("2-Nov-26"))), format="multipart")
+    assert later.status_code == 409 and "October-December 2026" in later.json()["detail"]
+
+    in_period = api.post(f"{base}/runs/{run}/register/", _file("ok.xml", tally_report(row("2-Aug-26"))), format="multipart")
+    assert in_period.json()["run"]["register_note"] == ""

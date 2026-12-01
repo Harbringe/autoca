@@ -140,6 +140,50 @@ def get_or_create_run(
     return run
 
 
+def _require_in_period(run: ReconRun, invoices: list[Invoice]) -> None:
+    """Refuse a register whose invoices are all dated after the run's period: credit cannot be claimed before the invoice.
+
+    One dated earlier is normal (a bill claimed in the month it reaches GSTR-2B), and so is a whole register of them, up to the
+    claim deadline; that is shown as a warning on the run instead (``register_period_note``)."""
+    dated = sorted(inv.invoice_date for inv in invoices if inv.invoice_date)
+    first, after = run.covers
+    if dated and dated[0] >= after:
+        raise GstError(
+            f"This register's invoices are dated {dated[0]:%d %b %Y} to {dated[-1]:%d %b %Y}, after this run's period "
+            f"({_covers_words(run)}). Upload it to the run for {_suggested_run(run, dated[-1])}."
+        )
+
+
+def _covers_words(run: ReconRun) -> str:
+    first, after = run.covers
+    last = add_months(after, -1)
+    return f"{first:%B %Y}" if first == last else f"{first:%B %Y} to {last:%B %Y}"
+
+
+def _suggested_run(run: ReconRun, latest: datetime.date) -> str:
+    month = latest.replace(day=1)
+    if run.registration.filing_frequency == FilingFrequency.QUARTERLY:
+        end = add_months(month, (3 - month.month % 3) % 3)
+        return f"{add_months(end, -2):%B}-{end:%B %Y}"
+    return f"{month:%B %Y} (or that quarter, if the GSTIN files quarterly: set it in the GSTINs list first)"
+
+
+def register_period_note(run: ReconRun) -> str:
+    """A warning when none of the register's invoices falls in the run's period, naming their dates and the run that fits.
+
+    Seen 2026-12-01: a quarter's Tally report for October-December 2025 went into a November 2026 run without a word."""
+    dates = run.register_rows.exclude(invoice_date=None).aggregate(lo=models.Min("invoice_date"), hi=models.Max("invoice_date"))
+    lo, hi = dates["lo"], dates["hi"]
+    first, after = run.covers
+    if lo is None or hi >= first:
+        return ""
+    return (
+        f"Every invoice in this register is dated before this run's period ({lo:%d %b %Y} to {hi:%d %b %Y}; the run is "
+        f"{_covers_words(run)}). That is right only for credit claimed late. Otherwise upload it to the run for "
+        f"{_suggested_run(run, hi)}."
+    )
+
+
 def _with_party_gstins(run: ReconRun, invoices: list[Invoice]) -> list[Invoice]:
     """Fill each row's supplier GSTIN from the client's party of that name (Tally's report names the party, not its GSTIN).
 
@@ -272,6 +316,7 @@ def load_register(
         invoices = _with_party_gstins(run, parse_tally_gstr2b_report(data))
     else:
         invoices = parse_register(data, filename, mapping=mapping)
+    _require_in_period(run, invoices)
     run.register_document = _register_document(run, data, filename, DocumentKind.REGISTER, user)
     run.register_from_books = False
     run.save(update_fields=["register_document", "register_from_books"])

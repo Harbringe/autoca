@@ -120,6 +120,7 @@ def run_report(run: ReconRun) -> dict:
         "signed_off_at": run.signed_off_at.isoformat() if run.signed_off_at else None,
         "has_register": run.register_document_id is not None or run.register_from_books,
         "register_from_books": run.register_from_books,
+        "register_note": services.register_period_note(run),
         "has_portal": run.portal_document_id is not None,
         "summary": services.summarise(run),
         "gstr3b": gstr3b_table4(run),

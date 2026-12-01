@@ -144,8 +144,9 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           return loaded
         }}
         onUpload={async (which, file) => {
-          await actions.upload.mutateAsync({ runId, which, file })
+          const loaded = await actions.upload.mutateAsync({ runId, which, file })
           setStale(true)
+          return loaded
         }}
         onMatch={async () => {
           await actions.match.mutateAsync(runId)
@@ -242,7 +243,7 @@ function Steps({
   canFinalise: boolean
   stale: boolean
   busy: { match: boolean; upload: boolean; signOff: boolean }
-  onUpload: (which: 'register' | 'portal', file: File) => Promise<unknown>
+  onUpload: (which: 'register' | 'portal', file: File) => Promise<{ rows: number }>
   onFromBooks: () => Promise<{ rows: number; unassigned: number }>
   onMatch: () => Promise<unknown>
   onSignOff: () => void
@@ -265,8 +266,8 @@ function Steps({
     clear(which)
     setUploading(which)
     try {
-      await onUpload(which, file!)
-      toast.success(which === 'register' ? 'Purchase register uploaded' : 'GSTR-2B uploaded')
+      const { rows } = await onUpload(which, file!)
+      toast.success(`${which === 'register' ? 'Purchase register' : 'GSTR-2B'} uploaded: ${plural(rows, 'invoice')}`)
     } catch (e) {
       fail(which, e)
     } finally {
@@ -342,6 +343,11 @@ function Steps({
                   (!matched(report) ? 'Needs the match.' : unresolved > 0 ? `${plural(unresolved, 'difference')} to decide: accept, claim, disallow or decide later.` : 'Every difference has a decision.')}
                 {step.key === 'sign_off' && (report.status === 'signed_off' ? 'Signed off.' : gate.ok ? 'Ready. A Senior CA or a firm administrator signs the run off.' : gate.reason)}
               </p>
+              {step.key === 'register' && report.register_note ? (
+                <p role="status" className="mt-1 text-[13px] text-warning">
+                  {report.register_note}
+                </p>
+              ) : null}
               {errors[step.key] ? <InlineError error={errors[step.key]} /> : null}
             </div>
             <div className="flex flex-wrap gap-2 sm:max-w-md sm:justify-end">

@@ -22764,6 +22764,10 @@ components:
         register_from_books:
           type: boolean
           description: The register is the books' own purchase bills, not a file.
+        register_note:
+          type: string
+          description: A warning when no invoice in the register falls in the run's
+            period; empty otherwise.
         has_portal:
           type: boolean
           description: GSTR-2B has been uploaded.
@@ -22795,6 +22799,7 @@ components:
       - id
       - period_start
       - register_from_books
+      - register_note
       - registration
       - signed_off_at
       - status

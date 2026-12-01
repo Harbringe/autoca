@@ -3410,6 +3410,66 @@ paths:
                 $ref: '#/components/schemas/GstError'
           description: ''
   /api/v1/clients/{client_id}/gst/registrations/{id}/:
+    patch:
+      operationId: clients_gst_registrations_partial_update
+      description: |-
+        Monthly or quarterly (QRMP). A quarterly filer's runs are for the last month of a quarter and read the books over the whole quarter. Runs already started keep their rows until their register is loaded again. Requires `gst.prepare`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+      summary: Change how often a GSTIN files
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRegistrationUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRegistrationUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRegistrationUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registration'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
     delete:
       operationId: clients_gst_registrations_destroy
       description: |-
@@ -3767,6 +3827,51 @@ paths:
                 $ref: '#/components/schemas/GstError'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+    delete:
+      operationId: clients_gst_runs_destroy
+      description: |-
+        For a run started by mistake or for the wrong month. Its rows and matches go with it, and so do the files it was built from unless another reconciliation uses the same file. `409 gst_rule` when the run is signed off or has any decision recorded (decisions are kept for good). Requires `gst.prepare`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+      summary: Delete a reconciliation
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '409':
           content:
             application/json:
               schema:
@@ -9555,6 +9660,30 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/v1/documents/{id}/text/:
+    get:
+      operationId: documents_text_retrieve
+      description: '404 when the file is not text (a picture, a PDF, a spreadsheet:
+        those are shown as pages). Requires `document.view`.'
+      summary: The text of a stored file
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - documents
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentText'
+          description: ''
   /api/v1/firm/:
     get:
       operationId: firm_retrieve
@@ -14505,6 +14634,48 @@ components:
       required:
       - filename
       - pages
+    DocumentText:
+      type: object
+      properties:
+        filename:
+          type: string
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/DocumentTextKindEnum'
+          description: |-
+            How the viewer lays the text out.
+
+            * `json` - json
+            * `csv` - csv
+            * `xml` - xml
+            * `text` - text
+        text:
+          type: string
+          description: The file's text, decoded; at most the first two million characters.
+        truncated:
+          type: boolean
+          description: The file is longer than what is sent; the rest is in the download.
+        size:
+          type: integer
+          description: The stored file's size in bytes.
+      required:
+      - filename
+      - kind
+      - size
+      - text
+      - truncated
+    DocumentTextKindEnum:
+      enum:
+      - json
+      - csv
+      - xml
+      - text
+      type: string
+      description: |-
+        * `json` - json
+        * `csv` - csv
+        * `xml` - xml
+        * `text` - text
     EDocument:
       type: object
       properties:
@@ -14760,6 +14931,14 @@ components:
       required:
       - item_key
       - note
+    FilingFrequencyEnum:
+      enum:
+      - monthly
+      - quarterly
+      type: string
+      description: |-
+        * `monthly` - Monthly
+        * `quarterly` - Quarterly (QRMP)
     Firm:
       type: object
       properties:
@@ -20269,6 +20448,11 @@ components:
           maxLength: 19
         is_active:
           type: boolean
+    PatchedRegistrationUpdateRequest:
+      type: object
+      properties:
+        filing_frequency:
+          $ref: '#/components/schemas/FilingFrequencyEnum'
     PatchedStockItemRequest:
       type: object
       description: 'A product the client buys or sells: its name, unit, HSN, GST rate,
@@ -21692,6 +21876,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/RegistrationTypeEnum'
           default: regular
+        filing_frequency:
+          allOf:
+          - $ref: '#/components/schemas/FilingFrequencyEnum'
+          default: monthly
+          description: |-
+            `quarterly` for a QRMP filer: GSTR-2B comes only for the last month of each quarter and covers all three.
+
+            * `monthly` - Monthly
+            * `quarterly` - Quarterly (QRMP)
       required:
       - gstin
       - id
@@ -21710,6 +21903,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/RegistrationTypeEnum'
           default: regular
+        filing_frequency:
+          allOf:
+          - $ref: '#/components/schemas/FilingFrequencyEnum'
+          default: monthly
+          description: |-
+            `quarterly` for a QRMP filer: GSTR-2B comes only for the last month of each quarter and covers all three.
+
+            * `monthly` - Monthly
+            * `quarterly` - Quarterly (QRMP)
       required:
       - gstin
     RegistrationTypeEnum:
@@ -22044,7 +22246,10 @@ components:
         state_code:
           type: string
           description: The first two digits of the GSTIN.
+        filing_frequency:
+          $ref: '#/components/schemas/FilingFrequencyEnum'
       required:
+      - filing_frequency
       - gstin
       - id
       - state_code
@@ -22479,9 +22684,20 @@ components:
           type: string
           format: date
           description: First day of the return month.
+        covers_from:
+          type: string
+          format: date
+          description: 'First day the return covers: the month, or a quarterly filer''s
+            whole quarter.'
+        covers_to:
+          type: string
+          format: date
+          description: Last day the return covers.
         status:
           $ref: '#/components/schemas/Status42dEnum'
       required:
+      - covers_from
+      - covers_to
       - gstin
       - id
       - period_start
@@ -22526,6 +22742,15 @@ components:
           type: string
           format: date
           description: First day of the return month.
+        covers_from:
+          type: string
+          format: date
+          description: 'First day the return covers: the month, or a quarterly filer''s
+            whole quarter.'
+        covers_to:
+          type: string
+          format: date
+          description: Last day the return covers.
         status:
           $ref: '#/components/schemas/Status42dEnum'
         signed_off_at:
@@ -22561,6 +22786,8 @@ components:
           description: Rows with an action and no decision, matched rows excluded.
       required:
       - actions
+      - covers_from
+      - covers_to
       - groups
       - gstr3b
       - has_portal

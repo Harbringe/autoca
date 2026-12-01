@@ -45,6 +45,29 @@ export function monthChoices(today: Date, count = 36): { value: string; label: s
   return out
 }
 
+/** The months a quarterly (QRMP) filer's GSTR-2B is made for: the last of each quarter. */
+export const isQuarterEnd = (period: string): boolean => ['03', '06', '09', '12'].includes(period.slice(5, 7))
+
+/** "2026-07-01".."2026-09-30" -> "July–September 2026"; one month -> "September 2026"; across a year end both years. */
+export function coverName(from: string, to: string): string {
+  if (from.slice(0, 7) === to.slice(0, 7)) return periodName(from)
+  const [a, b] = [periodName(from), periodName(to)]
+  return from.slice(0, 4) === to.slice(0, 4) ? `${a.split(' ')[0]}–${b}` : `${a}–${b}`
+}
+
+/** The return months to offer for a GSTIN: every month, or for a quarterly filer the quarter-end months, named by quarter. */
+export function returnChoices(today: Date, quarterly: boolean): { value: string; label: string }[] {
+  const months = monthChoices(today)
+  if (!quarterly) return months
+  return months
+    .filter((m) => isQuarterEnd(m.value))
+    .map((m) => {
+      const [year, month] = m.value.split('-').map(Number) as [number, number]
+      const first = periodOf(year, month - 2) // a quarter never crosses a year end
+      return { value: m.value, label: `${coverName(first, m.value)} (quarter)` }
+    })
+}
+
 /** The month a return is usually being prepared for: the one that just ended. */
 export function defaultPeriod(today: Date): string {
   const d = new Date(today.getFullYear(), today.getMonth() - 1, 1)
@@ -54,7 +77,7 @@ export function defaultPeriod(today: Date): string {
 
 // --- files ------------------------------------------------------------------
 
-export const REGISTER_FORMATS = ['.xlsx', '.xlsm', '.csv'] as const
+export const REGISTER_FORMATS = ['.xlsx', '.xlsm', '.csv', '.xml'] as const
 export const PORTAL_FORMATS = ['.json', '.xlsx'] as const
 
 export const extensionOf = (name: string): string => {

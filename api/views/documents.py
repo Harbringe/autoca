@@ -142,3 +142,41 @@ class DocumentPageView(APIView):
         response["X-Content-Type-Options"] = "nosniff"
         response["Cache-Control"] = "private, max-age=300"
         return response
+
+
+class DocumentTextSerializer(serializers.Serializer):
+    filename = serializers.CharField(allow_blank=True)
+    kind = serializers.ChoiceField(choices=["json", "csv", "xml", "text"], help_text="How the viewer lays the text out.")
+    text = serializers.CharField(allow_blank=True, help_text="The file's text, decoded; at most the first two million characters.")
+    truncated = serializers.BooleanField(help_text="The file is longer than what is sent; the rest is in the download.")
+    size = serializers.IntegerField(help_text="The stored file's size in bytes.")
+
+
+@extend_schema(tags=["documents"])
+class DocumentTextView(APIView):
+    """A stored file's text, for files that are words rather than pages: JSON, CSV, XML, plain text and the like."""
+
+    permission_classes = [HasFirmPermission]
+    required_permission = "document.view"
+
+    @extend_schema(
+        summary="The text of a stored file",
+        description="404 when the file is not text (a picture, a PDF, a spreadsheet: those are shown as pages). Requires `document.view`.",
+        responses={200: DocumentTextSerializer},
+    )
+    def get(self, request, pk):
+        enforce(request, self, "preview")
+        document, data = _stored(request, pk)
+        text = preview.as_text(data)
+        if text is None:
+            raise Http404("This file is not text.")
+        filename = document.original_filename or ""
+        return Response(
+            {
+                "filename": filename,
+                "kind": preview.text_kind(filename),
+                "text": text[: preview.MAX_TEXT_CHARS],
+                "truncated": len(text) > preview.MAX_TEXT_CHARS,
+                "size": len(data),
+            }
+        )

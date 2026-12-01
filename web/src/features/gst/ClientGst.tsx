@@ -20,7 +20,7 @@ import { DataTable, type Column } from '@/components/ui/table'
 import { maskProblem } from '@/lib/masks'
 import { usePageTitle } from '@/lib/title'
 import { useSession } from '@/session/session'
-import { defaultPeriod, monthChoices, periodName, periodProblem } from './logic'
+import { coverName, defaultPeriod, periodProblem, returnChoices } from './logic'
 import { RunPage } from './RunPage'
 
 const TYPE_LABEL: Record<GstRegistration['registration_type'], string> = {
@@ -28,6 +28,17 @@ const TYPE_LABEL: Record<GstRegistration['registration_type'], string> = {
   composition: 'Composition',
   other: 'Other',
 }
+
+const FILING_LABEL: Record<GstRegistration['filing_frequency'], string> = {
+  monthly: 'Monthly',
+  quarterly: 'Quarterly (QRMP)',
+}
+
+const FILING_OPTIONS = (Object.keys(FILING_LABEL) as GstRegistration['filing_frequency'][]).map((value) => (
+  <option key={value} value={value}>
+    {FILING_LABEL[value]}
+  </option>
+))
 
 export function ClientGst({ clientId, runId }: { clientId: string; runId?: string }) {
   usePageTitle('GST reconciliation')
@@ -42,7 +53,8 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
   const [adding, setAdding] = useState(false)
   const [starting, setStarting] = useState(false)
   const [removing, setRemoving] = useState<GstRegistration | null>(null)
-  const { removeRegistration } = useGstActions(clientId)
+  const [deleting, setDeleting] = useState<GstRun | null>(null)
+  const { removeRegistration, deleteRun, setFilingFrequency } = useGstActions(clientId)
   const canPrepare = can('gst.prepare')
   const regs = registrations.data ?? []
 
@@ -52,6 +64,39 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
     { key: 'gstin', header: 'GSTIN', cell: (r) => <span className="num font-medium text-heading">{r.gstin}</span> },
     { key: 'state', header: 'State code', priority: 2, cell: (r) => <span className="num">{r.state_code}</span> },
     { key: 'type', header: 'Type', cell: (r) => TYPE_LABEL[r.registration_type] },
+    {
+      key: 'filing',
+      header: 'Files',
+      cell: (r) =>
+        canPrepare ? (
+          <Select
+            aria-label={`How often ${r.gstin} files`}
+            className="h-8 w-auto"
+            value={r.filing_frequency}
+            disabled={setFilingFrequency.isPending}
+            onChange={(e) => {
+              const filing_frequency = e.target.value as GstRegistration['filing_frequency']
+              setFilingFrequency.mutate(
+                { id: r.id, filing_frequency },
+                {
+                  onSuccess: () =>
+                    toast.success(filing_frequency === 'quarterly' ? `${r.gstin} files quarterly` : `${r.gstin} files monthly`, {
+                      description:
+                        filing_frequency === 'quarterly'
+                          ? 'Runs are for the last month of each quarter and read the books for the whole quarter.'
+                          : 'Runs are for one month each.',
+                    }),
+                  onError: (err) => toast.error(messageOf(err)),
+                },
+              )
+            }}
+          >
+            {FILING_OPTIONS}
+          </Select>
+        ) : (
+          FILING_LABEL[r.filing_frequency]
+        ),
+    },
     {
       key: 'remove',
       header: <span className="sr-only">Remove</span>,
@@ -65,7 +110,7 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
     },
   ]
   const runColumns: Column<GstRun>[] = [
-    { key: 'period', header: 'Return month', sortValue: (r) => r.period_start, cell: (r) => <span className="font-medium text-heading">{periodName(r.period_start)}</span> },
+    { key: 'period', header: 'Return period', sortValue: (r) => r.period_start, cell: (r) => <span className="font-medium text-heading">{coverName(r.covers_from, r.covers_to)}</span> },
     { key: 'gstin', header: 'GSTIN', sortValue: (r) => r.gstin, cell: (r) => <span className="num">{r.gstin}</span> },
     {
       key: 'status',
@@ -77,17 +122,32 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
       header: <span className="sr-only">Open</span>,
       align: 'right',
       cell: (r) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          aria-label={`Open ${periodName(r.period_start)} for ${r.gstin}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            open(r)
-          }}
-        >
-          Open
-        </Button>
+        <div className="flex justify-end gap-1">
+          {canPrepare && r.status !== 'signed_off' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Delete ${coverName(r.covers_from, r.covers_to)} for ${r.gstin}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                setDeleting(r)
+              }}
+            >
+              <Trash2 /> Delete
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={`Open ${coverName(r.covers_from, r.covers_to)} for ${r.gstin}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              open(r)
+            }}
+          >
+            Open
+          </Button>
+        </div>
       ),
     },
   ]
@@ -148,6 +208,22 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
         <p>Nothing is erased: add the same GSTIN again and they return. A GSTIN with a signed-off reconciliation cannot be removed.</p>
       </Confirm>
 
+      <Confirm
+        open={!!deleting}
+        onOpenChange={(next) => !next && setDeleting(null)}
+        title={deleting ? `Delete ${coverName(deleting.covers_from, deleting.covers_to)} for ${deleting.gstin}?` : ''}
+        confirmLabel="Delete run"
+        destructive
+        onConfirm={async () => {
+          if (!deleting) return
+          await deleteRun.mutateAsync(deleting.id)
+          toast.success(`${coverName(deleting.covers_from, deleting.covers_to)} deleted`, { description: 'You can start that month again at any time.' })
+        }}
+      >
+        <p>Its purchase register, GSTR-2B and matches are deleted, along with the files uploaded or fetched for it. This cannot be undone.</p>
+        <p>A run with a recorded decision cannot be deleted, because decisions are kept for good.</p>
+      </Confirm>
+
       {regs.length > 0 && (
         <section aria-labelledby="gst-runs" className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -202,6 +278,7 @@ export function AddGstinDialog({ clientId, onClose, onAdded, initialGstin = '' }
   const { addRegistration } = useGstActions(clientId)
   const [gstin, setGstin] = useState(initialGstin)
   const [type, setType] = useState<GstRegistration['registration_type']>('regular')
+  const [filing, setFiling] = useState<GstRegistration['filing_frequency']>('monthly')
   const [error, setError] = useState<string | null>(null)
 
   async function submit(e: FormEvent) {
@@ -210,7 +287,7 @@ export function AddGstinDialog({ clientId, onClose, onAdded, initialGstin = '' }
     if (local) return setError(local)
     setError(null)
     try {
-      await addRegistration.mutateAsync({ gstin, registration_type: type })
+      await addRegistration.mutateAsync({ gstin, registration_type: type, filing_frequency: filing })
       toast.success(`GSTIN ${gstin} added`)
       onAdded?.(gstin)
       onClose()
@@ -242,6 +319,13 @@ export function AddGstinDialog({ clientId, onClose, onAdded, initialGstin = '' }
               </Select>
             )}
           </Field>
+          <Field label="Files returns" hint="Quarterly (QRMP) filers get GSTR-2B once a quarter, covering all three months.">
+            {(props) => (
+              <Select {...props} value={filing} onChange={(e) => setFiling(e.target.value as typeof filing)}>
+                {FILING_OPTIONS}
+              </Select>
+            )}
+          </Field>
           <DialogFooter>
             <Button variant="ghost" onClick={onClose} disabled={addRegistration.isPending}>
               Cancel
@@ -262,9 +346,12 @@ function NewRunDialog({ clientId, registrations, onClose }: { clientId: string; 
   const { newRun } = useGstActions(clientId)
   const navigate = useNavigate()
   const [registration, setRegistration] = useState(registrations[0]?.id ?? '')
-  const [period, setPeriod] = useState(() => defaultPeriod(new Date()))
+  const quarterly = registrations.find((r) => r.id === registration)?.filing_frequency === 'quarterly'
+  const months = returnChoices(new Date(), quarterly)
+  const [chosen, setPeriod] = useState(() => defaultPeriod(new Date()))
+  // A quarterly GSTIN has only quarter-end months; a month it does not have falls back to its latest quarter.
+  const period = months.some((m) => m.value === chosen) ? chosen : (months[0]?.value ?? chosen)
   const [error, setError] = useState<string | null>(null)
-  const months = monthChoices(new Date())
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -286,7 +373,10 @@ function NewRunDialog({ clientId, registrations, onClose }: { clientId: string; 
         <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-4">
           <DialogHeader>
             <DialogTitle>New run</DialogTitle>
-            <DialogDescription id="new-run-hint">One GSTIN and one return month. If it already exists you are taken to it.</DialogDescription>
+            <DialogDescription id="new-run-hint">
+              One GSTIN and one return period. If it already exists you are taken to it.
+              {quarterly && ' This GSTIN files quarterly: its GSTR-2B and the books are read for the whole quarter.'}
+            </DialogDescription>
           </DialogHeader>
           <Field label="GSTIN">
             {(props) => (
@@ -299,7 +389,7 @@ function NewRunDialog({ clientId, registrations, onClose }: { clientId: string; 
               </Select>
             )}
           </Field>
-          <Field label="Return month" error={error ?? undefined}>
+          <Field label={quarterly ? 'Return quarter' : 'Return month'} error={error ?? undefined}>
             {(props) => (
               <Select {...props} value={period} onChange={(e) => setPeriod(e.target.value)}>
                 {months.map((m) => (

@@ -21,6 +21,8 @@ with a blind index under the same purpose -- so the two join on the hash.
 
 from __future__ import annotations
 
+import datetime
+
 from django.db import models
 
 from classify.models import CRYPTO_PURPOSE
@@ -59,6 +61,22 @@ class RegistrationType(models.TextChoices):
     OTHER = "other", "Other"
 
 
+class FilingFrequency(models.TextChoices):
+    MONTHLY = "monthly", "Monthly"
+    #: QRMP: GSTR-1 and GSTR-3B once a quarter, and GSTR-2B made only for the quarter's last month, covering all three.
+    QUARTERLY = "quarterly", "Quarterly (QRMP)"
+
+
+#: The months a quarterly filer's GSTR-2B is made for: the last month of each quarter.
+QUARTER_END_MONTHS = (3, 6, 9, 12)
+
+
+def add_months(day: datetime.date, months: int) -> datetime.date:
+    """The first of the month ``months`` away from ``day``'s month."""
+    index = day.year * 12 + day.month - 1 + months
+    return datetime.date(index // 12, index % 12 + 1, 1)
+
+
 class GstRegistration(UUIDModel, FirmScopedModel, GstinMixin):
     client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_registrations")
     #: The two-digit state code, kept separately so a state-wise view needs no decryption.
@@ -67,6 +85,9 @@ class GstRegistration(UUIDModel, FirmScopedModel, GstinMixin):
         max_length=16, choices=RegistrationType.choices, default=RegistrationType.REGULAR
     )
     is_active = models.BooleanField(default=True)
+    filing_frequency = models.CharField(
+        max_length=16, choices=FilingFrequency.choices, default=FilingFrequency.MONTHLY, db_default=FilingFrequency.MONTHLY
+    )
     #: The taxpayer's GST portal username and the provider's session token for it, both encrypted. The token lasts hours and is
     #: renewed or replaced by an OTP; the portal password is never asked for or kept.
     portal_username_enc = models.BinaryField(blank=True, null=True)
@@ -129,6 +150,16 @@ class ReconRun(UUIDModel, FirmScopedModel):
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     signed_off_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def covers(self) -> tuple[datetime.date, datetime.date]:
+        """The first day the return covers, and the first day after it.
+
+        One month, except a quarterly filer's quarter-end return, whose GSTR-2B carries the whole quarter: September's covers
+        July to September, so the books are read, and an invoice is judged recent, over all three months."""
+        first = self.period_start.replace(day=1)
+        quarterly = self.registration.filing_frequency == FilingFrequency.QUARTERLY and first.month in QUARTER_END_MONTHS
+        return (add_months(first, -2) if quarterly else first), add_months(first, 1)
 
     class Meta:
         db_table = "gst_recon_run"

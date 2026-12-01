@@ -228,3 +228,15 @@ def test_the_stock_items_of_an_item_invoice_are_kept_with_quantity_unit_and_valu
     parsed = parse_vouchers(vouchers_xml([v]), "v.xml", max_bytes=MAX)
     items = [(i.name, i.unit, i.quantity, i.value_paise) for i in parsed.vouchers[0].items]
     assert items == [("Oil 1L", "BOX", "1200", 60000), ("Oil 15L", "Kgs", "65.500", 40000)]
+    items = [(i.name, i.unit, i.quantity, i.value_paise) for i in parsed.vouchers[0].items]
+    assert items == [("Oil 1L", "BOX", "1200", 60000), ("Oil 15L", "Kgs", "65.500", 40000)]
+
+
+def test_tallys_gstr2b_report_is_named_and_sent_to_the_gst_screen():
+    from gst.tests.test_parsers import PURCHASE, tally_report
+    from ledger.tally_parse import TallyParseError
+    from ledger.tally_vouchers import parse_vouchers
+
+    with pytest.raises(TallyParseError) as caught:
+        parse_vouchers(tally_report(PURCHASE), "GSTR-2B Reconciliation.xml", max_bytes=10_000_000)
+    assert "GSTR-2B Reconciliation report" in str(caught.value) and "Upload register" in str(caught.value)

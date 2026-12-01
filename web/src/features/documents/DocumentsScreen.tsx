@@ -96,7 +96,7 @@ export function DocumentsScreen({ clientId }: { clientId?: string }) {
         <Dialog open onOpenChange={(o) => !o && setViewing(null)}>
           <DialogContent className="h-[90svh] max-w-4xl grid-rows-[auto_1fr]" aria-describedby={undefined}>
             <DialogHeader><DialogTitle className="truncate">{viewing.original_filename || viewing.kind_display}</DialogTitle></DialogHeader>
-            <DocumentViewer documentId={viewing.id} />
+            <DocumentViewer documentId={viewing.id} filename={viewing.original_filename} />
           </DialogContent>
         </Dialog>
       )}

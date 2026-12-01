@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { GstGroup, GstReport, GstRow, GstRun } from '@/api/types'
 import {
+  coverName,
+  isQuarterEnd,
+  returnChoices,
   allowedDecisions,
   currentStep,
   defaultPeriod,
@@ -57,8 +60,10 @@ const group = (kind: GstGroup['kind'], rows: GstRow[]): GstGroup => ({ kind, tit
 
 const report = (over: Partial<GstReport> = {}): GstReport => ({
   id: 'run1',
-  registration: { id: 'g1', gstin: '27AABCA1234F1Z5', state_code: '27' },
+  registration: { id: 'g1', gstin: '27AABCA1234F1Z5', state_code: '27', filing_frequency: 'monthly' },
   period_start: '2026-08-01',
+  covers_from: '2026-08-01',
+  covers_to: '2026-08-31',
   status: 'draft',
   signed_off_at: null,
   has_register: true,
@@ -104,7 +109,7 @@ describe('files', () => {
   it('checks the extension against what each upload takes', () => {
     expect(fileProblem({ name: 'Purchases.XLSX', size: 10 }, REGISTER_FORMATS)).toBeNull()
     expect(fileProblem({ name: 'p.csv', size: 10 }, REGISTER_FORMATS)).toBeNull()
-    expect(fileProblem({ name: 'p.pdf', size: 10 }, REGISTER_FORMATS)).toBe('Upload a file ending in .xlsx, .xlsm or .csv.')
+    expect(fileProblem({ name: 'p.pdf', size: 10 }, REGISTER_FORMATS)).toBe('Upload a file ending in .xlsx, .xlsm, .csv or .xml.')
     expect(fileProblem({ name: 'gstr2b.json', size: 10 }, PORTAL_FORMATS)).toBeNull()
     expect(fileProblem({ name: 'gstr2b.csv', size: 10 }, PORTAL_FORMATS)).toBe('Upload a file ending in .json or .xlsx.')
     expect(fileProblem({ name: 'x.xlsx', size: 0 }, PORTAL_FORMATS)).toBe('The file is empty.')
@@ -205,7 +210,7 @@ describe('reading a row', () => {
 })
 
 describe('the firm landing', () => {
-  const run = (id: string, gstin: string, period_start: string, status: GstRun['status']): GstRun => ({ id, registration: gstin, gstin, period_start, status })
+  const run = (id: string, gstin: string, period_start: string, status: GstRun['status']): GstRun => ({ id, registration: gstin, gstin, period_start, covers_from: period_start, covers_to: period_start, status })
   it('picks the latest month, and a draft over a signed run of the same month', () => {
     const runs = [run('1', 'A', '2026-07-01', 'signed_off'), run('2', 'A', '2026-08-01', 'signed_off'), run('3', 'B', '2026-08-01', 'draft')]
     expect(latestRun(runs)?.id).toBe('3')
@@ -213,5 +218,22 @@ describe('the firm landing', () => {
   })
   it('lists each GSTIN once', () => {
     expect(gstinsOf([run('1', 'A', '2026-07-01', 'draft'), run('2', 'B', '2026-07-01', 'draft'), run('3', 'A', '2026-08-01', 'draft')])).toEqual(['A', 'B'])
+  })
+})
+
+describe('quarterly filers', () => {
+  it('names a quarter, a month, and a span across a year end', () => {
+    expect(coverName('2026-07-01', '2026-09-30')).toBe('July–September 2026')
+    expect(coverName('2026-09-01', '2026-09-30')).toBe('September 2026')
+    expect(coverName('2025-12-01', '2026-02-28')).toBe('December 2025–February 2026')
+  })
+  it('offers a quarterly GSTIN only its quarter-end months, named by quarter', () => {
+    const choices = returnChoices(new Date(2026, 11, 1), true)
+    expect(choices.slice(0, 2)).toEqual([
+      { value: '2026-12', label: 'October–December 2026 (quarter)' },
+      { value: '2026-09', label: 'July–September 2026 (quarter)' },
+    ])
+    expect(choices.every((c) => isQuarterEnd(c.value))).toBe(true)
+    expect(returnChoices(new Date(2026, 11, 1), false)[0]!.value).toBe('2026-12')
   })
 })

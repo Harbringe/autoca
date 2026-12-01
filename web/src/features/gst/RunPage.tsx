@@ -10,7 +10,7 @@ import { toast } from '@/lib/toast'
 import { errorTitle, isApiError, messageOf } from '@/api/errors'
 import { clientDetail } from '@/api/queries/clients'
 import { gstExport, gstRun, useGstActions } from '@/api/queries/gst'
-import type { GstGroup, GstGstr3bLine, GstReport, GstRow } from '@/api/types'
+import type { GstGroup, GstGstr3bLine, GstInvoice, GstReport, GstRow } from '@/api/types'
 import { Confirm } from '@/components/ca/Confirm'
 import { Money } from '@/components/ca/Money'
 import { ErrorState } from '@/components/ca/Page'
@@ -42,7 +42,7 @@ import {
   matched,
   mayFinalise,
   needsDecision,
-  periodName,
+  coverName,
   PORTAL_FORMATS,
   REGISTER_FORMATS,
   signOffGate,
@@ -58,7 +58,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
   const client = useQuery(clientDetail(clientId))
   const actions = useGstActions(clientId)
   const report = run.data
-  usePageTitle(report ? `GST ${report.registration.gstin}, ${periodName(report.period_start)}` : 'GST reconciliation')
+  usePageTitle(report ? `GST ${report.registration.gstin}, ${coverName(report.covers_from, report.covers_to)}` : 'GST reconciliation')
 
   const [deciding, setDeciding] = useState<string | null>(null)
   const [signing, setSigning] = useState(false)
@@ -111,7 +111,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-xl font-semibold leading-7 text-heading">
-              <span className="num">{report.registration.gstin}</span> <span className="font-normal text-muted-foreground">·</span> {periodName(report.period_start)}
+              <span className="num">{report.registration.gstin}</span> <span className="font-normal text-muted-foreground">·</span> {coverName(report.covers_from, report.covers_to)}
             </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               {signedOff ? (
@@ -182,7 +182,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
       <Confirm
         open={signing}
         onOpenChange={setSigning}
-        title={`Sign off ${periodName(report.period_start)} for ${report.registration.gstin}?`}
+        title={`Sign off ${coverName(report.covers_from, report.covers_to)} for ${report.registration.gstin}?`}
         confirmLabel="Sign off run"
         onConfirm={async () => {
           await actions.signOff.mutateAsync(runId)
@@ -328,7 +328,7 @@ function Steps({
                 <span className="sr-only">{step.done ? ', done' : current === step.key ? ', next' : ', not yet'}</span>
               </div>
               <p className="text-[13px] text-muted-foreground">
-                {step.key === 'register' && (report.has_register ? (report.register_from_books ? 'Taken from the books. An uploaded file would replace it.' : 'Uploaded. A new file replaces it.') : `Your purchase register. Accepted: ${listFormats(REGISTER_FORMATS)}.`)}
+                {step.key === 'register' && (report.has_register ? (report.register_from_books ? `Taken from the books for ${coverName(report.covers_from, report.covers_to)}. An uploaded file would replace it.` : 'Uploaded. A new file replaces it.') : `Your purchase register. Accepted: ${listFormats(REGISTER_FORMATS)}.`)}
                 {step.key === 'portal' && (report.has_portal ? 'Uploaded. A new file replaces it.' : `The return from the GST portal. Accepted: ${listFormats(PORTAL_FORMATS)}. A JSON file must be this GSTIN’s and this month’s.`)}
                 {step.key === 'match' &&
                   (stale
@@ -480,6 +480,51 @@ function Groups({ report, canPrepare, onOpen }: { report: GstReport; canPrepare:
   )
 }
 
+type Head = 'taxable_paise' | 'igst_paise' | 'cgst_paise' | 'sgst_paise' | 'cess_paise'
+
+const HEADS: { key: Head | 'tax'; label: string; priority?: 1 | 2 | 3 }[] = [
+  { key: 'taxable_paise', label: 'Taxable' },
+  { key: 'igst_paise', label: 'IGST' },
+  { key: 'cgst_paise', label: 'CGST' },
+  { key: 'sgst_paise', label: 'SGST' },
+  { key: 'cess_paise', label: 'Cess', priority: 3 },
+  { key: 'tax', label: 'Total tax', priority: 2 },
+]
+
+const headOf = (inv: GstInvoice | null | undefined, key: Head | 'tax') => (inv ? (key === 'tax' ? taxOf(inv) : inv[key]) : undefined)
+
+/**
+ * Taxable value and each tax head as its own column. A group that has only one side (in GSTR-2B but not the books, or the
+ * other way) shows that side's figures under its name; a group with both shows the books' figure with GSTR-2B's beneath it,
+ * so a head that differs is seen at once.
+ */
+function amountColumns(group: GstGroup): Column<GstRow>[] {
+  const books = group.rows.some((r) => r.book)
+  const portal = group.rows.some((r) => r.portal)
+  const side = books && portal ? '' : books ? 'Books ' : 'GSTR-2B '
+  return HEADS.map(({ key, label, priority }) => ({
+    key: `amt-${key}`,
+    header: `${side}${label} ₹`,
+    align: 'right' as const,
+    priority,
+    cell: (r: GstRow) => {
+      const b = headOf(r.book, key)
+      const p = headOf(r.portal, key)
+      if (!(books && portal)) return <Money paise={books ? b : p} symbol={false} dash />
+      return (
+        <span className="grid justify-items-end leading-tight">
+          <Money paise={b} symbol={false} dash />
+          <span className={cn('text-[12px]', b !== p && r.book && r.portal ? 'font-medium text-warning' : 'text-muted-foreground')}>
+            <span className="sr-only">GSTR-2B </span>
+            <span aria-hidden>2B </span>
+            <Money paise={p} symbol={false} dash />
+          </span>
+        </span>
+      )
+    },
+  }))
+}
+
 function GroupSection({ group, open, onToggle, canPrepare, onOpen }: { group: GstGroup; open: boolean; onToggle: () => void; canPrepare: boolean; onOpen: (id: string) => void }) {
   const undecided = group.rows.filter((r) => needsDecision(group.kind, r)).length
   const bodyId = `gst-body-${group.kind}`
@@ -512,10 +557,7 @@ function GroupSection({ group, open, onToggle, canPrepare, onOpen }: { group: Gs
         )
       },
     },
-    { key: 'bt', header: 'Books taxable ₹', align: 'right', priority: 3, cell: (r) => <Money paise={r.book?.taxable_paise} symbol={false} /> },
-    { key: 'bx', header: 'Books tax ₹', align: 'right', priority: 2, cell: (r) => <Money paise={taxOf(r.book)} symbol={false} /> },
-    { key: 'pt', header: 'GSTR-2B taxable ₹', align: 'right', priority: 3, cell: (r) => <Money paise={r.portal?.taxable_paise} symbol={false} /> },
-    { key: 'px', header: 'GSTR-2B tax ₹', align: 'right', priority: 2, cell: (r) => <Money paise={taxOf(r.portal)} symbol={false} /> },
+    ...amountColumns(group),
     {
       key: 'diff',
       header: 'Difference',

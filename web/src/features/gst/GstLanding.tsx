@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { DataTable, type Column } from '@/components/ui/table'
 import { usePageTitle } from '@/lib/title'
-import { gstinsOf, latestRun, periodName } from './logic'
+import { coverName, gstinsOf, latestRun } from './logic'
 
 const none = <span className="text-faint">None yet</span>
 
@@ -74,7 +74,7 @@ export function GstLanding() {
         <Runs clientId={c.id}>
           {(runs) => {
             const run = latestRun(runs)
-            return run ? <span>{periodName(run.period_start)}</span> : none
+            return run ? <span>{coverName(run.covers_from, run.covers_to)}</span> : none
           }}
         </Runs>
       ),

@@ -13,12 +13,17 @@ vi.mock('@/session/session', () => ({ useSession: () => ({ can: (p: string) => c
 vi.mock('@/lib/title', () => ({ usePageTitle: () => {} }))
 
 const CLIENT = 'c1'
-const REG = { id: 'r1', gstin: '27AAAPL1234C1Z5', state_code: '27', registration_type: 'regular' }
+const REG = { id: 'r1', gstin: '27AAAPL1234C1Z5', state_code: '27', registration_type: 'regular', filing_frequency: 'monthly' }
 
-function setup() {
+const RUNS = [
+  { id: 'run-d', gstin: REG.gstin, period_start: '2026-10-01', covers_from: '2026-10-01', covers_to: '2026-10-31', status: 'draft' },
+  { id: 'run-s', gstin: REG.gstin, period_start: '2026-09-01', covers_from: '2026-09-01', covers_to: '2026-09-30', status: 'signed_off' },
+]
+
+function setup(runs: unknown[] = []) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   queryClient.setQueryData(gstRegistrations(CLIENT).queryKey, [REG] as never)
-  queryClient.setQueryData(gstRuns(CLIENT).queryKey, [] as never)
+  queryClient.setQueryData(gstRuns(CLIENT).queryKey, runs as never)
   const root = createRootRoute()
   const page = createRoute({ getParentRoute: () => root, path: '/', component: () => <ClientGst clientId={CLIENT} /> })
   const router = createRouter({ routeTree: root.addChildren([page]), history: createMemoryHistory({ initialEntries: ['/'] }) })
@@ -61,5 +66,31 @@ describe('removing a GSTIN', () => {
     setup()
     await screen.findByText('27AAAPL1234C1Z5')
     expect(screen.queryByRole('button', { name: /Remove GSTIN/ })).toBeNull()
+  })
+})
+
+describe('deleting a run', () => {
+  it('asks first, says what goes, and deletes the draft when confirmed', async () => {
+    const user = userEvent.setup()
+    setup(RUNS)
+    await user.click(await screen.findByRole('button', { name: 'Delete October 2026 for 27AAAPL1234C1Z5' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/cannot be undone/)).toBeInTheDocument()
+    expect(remove).not.toHaveBeenCalled()
+    await user.click(within(dialog).getByRole('button', { name: 'Delete run' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('/api/v1/clients/c1/gst/runs/run-d/'))
+  })
+
+  it('offers no Delete on a signed-off run', async () => {
+    setup(RUNS)
+    await screen.findByRole('button', { name: 'Delete October 2026 for 27AAAPL1234C1Z5' })
+    expect(screen.queryByRole('button', { name: 'Delete September 2026 for 27AAAPL1234C1Z5' })).toBeNull()
+  })
+
+  it('offers no Delete to a role that cannot prepare returns', async () => {
+    can.mockImplementation((p: string) => p !== 'gst.prepare')
+    setup(RUNS)
+    await screen.findByRole('button', { name: 'Open October 2026 for 27AAAPL1234C1Z5' })
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull()
   })
 })

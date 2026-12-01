@@ -17,10 +17,13 @@ The rules, all enforced here rather than trusted to a caller:
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
+import logging
 from dataclasses import dataclass
 
-from django.db import transaction
+from django.db import models, transaction
+from django.db.models import ProtectedError
 from django.utils import timezone
 
 from classify.models import Party
@@ -32,7 +35,9 @@ from documents.models import Document, DocumentKind, DocumentStatus
 from gst import matching
 from gst.matching import Invoice, ItcStatus, MatchKind, Section
 from gst.models import (
+    QUARTER_END_MONTHS,
     DecisionKind,
+    FilingFrequency,
     Gstr2bInvoice,
     GstRegistration,
     ReconDecision,
@@ -41,10 +46,13 @@ from gst.models import (
     RegisterInvoice,
     RegistrationType,
     RunStatus,
+    add_months,
 )
-from gst.parsers import parse_gstr2b_json, parse_register
+from gst.parsers import parse_gstr2b_json, parse_register, parse_tally_gstr2b_report
 from integrations.gstportal.base import PortalError, PortalSessionExpired
 from integrations.registry import get_gstportal, get_storage
+
+logger = logging.getLogger("autoca.gst")
 
 
 class GstError(RuntimeError):
@@ -57,7 +65,10 @@ class GstError(RuntimeError):
 
 
 def add_registration(
-    client: Client, gstin: str, registration_type: str = RegistrationType.REGULAR
+    client: Client,
+    gstin: str,
+    registration_type: str = RegistrationType.REGULAR,
+    filing_frequency: str = FilingFrequency.MONTHLY,
 ) -> GstRegistration:
     gstin = matching.normalise_gstin(gstin)
     if not is_valid_gstin(gstin):
@@ -67,6 +78,7 @@ def add_registration(
         client=client,
         state_code=gstin[:2],
         registration_type=registration_type,
+        filing_frequency=filing_frequency,
     )
     reg.set_gstin(gstin)
     existing = GstRegistration.objects.filter(client=client, gstin_hash=reg.gstin_hash).first()
@@ -76,7 +88,8 @@ def add_registration(
         # Removed earlier: adding it again brings it back with its history, rather than meeting its own unique row.
         existing.is_active = True
         existing.registration_type = registration_type
-        existing.save(update_fields=["is_active", "registration_type"])
+        existing.filing_frequency = filing_frequency
+        existing.save(update_fields=["is_active", "registration_type", "filing_frequency"])
         return existing
     reg.save()
     return reg
@@ -98,10 +111,26 @@ def remove_registration(reg: GstRegistration) -> GstRegistration:
     return reg
 
 
+def set_filing_frequency(reg: GstRegistration, filing_frequency: str) -> GstRegistration:
+    """Monthly or quarterly. A quarterly filer's quarter-end runs read the books over the whole quarter from their next load."""
+    reg.filing_frequency = filing_frequency
+    reg.save(update_fields=["filing_frequency"])
+    return reg
+
+
 def get_or_create_run(
     registration: GstRegistration, period_start: datetime.date, user: User | None
 ) -> ReconRun:
     period_start = period_start.replace(day=1)
+    quarterly = registration.filing_frequency == FilingFrequency.QUARTERLY
+    if quarterly and period_start.month not in QUARTER_END_MONTHS:
+        exists = ReconRun.objects.filter(registration=registration, period_start=period_start).exists()
+        if not exists:  # one made before the GSTIN was marked quarterly can still be opened
+            quarter_end = add_months(period_start, (3 - period_start.month % 3) % 3)
+            raise GstError(
+                f"{registration.gstin} files quarterly, so the portal makes its GSTR-2B only for the last month of each quarter. "
+                f"Start the run for {quarter_end:%B %Y}: it covers {add_months(quarter_end, -2):%B} to {quarter_end:%B %Y}."
+            )
     run, _ = ReconRun.objects.get_or_create(
         firm_id=registration.firm_id,
         registration=registration,
@@ -109,6 +138,61 @@ def get_or_create_run(
         defaults={"client": registration.client, "created_by": user},
     )
     return run
+
+
+def _with_party_gstins(run: ReconRun, invoices: list[Invoice]) -> list[Invoice]:
+    """Fill each row's supplier GSTIN from the client's party of that name (Tally's report names the party, not its GSTIN).
+
+    The name is compared as Tally wrote it, ignoring case and spacing. A party with no GSTIN, or none of that name, leaves the
+    row without one, and matching then asks for the GSTIN to be set rather than guessing."""
+    names: dict[str, str] = {}
+    for party in Party.objects.filter(client=run.client).exclude(gstin_hash=""):
+        names.setdefault(" ".join(party.canonical_name.split()).casefold(), party.gstin)
+    return [
+        dataclasses.replace(inv, gstin=names.get(" ".join(inv.supplier_name.split()).casefold(), "")) for inv in invoices
+    ]
+
+
+@transaction.atomic
+def delete_run(run: ReconRun) -> None:
+    """Delete a reconciliation that was started by mistake or for the wrong month.
+
+    Only a draft nobody has decided anything on: a signed-off run is finished work the client's records rely on, and a decision
+    is a record of someone's judgement that the database keeps for good (``gst_recon_decision`` is append-only). Its rows and
+    matches go with it. The files it was built from go too, unless another reconciliation still uses the same file; otherwise
+    they would stay behind as documents that belong to nothing.
+    """
+    run = ReconRun.objects.select_for_update().get(pk=run.pk)
+    if run.status == RunStatus.SIGNED_OFF:
+        raise GstError("This reconciliation has been signed off, so it is kept. It cannot be deleted.")
+    if run.decisions.exists():
+        raise GstError(
+            "Decisions have been recorded on this reconciliation, and they are kept for good. It cannot be deleted; "
+            "replace its files and match again instead."
+        )
+    documents = [d for d in (run.register_document, run.portal_document) if d is not None]
+    run.delete()  # its register rows, GSTR-2B rows and matches cascade
+    for document in {d.pk: d for d in documents}.values():
+        still_used = ReconRun.objects.filter(
+            models.Q(register_document=document) | models.Q(portal_document=document)
+        ).exists()
+        if still_used or document.kind not in (DocumentKind.REGISTER, DocumentKind.GSTR2B):
+            continue
+        key = document.storage_key
+        try:
+            with transaction.atomic():
+                document.delete()
+        except ProtectedError:
+            continue  # something else points at the same file; it stays
+        if key:
+            transaction.on_commit(lambda key=key: _forget_file(key))
+
+
+def _forget_file(key: str) -> None:
+    try:
+        get_storage().delete(key)
+    except Exception:  # noqa: BLE001 -- the record is gone; an orphaned file is a cleanup, not a failure
+        logger.warning("could not delete stored GST file %s", key)
 
 
 def _require_open(run: ReconRun, *, lock: bool = True) -> None:
@@ -184,7 +268,10 @@ def load_register(
 ) -> int:
     """Replace the run's purchase-register rows with those in the file."""
     _require_open(run)
-    invoices = parse_register(data, filename, mapping=mapping)
+    if filename.lower().endswith(".xml"):
+        invoices = _with_party_gstins(run, parse_tally_gstr2b_report(data))
+    else:
+        invoices = parse_register(data, filename, mapping=mapping)
     run.register_document = _register_document(run, data, filename, DocumentKind.REGISTER, user)
     run.register_from_books = False
     run.save(update_fields=["register_document", "register_from_books"])
@@ -324,7 +411,9 @@ def reconcile_run(run: ReconRun) -> matching.Reconciliation:
     result = matching.reconcile(
         [_as_invoice(r, "reg", rcm_parties) for r in books.values()],
         [_as_invoice(r, "2b", set()) for r in portal.values()],
-        period_start=run.period_start,
+        # The first day the return covers: for a quarterly filer's quarter-end return, the quarter's first day, so July's and
+        # August's invoices are judged as recent as September's.
+        period_start=run.covers[0],
         other_periods=other_periods,
         claimed_elsewhere=claimed_elsewhere,
     )

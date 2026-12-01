@@ -15,7 +15,6 @@ This module reads ``ledger`` but nothing outside ``gst/`` imports it, so the add
 
 from __future__ import annotations
 
-import datetime
 from dataclasses import dataclass
 
 from django.db import transaction
@@ -34,16 +33,13 @@ class BooksLoad:
     unassigned: int
 
 
-def _month_end(start: datetime.date) -> datetime.date:
-    return (start.replace(day=28) + datetime.timedelta(days=4)).replace(day=1)
-
-
 @transaction.atomic
 def load_register_from_books(run: ReconRun) -> BooksLoad:
-    """Replace the run's register rows with the month's purchase bills and the debit notes that reverse purchases."""
+    """Replace the run's register rows with the return's purchase bills (the month, or a quarterly filer's quarter) and the debit notes that reverse purchases."""
     _require_open(run)
     only_registration = GstRegistration.objects.filter(client=run.client).count() == 1
-    month = Q(bill_date__gte=run.period_start, bill_date__lt=_month_end(run.period_start))
+    first, after = run.covers  # the month, or a quarterly filer's whole quarter
+    month = Q(bill_date__gte=first, bill_date__lt=after)
     kinds = Q(kind__in=[BillKind.PURCHASE, BillKind.DEBIT_NOTE])
     base = Bill.objects.filter(firm_id=run.firm_id, client=run.client).filter(month, kinds).select_related("party")
 

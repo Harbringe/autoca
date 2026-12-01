@@ -47,15 +47,32 @@ export function useGstActions(clientId: string) {
 
   return {
     addRegistration: useMutation({
-      mutationFn: (body: { gstin: string; registration_type: 'regular' | 'composition' | 'other' }) =>
+      mutationFn: (body: { gstin: string; registration_type: 'regular' | 'composition' | 'other'; filing_frequency?: GstRegistration['filing_frequency'] }) =>
         raw.post<GstRegistration>(`${base(clientId)}/registrations/`, body),
       onSuccess: () => void queryClient.invalidateQueries({ queryKey: gstKeys.registrations(clientId) }),
+    }),
+    /** Monthly or quarterly (QRMP): which return months it has, and how much of the books a quarter-end run reads. */
+    setFilingFrequency: useMutation({
+      mutationFn: ({ id, filing_frequency }: { id: string; filing_frequency: GstRegistration['filing_frequency'] }) =>
+        raw.patch<GstRegistration>(`${base(clientId)}/registrations/${id}/`, { filing_frequency }),
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: gstKeys.registrations(clientId) })
+        void queryClient.invalidateQueries({ queryKey: gstKeys.runs(clientId) })
+      },
     }),
     /** Take a GSTIN off the list. It is hidden, not erased: its runs come back if it is added again. */
     removeRegistration: useMutation({
       mutationFn: (id: string) => raw.delete(`${base(clientId)}/registrations/${id}/`),
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: gstKeys.registrations(clientId) })
+        void queryClient.invalidateQueries({ queryKey: gstKeys.runs(clientId) })
+      },
+    }),
+    /** Delete a draft run nobody has decided anything on; the server refuses (409) a signed-off run or one with a decision. */
+    deleteRun: useMutation({
+      mutationFn: (id: string) => raw.delete(`${base(clientId)}/runs/${id}/`),
+      onSuccess: (_done, id) => {
+        queryClient.removeQueries({ queryKey: gstKeys.run(clientId, id) })
         void queryClient.invalidateQueries({ queryKey: gstKeys.runs(clientId) })
       },
     }),

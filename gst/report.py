@@ -7,6 +7,7 @@ can never disagree about a number.
 
 from __future__ import annotations
 
+import datetime
 import io
 
 from gst import services
@@ -110,8 +111,11 @@ def run_report(run: ReconRun) -> dict:
             "id": str(run.registration_id),
             "gstin": run.registration.gstin,
             "state_code": run.registration.state_code,
+            "filing_frequency": run.registration.filing_frequency,
         },
         "period_start": run.period_start.isoformat(),
+        "covers_from": run.covers[0].isoformat(),
+        "covers_to": (run.covers[1] - datetime.timedelta(days=1)).isoformat(),
         "status": run.status,
         "signed_off_at": run.signed_off_at.isoformat() if run.signed_off_at else None,
         "has_register": run.register_document_id is not None or run.register_from_books,

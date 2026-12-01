@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from api.tests.test_bills import make_ledger, make_party, post_bill, voucher
@@ -103,3 +105,89 @@ def test_without_loading_a_register_the_match_is_still_refused(api, client_recor
     assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart").status_code == 200
     refused = api.post(f"{base}/runs/{run}/reconcile/")
     assert refused.status_code == 409 and "register" in refused.json()["detail"].lower()
+
+
+def _quarterly(api, client_record, period):
+    from api.tests.test_gst_api import V1
+
+    base = f"{V1}/clients/{client_record.pk}/gst"
+    reg = api.post(f"{base}/registrations/", {"gstin": ME, "filing_frequency": "quarterly"}, format="json")
+    assert reg.status_code == 201 and reg.json()["filing_frequency"] == "quarterly", reg.content
+    run = api.post(f"{base}/runs/", {"registration": reg.json()["id"], "period": period}, format="json")
+    return base, reg.json()["id"], run
+
+
+def test_a_quarterly_filers_quarter_end_return_reads_the_whole_quarter_from_the_books(api, client_record, books):
+    # Seen live 2026-12-01: a QRMP shop's September GSTR-2B carried July and August invoices, but the books were read for
+    # September alone, so those showed as "in GSTR-2B, not in books".
+    base, _reg, run = _quarterly(api, client_record, "2026-09")
+    assert run.status_code == 201, run.content
+    assert (run.json()["covers_from"], run.json()["covers_to"]) == ("2026-07-01", "2026-09-30")
+    run = run.json()["id"]
+
+    loaded = api.post(f"{base}/runs/{run}/register-from-books/").json()
+
+    assert loaded["rows"] == 3  # 30 July, 12 and 25 August
+    listed = api.get(f"{base}/runs/").json()
+    assert [(r["covers_from"], r["covers_to"]) for r in listed] == [("2026-07-01", "2026-09-30")]
+
+
+def test_a_quarterly_filers_earlier_months_in_the_quarter_are_judged_recent_not_overdue(api, client_record, books):
+    base, _reg, run = _quarterly(api, client_record, "2026-09")
+    run = run.json()["id"]
+    api.post(f"{base}/runs/{run}/register-from-books/")
+    empty_2b = json.dumps({"data": {"gstin": ME, "rtnprd": "092026"}}).encode()
+    assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", empty_2b), format="multipart").status_code == 200
+
+    groups = api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]
+
+    causes = [row["cause"] for g in groups for row in g["rows"]]
+    assert len(causes) == 3 and all("may not have filed" in c for c in causes), causes
+
+
+def test_a_quarterly_filer_cannot_start_a_mid_quarter_run_and_is_told_which_month(api, client_record):
+    base, reg, run = _quarterly(api, client_record, "2026-10")
+    assert run.status_code == 409
+    assert "December 2026" in run.json()["detail"] and "October to December 2026" in run.json()["detail"]
+    # Monthly again, the same month starts.
+    changed = api.patch(f"{base}/registrations/{reg}/", {"filing_frequency": "monthly"}, format="json")
+    assert changed.status_code == 200 and changed.json()["filing_frequency"] == "monthly"
+    assert api.post(f"{base}/runs/", {"registration": reg, "period": "2026-10"}, format="json").status_code == 201
+
+
+def test_a_run_started_while_monthly_still_opens_after_the_gstin_turns_quarterly(api, client_record):
+    base, run = _start(api, client_record)  # August, monthly
+    reg = api.get(f"{base}/registrations/").json()["results"][0]["id"]
+    assert api.patch(f"{base}/registrations/{reg}/", {"filing_frequency": "quarterly"}, format="json").status_code == 200
+
+    again = api.post(f"{base}/runs/", {"registration": reg, "period": "2026-08"}, format="json")
+
+    assert again.status_code == 201 and again.json()["id"] == run
+    assert (again.json()["covers_from"], again.json()["covers_to"]) == ("2026-08-01", "2026-08-31")
+
+
+def test_changing_how_often_a_gstin_files_needs_the_permission_to_prepare(firm, client_record, api):
+    from api.tests.conftest import member, sign_in
+    from core.models import Role
+
+    base, _run = _start(api, client_record)
+    reg = api.get(f"{base}/registrations/").json()["results"][0]["id"]
+    reader = sign_in(member(firm, Role.READ_ONLY, email="viewer4@example.com").user)
+    assert reader.patch(f"{base}/registrations/{reg}/", {"filing_frequency": "quarterly"}, format="json").status_code == 403
+    assert api.patch(f"{base}/registrations/{reg}/", {"filing_frequency": "yearly"}, format="json").status_code == 400
+
+
+def test_tallys_gstr2b_report_uploads_as_the_register_with_gstins_from_the_parties(api, client_record, books):
+    # Seen 2026-12-01: a shop's quarter exported from Tally as its "GSTR-2B Reconciliation" report (XML, UTF-16, no GSTINs).
+    from gst.tests.test_parsers import tally_report
+
+    base, run = _start(api, client_record)
+    row = ("12-Aug-26", "Acme Supplies", "Purchase", "9", "INV-1", "12-Aug-26", "-10000.00", "", "-900.00", "-900.00", "", "-1800.00", "11800.00", "Yes", "")
+    unknown = ("13-Aug-26", "Somebody Else", "Purchase", "10", "X-9", "13-Aug-26", "-100.00", "", "-9.00", "-9.00", "", "-18.00", "118.00", "Yes", "")
+
+    loaded = api.post(f"{base}/runs/{run}/register/", _file("GSTR-2B Reconciliation.xml", tally_report(row, unknown)), format="multipart")
+    assert loaded.status_code == 200, loaded.content
+    assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart").status_code == 200
+
+    kinds = {g["kind"]: g["count"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]}
+    assert kinds == {"matched": 1, "invalid_gstin": 1}  # Acme's GSTIN came from its party; the other has none to find

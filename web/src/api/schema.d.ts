@@ -1409,7 +1409,13 @@ export interface paths {
         delete: operations["clients_gst_registrations_destroy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change how often a GSTIN files
+         * @description Monthly or quarterly (QRMP). A quarterly filer's runs are for the last month of a quarter and read the books over the whole quarter. Runs already started keep their rows until their register is loaded again. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        patch: operations["clients_gst_registrations_partial_update"];
         trace?: never;
     };
     "/api/v1/clients/{client_id}/gst/registrations/{id}/portal/": {
@@ -1522,7 +1528,13 @@ export interface paths {
         get: operations["clients_gst_runs_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a reconciliation
+         * @description For a run started by mistake or for the wrong month. Its rows and matches go with it, and so do the files it was built from unless another reconciliation uses the same file. `409 gst_rule` when the run is signed off or has any decision recorded (decisions are kept for good). Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        delete: operations["clients_gst_runs_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3861,6 +3873,26 @@ export interface paths {
          * @description One page of a stored file as an image. A PDF is drawn; a sheet or Word file is converted to pages first.
          */
         get: operations["documents_preview_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/text/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The text of a stored file
+         * @description 404 when the file is not text (a picture, a PDF, a spreadsheet: those are shown as pages). Requires `document.view`.
+         */
+        get: operations["documents_text_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6323,6 +6355,32 @@ export interface components {
             pages: number;
             filename: string;
         };
+        DocumentText: {
+            filename: string;
+            /**
+             * @description How the viewer lays the text out.
+             *
+             *     * `json` - json
+             *     * `csv` - csv
+             *     * `xml` - xml
+             *     * `text` - text
+             */
+            kind: components["schemas"]["DocumentTextKindEnum"];
+            /** @description The file's text, decoded; at most the first two million characters. */
+            text: string;
+            /** @description The file is longer than what is sent; the rest is in the download. */
+            truncated: boolean;
+            /** @description The stored file's size in bytes. */
+            size: number;
+        };
+        /**
+         * @description * `json` - json
+         *     * `csv` - csv
+         *     * `xml` - xml
+         *     * `text` - text
+         * @enum {string}
+         */
+        DocumentTextKindEnum: "json" | "csv" | "xml" | "text";
         EDocument: {
             /** @description The file to upload to the portal, as far as the books can fill it. */
             json: unknown;
@@ -6433,6 +6491,12 @@ export interface components {
             /** @description Why this can stand, in a few words. */
             note: string;
         };
+        /**
+         * @description * `monthly` - Monthly
+         *     * `quarterly` - Quarterly (QRMP)
+         * @enum {string}
+         */
+        FilingFrequencyEnum: "monthly" | "quarterly";
         Firm: {
             /** Format: uuid */
             readonly id: string;
@@ -9245,6 +9309,9 @@ export interface components {
             udyam_no?: string;
             is_active?: boolean;
         };
+        PatchedRegistrationUpdateRequest: {
+            filing_frequency?: components["schemas"]["FilingFrequencyEnum"];
+        };
         /** @description A product the client buys or sells: its name, unit, HSN, GST rate, reorder level and the ledgers it is booked to. */
         PatchedStockItemRequest: {
             name?: string;
@@ -9947,11 +10014,27 @@ export interface components {
             readonly portal_session_expires: string | null;
             /** @default regular */
             registration_type: components["schemas"]["RegistrationTypeEnum"];
+            /**
+             * @description `quarterly` for a QRMP filer: GSTR-2B comes only for the last month of each quarter and covers all three.
+             *
+             *     * `monthly` - Monthly
+             *     * `quarterly` - Quarterly (QRMP)
+             * @default monthly
+             */
+            filing_frequency: components["schemas"]["FilingFrequencyEnum"];
         };
         RegistrationRequest: {
             gstin: string;
             /** @default regular */
             registration_type: components["schemas"]["RegistrationTypeEnum"];
+            /**
+             * @description `quarterly` for a QRMP filer: GSTR-2B comes only for the last month of each quarter and covers all three.
+             *
+             *     * `monthly` - Monthly
+             *     * `quarterly` - Quarterly (QRMP)
+             * @default monthly
+             */
+            filing_frequency: components["schemas"]["FilingFrequencyEnum"];
         };
         /**
          * @description * `regular` - Regular
@@ -10131,6 +10214,7 @@ export interface components {
             gstin: string;
             /** @description The first two digits of the GSTIN. */
             state_code: string;
+            filing_frequency: components["schemas"]["FilingFrequencyEnum"];
         };
         ReportRow: {
             /**
@@ -10366,6 +10450,16 @@ export interface components {
              * @description First day of the return month.
              */
             period_start: string;
+            /**
+             * Format: date
+             * @description First day the return covers: the month, or a quarterly filer's whole quarter.
+             */
+            covers_from: string;
+            /**
+             * Format: date
+             * @description Last day the return covers.
+             */
+            covers_to: string;
             status: components["schemas"]["Status42dEnum"];
         };
         RunPlan: {
@@ -10388,6 +10482,16 @@ export interface components {
              * @description First day of the return month.
              */
             period_start: string;
+            /**
+             * Format: date
+             * @description First day the return covers: the month, or a quarterly filer's whole quarter.
+             */
+            covers_from: string;
+            /**
+             * Format: date
+             * @description Last day the return covers.
+             */
+            covers_to: string;
             status: components["schemas"]["Status42dEnum"];
             /** Format: date-time */
             signed_off_at: string | null;
@@ -14996,6 +15100,58 @@ export interface operations {
             };
         };
     };
+    clients_gst_registrations_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRegistrationUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRegistrationUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedRegistrationUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registration"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
     clients_gst_registrations_portal_destroy: {
         parameters: {
             query?: never;
@@ -15272,6 +15428,51 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_runs_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19860,6 +20061,27 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                };
+            };
+        };
+    };
+    documents_text_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentText"];
                 };
             };
         };

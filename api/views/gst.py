@@ -29,6 +29,7 @@ from gst import books, report, services, verify
 from gst.matching import ItcStatus, MatchKind, Section
 from gst.models import (
     DecisionKind,
+    FilingFrequency,
     GstRegistration,
     ReconMatch,
     ReconRun,
@@ -47,6 +48,15 @@ class RegistrationSerializer(serializers.Serializer):
     registration_type = serializers.ChoiceField(
         choices=RegistrationType.choices, default=RegistrationType.REGULAR
     )
+    filing_frequency = serializers.ChoiceField(
+        choices=FilingFrequency.choices,
+        default=FilingFrequency.MONTHLY,
+        help_text="`quarterly` for a QRMP filer: GSTR-2B comes only for the last month of each quarter and covers all three.",
+    )
+
+
+class RegistrationUpdateSerializer(serializers.Serializer):
+    filing_frequency = serializers.ChoiceField(choices=FilingFrequency.choices)
 
 
 class RunCreateSerializer(serializers.Serializer):
@@ -135,6 +145,8 @@ class RunListItemSerializer(serializers.Serializer):
     registration = serializers.UUIDField(help_text="The GST registration (GSTIN) this run is for.")
     gstin = serializers.CharField()
     period_start = serializers.DateField(help_text="First day of the return month.")
+    covers_from = serializers.DateField(help_text="First day the return covers: the month, or a quarterly filer's whole quarter.")
+    covers_to = serializers.DateField(help_text="Last day the return covers.")
     status = serializers.ChoiceField(choices=RunStatus.choices)
 
 
@@ -142,6 +154,7 @@ class ReportRegistrationSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     gstin = serializers.CharField()
     state_code = serializers.CharField(help_text="The first two digits of the GSTIN.")
+    filing_frequency = serializers.ChoiceField(choices=FilingFrequency.choices)
 
 
 class ReportInvoiceSerializer(serializers.Serializer):
@@ -244,6 +257,8 @@ class RunReportSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     registration = ReportRegistrationSerializer()
     period_start = serializers.DateField(help_text="First day of the return month.")
+    covers_from = serializers.DateField(help_text="First day the return covers: the month, or a quarterly filer's whole quarter.")
+    covers_to = serializers.DateField(help_text="Last day the return covers.")
     status = serializers.ChoiceField(choices=RunStatus.choices)
     signed_off_at = serializers.DateTimeField(allow_null=True)
     has_register = serializers.BooleanField(help_text="The purchase register has been uploaded, or taken from the books.")
@@ -289,6 +304,7 @@ def _registration_data(reg: GstRegistration) -> dict:
         "gstin": reg.gstin,
         "state_code": reg.state_code,
         "registration_type": reg.registration_type,
+        "filing_frequency": reg.filing_frequency,
         "portal_connected": services.portal_connected(reg),
         "portal_username": reg.portal_username,
         "portal_session_expires": reg.portal_session_expires,
@@ -302,7 +318,7 @@ class RegistrationViewSet(viewsets.GenericViewSet):
     serializer_class = RegistrationSerializer
     permission_classes = [HasFirmPermission]
     pagination_class = DefaultPagination
-    required_permission = {"GET": "gst.view", "POST": "gst.prepare", "DELETE": "gst.prepare"}
+    required_permission = {"GET": "gst.view", "POST": "gst.prepare", "PATCH": "gst.prepare", "DELETE": "gst.prepare"}
 
     @extend_schema(
         summary="List the client's GSTINs",
@@ -329,9 +345,31 @@ class RegistrationViewSet(viewsets.GenericViewSet):
         payload = self.get_serializer(data=request.data)
         payload.is_valid(raise_exception=True)
         reg = services.add_registration(
-            client, payload.validated_data["gstin"], payload.validated_data["registration_type"]
+            client,
+            payload.validated_data["gstin"],
+            payload.validated_data["registration_type"],
+            payload.validated_data["filing_frequency"],
         )
         return Response(_registration_data(reg), status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Change how often a GSTIN files",
+        description=(
+            "Monthly or quarterly (QRMP). A quarterly filer's runs are for the last month of a quarter and read the books over the "
+            "whole quarter. Runs already started keep their rows until their register is loaded again. Requires `gst.prepare`."
+            + _ERRORS + "."
+        ),
+        request=RegistrationUpdateSerializer,
+        responses={200: RegistrationSerializer, 400: GstErrorSerializer, 403: GstErrorSerializer, 404: GstErrorSerializer},
+    )
+    def partial_update(self, request, client_id=None, pk=None):
+        client = get_visible_client(request, client_id)
+        reg = GstRegistration.objects.filter(client=client, is_active=True, pk=pk).first()
+        if reg is None:
+            raise NotFound("No such GST registration for this client.")
+        payload = RegistrationUpdateSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        return Response(_registration_data(services.set_filing_frequency(reg, payload.validated_data["filing_frequency"])))
 
     @extend_schema(
         summary="Remove a GSTIN from the client",
@@ -358,7 +396,7 @@ class RunViewSet(viewsets.GenericViewSet):
     pagination_class = None
     permission_classes = [HasFirmPermission]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    required_permission = {"GET": "gst.view", "POST": "gst.prepare"}
+    required_permission = {"GET": "gst.view", "POST": "gst.prepare", "DELETE": "gst.prepare"}
 
     @extend_schema(
         summary="List a client's reconciliation runs",
@@ -384,6 +422,8 @@ class RunViewSet(viewsets.GenericViewSet):
                     "registration": str(r.registration_id),
                     "gstin": r.registration.gstin,
                     "period_start": r.period_start.isoformat(),
+                    "covers_from": r.covers[0].isoformat(),
+                    "covers_to": (r.covers[1] - datetime.timedelta(days=1)).isoformat(),
                     "status": r.status,
                 }
                 for r in runs
@@ -429,6 +469,20 @@ class RunViewSet(viewsets.GenericViewSet):
     def retrieve(self, request, client_id=None, pk=None):
         client = get_visible_client(request, client_id)
         return Response(report.run_report(_run_of(client, pk)))
+
+    @extend_schema(
+        summary="Delete a reconciliation",
+        description=(
+            "For a run started by mistake or for the wrong month. Its rows and matches go with it, and so do the files it was "
+            "built from unless another reconciliation uses the same file. `409 gst_rule` when the run is signed off or has any "
+            "decision recorded (decisions are kept for good). Requires `gst.prepare`." + _ERRORS + _RULE + "."
+        ),
+        responses={204: None, 403: GstErrorSerializer, 404: GstErrorSerializer, 409: GstErrorSerializer},
+    )
+    def destroy(self, request, client_id=None, pk=None):
+        client = get_visible_client(request, client_id)
+        services.delete_run(_run_of(client, pk))
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _upload(self, request, client_id, pk, loader):
         enforce(request, self, "upload")

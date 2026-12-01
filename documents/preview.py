@@ -156,3 +156,59 @@ def page_image(data: bytes, filename: str, key: str, number: int) -> bytes | Non
         return _pdf_page(data, number - 1)
     pages = _converted(data, filename, key)
     return pages[number - 1] if number <= len(pages) else None
+
+
+# ---------------------------------------------------------------------------
+# Text: JSON, CSV, XML and any other file that is words rather than pictures
+# ---------------------------------------------------------------------------
+
+#: The most text sent to the viewer at once; past this it says the rest is in the download.
+MAX_TEXT_CHARS = 2_000_000
+
+TEXT_KINDS = {
+    ".json": "json",
+    ".csv": "csv",
+    ".tsv": "csv",
+    ".xml": "xml",
+    ".txt": "text",
+    ".log": "text",
+    ".md": "text",
+    ".ofx": "text",
+    ".qif": "text",
+    ".sta": "text",
+    ".mt940": "text",
+    ".html": "text",  # shown as its source, never rendered
+    ".htm": "text",
+}
+
+
+def text_kind(filename: str) -> str:
+    """How the viewer lays out a file's text: json, csv, xml, or plain text."""
+    name = filename.lower()
+    return next((kind for ext, kind in TEXT_KINDS.items() if name.endswith(ext)), "text")
+
+
+def as_text(data: bytes) -> str | None:
+    """The file's text, or None when it is not text (a picture, a zip, an Office file).
+
+    UTF-8 or UTF-16 with or without a byte-order mark (Tally writes UTF-16), else Windows-1252, which older Indian bank exports
+    use. A file with NUL bytes or many control characters after decoding is binary, whatever its name says."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        codecs = ("utf-16",)
+    elif data[:2] == b"<\x00" or (len(data) > 3 and data[1:4:2] == b"\x00\x00"):
+        codecs = ("utf-16-le",)
+    elif data[:2] == b"\x00<":
+        codecs = ("utf-16-be",)
+    else:
+        codecs = ("utf-8-sig", "cp1252")
+    for codec in codecs:
+        try:
+            text = data.decode(codec)
+        except UnicodeDecodeError:
+            continue
+        sample = text[:20_000]
+        control = sum(1 for c in sample if ord(c) < 32 and c not in "\t\r\n\f")
+        if "\x00" in sample or control > len(sample) // 100:
+            return None
+        return text
+    return None

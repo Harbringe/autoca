@@ -231,3 +231,68 @@ def test_a_removed_gstin_cannot_have_its_run_signed_off_behind_its_back(api, cli
     assert refused.status_code == 409 and "removed" in refused.json()["detail"]
     assert ReconRun.objects.get(pk=run).status != "signed_off"
 
+
+
+def test_a_draft_run_can_be_deleted_with_its_rows_and_its_files(api, client_record):
+    from documents.models import Document
+    from gst.models import Gstr2bInvoice, ReconMatch, ReconRun, RegisterInvoice
+
+    base, run = _start(api, client_record)
+    api.post(f"{base}/runs/{run}/register/", _file("r.csv", REGISTER), format="multipart")
+    api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart")
+    api.post(f"{base}/runs/{run}/reconcile/")
+    files = list(Document.objects.filter(client=client_record).values_list("pk", flat=True))
+    assert len(files) == 2
+
+    assert api.delete(f"{base}/runs/{run}/").status_code == 204
+
+    assert not ReconRun.objects.filter(pk=run).exists()
+    assert not RegisterInvoice.objects.filter(run_id=run).exists() and not Gstr2bInvoice.objects.filter(run_id=run).exists()
+    assert not ReconMatch.objects.filter(run_id=run).exists()
+    assert not Document.objects.filter(pk__in=files).exists()
+    assert api.get(f"{base}/runs/{run}/").status_code == 404
+    # The month can be started again afresh.
+    reg_id = api.get(f"{base}/registrations/").json()["results"][0]["id"]
+    assert api.post(f"{base}/runs/", {"registration": reg_id, "period": "2026-08"}, format="json").status_code == 201
+
+
+def test_a_file_another_run_still_uses_stays_when_one_run_is_deleted(api, client_record):
+    from documents.models import Document
+
+    base, run = _start(api, client_record)
+    reg_id = api.get(f"{base}/registrations/").json()["results"][0]["id"]
+    other = api.post(f"{base}/runs/", {"registration": reg_id, "period": "2026-09"}, format="json").json()["id"]
+    api.post(f"{base}/runs/{run}/register/", _file("r.csv", REGISTER), format="multipart")
+    api.post(f"{base}/runs/{other}/register/", _file("r.csv", REGISTER), format="multipart")
+
+    assert api.delete(f"{base}/runs/{run}/").status_code == 204
+    assert Document.objects.filter(client=client_record).count() == 1
+
+
+def test_a_run_with_a_decision_or_a_sign_off_is_kept(api, client_record):
+    from gst.models import ReconRun, RunStatus
+
+    base, run = _start(api, client_record)
+    api.post(f"{base}/runs/{run}/register/", _file("r.csv", REGISTER), format="multipart")
+    api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart")
+    groups = api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]
+    match = next(g for g in groups if g["kind"] == "missing_in_2b")["rows"][0]["id"]
+    assert api.post(f"{base}/runs/{run}/decisions/", {"match": match, "kind": "defer"}, format="json").status_code == 200
+
+    decided = api.delete(f"{base}/runs/{run}/")
+    assert decided.status_code == 409 and "Decisions" in decided.json()["detail"]
+
+
+    reg_id = api.get(f"{base}/registrations/").json()["results"][0]["id"]
+    signed = api.post(f"{base}/runs/", {"registration": reg_id, "period": "2026-07"}, format="json").json()["id"]
+    ReconRun.objects.filter(pk=signed).update(status=RunStatus.SIGNED_OFF)
+    refused = api.delete(f"{base}/runs/{signed}/")
+    assert refused.status_code == 409 and "signed off" in refused.json()["detail"]
+    assert ReconRun.objects.filter(pk__in=[run, signed]).count() == 2
+
+
+def test_deleting_a_run_needs_the_permission_to_prepare(firm, client_record, api):
+    base, run = _start(api, client_record)
+    reader = sign_in(member(firm, Role.READ_ONLY, email="viewer3@example.com").user)
+    assert reader.delete(f"{base}/runs/{run}/").status_code == 403
+    assert api.get(f"{base}/runs/{run}/").status_code == 200

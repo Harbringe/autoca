@@ -9,6 +9,8 @@ import { raw } from '@/api/client'
 import { V1 } from '@/api/queries/clients'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { isTextFile } from './textView'
+import { TextViewer } from './TextViewer'
 
 interface Preview {
   pages: number
@@ -34,7 +36,16 @@ export function ViewerSkeleton({ label }: { label?: string }) {
   )
 }
 
-export function DocumentViewer({ documentId, className }: { documentId: string; className?: string }) {
+/**
+ * A stored file in the viewer. Text files (JSON, CSV, XML and the like) are shown as text; everything else as pages, and a
+ * file that cannot be drawn as pages is tried as text before giving up, so anything readable is readable here.
+ */
+export function DocumentViewer({ documentId, filename, className }: { documentId: string; filename?: string; className?: string }) {
+  if (isTextFile(filename)) return <TextViewer documentId={documentId} className={className} loading={<ViewerSkeleton label="Reading the file…" />} />
+  return <PageViewer documentId={documentId} className={className} />
+}
+
+function PageViewer({ documentId, className }: { documentId: string; className?: string }) {
   const info = useQuery({
     queryKey: ['documents', documentId, 'preview'],
     queryFn: () => raw.get<Preview>(`${V1}/documents/${documentId}/preview/`),
@@ -57,18 +68,8 @@ export function DocumentViewer({ documentId, className }: { documentId: string; 
 
   if (info.isPending) return <ViewerSkeleton label="Preparing the document…" />
   if (info.isError || pages < 1) {
-    return (
-      <div className="grid h-full min-h-[16rem] place-items-center rounded-md border bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-        <div className="grid gap-2">
-          <p>This file cannot be shown here.</p>
-          <Button asChild size="sm" variant="outline">
-            <a href={`${V1}/documents/${documentId}/download/`}>
-              <Download /> Download the original
-            </a>
-          </Button>
-        </div>
-      </div>
-    )
+    // Not something that draws as pages: it may still be text under another name (an export saved as .dat, say).
+    return <TextViewer documentId={documentId} className={className} loading={<ViewerSkeleton label="Reading the file…" />} />
   }
 
   const go = (to: number) => {

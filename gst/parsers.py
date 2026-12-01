@@ -216,6 +216,91 @@ def _portal_invoice(
 
 
 # ---------------------------------------------------------------------------
+# Tally's own "GSTR-2B Reconciliation" report, exported as XML: the books' side
+# ---------------------------------------------------------------------------
+
+#: The report's fields, one run of them per voucher, flat under ENVELOPE. A row starts at GSTRDATE.
+_TALLY_2B_FIELDS = {
+    "GSTRDATE", "GSTRVCHPARTICULARS", "GSTRVCHTYPE", "GSTRVCHNUMBER", "GSTRDOCUMENTNO", "GSTRDOCUMENTDATE",
+    "GSTRTAXABLEAMOUNT", "GSTRIGSTAMOUNT", "GSTRCGSTAMOUNT", "GSTRSGSTAMOUNT", "GSTRCESSAMOUNT", "GSTRTAXAMOUNT",
+    "GSTRINVOICEAMOUNT", "GSTRITCAVAILABLE", "GSTRREASONFORITCUNAVAIL",
+}
+
+
+def is_tally_gstr2b_report(data: bytes) -> bool:
+    """Whether an XML file is Tally's GSTR-2B Reconciliation report (in UTF-16 or UTF-8), by its first field names."""
+    head = data[:4000]
+    return b"GSTRVCHPARTICULARS" in head or "GSTRVCHPARTICULARS".encode("utf-16-le") in head
+
+
+def parse_tally_gstr2b_report(data: bytes) -> list[Invoice]:
+    """The vouchers in Tally's GSTR-2B Reconciliation report, as register rows.
+
+    Tally shows each voucher from the books' side: a purchase (or a purchase journal) with its amounts negative, a debit note
+    raised on a supplier with them positive. The number and date are the supplier's document's (GSTRDOCUMENTNO/DATE), which is
+    what GSTR-2B carries. The report names the party but not its GSTIN; the caller finds that from the client's parties.
+    """
+    from defusedxml import DefusedXmlException
+    from defusedxml.ElementTree import ParseError, iterparse
+
+    from ledger.tally_parse import TallyParseError, _decode, _strip_illegal_xml
+
+    try:
+        text = _strip_illegal_xml(_decode(data))
+    except TallyParseError as exc:
+        raise GstParseError(str(exc)) from exc
+    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text, count=1)
+    records: list[dict[str, str]] = []
+    try:
+        for _event, element in iterparse(
+            io.BytesIO(text.encode("utf-8")), events=("end",), forbid_dtd=True, forbid_entities=True, forbid_external=True
+        ):
+            tag = element.tag.rsplit("}", 1)[-1].upper() if isinstance(element.tag, str) else ""
+            if tag not in _TALLY_2B_FIELDS:
+                continue
+            if tag == "GSTRDATE":
+                if len(records) >= MAX_ROWS:
+                    raise GstParseError(f"This report has more than {MAX_ROWS:,} rows.")
+                records.append({})
+            if records:
+                records[-1][tag] = " ".join((element.text or "").split())
+            element.clear()
+    except (ParseError, DefusedXmlException) as exc:
+        raise GstParseError("This XML file could not be read. Export the report from Tally again.") from exc
+    if not records:
+        raise GstParseError(
+            "No vouchers were found in this file. Export Tally's GSTR-2B Reconciliation report as XML, or upload the "
+            "purchase register as .xlsx or .csv."
+        )
+
+    invoices: list[Invoice] = []
+    for n, r in enumerate(records, start=1):
+        where = f"Report row {n}"
+        taxable = _paise(r.get("GSTRTAXABLEAMOUNT"), f"{where} taxable value")
+        heads = {h: _paise(r.get(f"GSTR{h.upper()}AMOUNT"), f"{where} {h.upper()}") for h in ("igst", "cgst", "sgst", "cess")}
+        # From the books' side a purchase is a debit (negative here) and a debit note on a supplier a credit (positive).
+        note = str(r.get("GSTRVCHTYPE", "")).lower() == "debit note" or (taxable > 0 and r.get("GSTRVCHTYPE") != "Purchase")
+        invoices.append(
+            Invoice(
+                ref=f"reg:{n}",
+                gstin="",
+                invoice_no=(r.get("GSTRDOCUMENTNO") or r.get("GSTRVCHNUMBER") or "")[:64],
+                invoice_date=_date(r.get("GSTRDOCUMENTDATE") or r.get("GSTRDATE"), where),
+                taxable_paise=abs(taxable),
+                igst_paise=abs(heads["igst"]),
+                cgst_paise=abs(heads["cgst"]),
+                sgst_paise=abs(heads["sgst"]),
+                cess_paise=abs(heads["cess"]),
+                supplier_name=(r.get("GSTRVCHPARTICULARS") or "")[:255],
+                section=Section.CDN if note else Section.B2B,
+                itc_available=str(r.get("GSTRITCAVAILABLE", "Yes")).lower() != "no",
+                itc_reason=(r.get("GSTRREASONFORITCUNAVAIL") or "")[:16],
+            )
+        )
+    return invoices
+
+
+# ---------------------------------------------------------------------------
 # Spreadsheets: the purchase register, and GSTR-2B when it comes as Excel
 # ---------------------------------------------------------------------------
 
@@ -290,7 +375,7 @@ def _read_table(data: bytes, filename: str) -> list[list]:
             if len(rows) > MAX_ROWS:
                 raise GstParseError(f"This file has more than {MAX_ROWS:,} rows.")
         return rows
-    raise GstParseError("Upload an .xlsx or .csv file.")
+    raise GstParseError("Upload an .xlsx or .csv file, or Tally's GSTR-2B Reconciliation report as .xml.")
 
 
 #: A tax head that has no column of its own is summed from every column whose

@@ -121,6 +121,12 @@ def parse_vouchers(data: bytes, filename: str, *, max_bytes: int) -> ParsedVouch
     else:
         _read_xml(text, parsed, take)
     if ordinal == 0:
+        if "GSTRVCHPARTICULARS" in text[:4000]:
+            raise TallyParseError(
+                "This is Tally's GSTR-2B Reconciliation report, not vouchers. It is the books' side of a GST reconciliation: "
+                "upload it in GST, on the run for that month or quarter, with Upload register. To bring the vouchers "
+                "themselves into the books, export the Day Book from Tally."
+            )
         raise TallyParseError("No vouchers were found in this file. Export the vouchers (not the masters or a report) from Tally.")
     dates = [v.date for v in parsed.vouchers]
     if dates:

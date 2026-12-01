@@ -49,6 +49,7 @@ from api.views.documents import (
     DocumentDownloadView,
     DocumentPageView,
     DocumentPreviewView,
+    DocumentTextView,
     FirmDocumentListView,
 )
 from api.views.gst import (
@@ -132,6 +133,7 @@ urlpatterns = [
     path("documents/", FirmDocumentListView.as_view(), name="documents"),
     path("documents/<uuid:pk>/download/", DocumentDownloadView.as_view(), name="document-download"),
     path("documents/<uuid:pk>/preview/", DocumentPreviewView.as_view(), name="document-preview"),
+    path("documents/<uuid:pk>/text/", DocumentTextView.as_view(), name="document-text"),
     path("documents/<uuid:pk>/preview/<int:number>/", DocumentPageView.as_view(), name="document-page"),
     # Literal routes first, so intent beats pattern matching where both would
     # work at all.
@@ -416,7 +418,7 @@ urlpatterns = [
     ),
     path(
         "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/",
-        RegistrationViewSet.as_view({"delete": "destroy"}),
+        RegistrationViewSet.as_view({"patch": "partial_update", "delete": "destroy"}),
         name="gst-registration",
     ),
     path(
@@ -426,7 +428,7 @@ urlpatterns = [
     ),
     path(
         "clients/<uuid:client_id>/gst/runs/<uuid:pk>/",
-        RunViewSet.as_view({"get": "retrieve"}),
+        RunViewSet.as_view({"get": "retrieve", "delete": "destroy"}),
         name="gst-run",
     ),
     path(

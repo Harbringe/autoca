@@ -25,6 +25,7 @@ from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.module_loading import import_string
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_otp import login as otp_login
@@ -112,6 +113,9 @@ def login_view(request):
         return _throttled(exc)
 
     user = authenticate(request, username=email, password=str(data.get("password", "")))
+    allowed = getattr(settings, "SIGN_IN_ALLOWED", None)
+    if user is not None and allowed and not import_string(allowed)(user):
+        user = None  # answered exactly like a wrong password
     if user is None:
         # One message for both wrong-email and wrong-password. Distinguishing
         # them turns this endpoint into a user-enumeration oracle.

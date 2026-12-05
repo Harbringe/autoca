@@ -27,3 +27,6 @@ web
 # Local clutter
 *.log
 *.sqlite3
+
+# The owner's admin web app is its own static build too; its Python side (platform_admin) is part of this image
+admin

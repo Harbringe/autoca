@@ -18,6 +18,7 @@ from drf_spectacular.views import (
 )
 
 from core import views
+from core.reset import reset_password
 from teams.views import accept_invite, describe_invite
 
 urlpatterns = [
@@ -31,6 +32,7 @@ urlpatterns = [
     path("auth/mfa/verify/", views.mfa_verify, name="mfa-verify"),
     path("auth/invite/describe/", describe_invite, name="invite-describe"),
     path("auth/invite/", accept_invite, name="invite-accept"),
+    path("auth/reset/", reset_password, name="password-reset"),
     path("api/me/", views.me, name="me"),
     # --- REST API ---
     path("api/v1/", include("api.urls")),

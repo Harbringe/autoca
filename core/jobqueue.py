@@ -21,6 +21,7 @@ How a job is kept safe:
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
@@ -28,10 +29,12 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import DatabaseError, connection, connections
 from django.db.models import DateTimeField, ExpressionWrapper, F, Max
 from django.db.models.functions import Now
+from django.utils.module_loading import import_string
 
 from core.db.session import firm_context
 from core.models import Job, JobStatus
@@ -285,6 +288,9 @@ def execute(claim: Claim, heartbeat_factory=Heartbeat) -> str:
     beat = heartbeat_factory(claim)
     beat.start()
     outcome = "failed"
+    path = getattr(settings, "JOB_METER", None)
+    meter = import_string(path)(claim.firm_id) if path else contextlib.nullcontext(lambda _outcome: None)
+    report = meter.__enter__()
     try:
         try:
             handler(JobContext(claim, beat))
@@ -302,6 +308,8 @@ def execute(claim: Claim, heartbeat_factory=Heartbeat) -> str:
                     status=JobStatus.FAILED, error=error, error_code=code, finished_at=Now(), message="failed"
                 )
     finally:
+        report(outcome)
+        meter.__exit__(None, None, None)
         beat.stop()
         note_beat(None)
     if outcome != "lost":

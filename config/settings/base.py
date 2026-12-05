@@ -102,6 +102,8 @@ INSTALLED_APPS = [
     "superadmin",
     # Removable add-on: what the model costs, per call. See usage/models.py.
     "usage",
+    # Removable add-on: the owner's admin, served on its own (config/settings/admin.py). See platform_admin/README.md.
+    "platform_admin",
 ]
 
 #: Dotted path to ``callable(request) -> bool``: may a signed-in user with no
@@ -225,6 +227,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # --- First-party. Order matters; see each module's docstring. ---
     "core.middleware.mfa.MFARequiredMiddleware",
+    # What each firm uses (removable, see platform_admin/README.md). Outside tenancy, so it writes after the request's transaction.
+    "platform_admin.meter.MeterMiddleware",
     "core.middleware.tenancy.TenantContextMiddleware",
     "core.middleware.audit.AuditMiddleware",
     # Last: forgets the shared figures (core.freshness) after a person's change commits.
@@ -335,6 +339,15 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LOGIN_URL = "/auth/login/"
+#: Dotted path to ``callable(user) -> bool``: may this account start a session here at all? None allows every account. The
+#: admin sets it so only the platform owner can.
+SIGN_IN_ALLOWED = None
+#: Dotted path to a context manager ``(firm_id) -> report(outcome)`` that times a background job. None counts nothing.
+JOB_METER = "platform_admin.meter.job"
+#: How often each process writes its usage counts out.
+METER_FLUSH_SECONDS = 60
+#: How long a password reset link made by the platform owner works.
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 #: Where Django's own auth views land after a successful sign-in. Only the
 #: Django admin uses them -- the SPA posts to /auth/login/ and routes itself
 #: -- and Django's default, /accounts/profile/, is a URL this project does
@@ -414,6 +427,8 @@ THROTTLE_LIMITS = {
     # TOTP codes are six digits and a window is thirty seconds. django-otp
     # throttles the device itself as well; this is the address-level backstop.
     "mfa": {"attempts": 6, "window_seconds": 10 * 60, "lockout_seconds": 15 * 60},
+    # Dead password reset links, counted per address only, so one source guessing never blocks anyone else's link.
+    "password_reset": {"attempts": 10, "window_seconds": 10 * 60, "lockout_seconds": 15 * 60},
     # Keyed on the invite token, not the address: a wrong password against an
     # existing account's invite should not lock out an office behind one IP.
     "invite": {"attempts": 8, "window_seconds": 15 * 60, "lockout_seconds": 15 * 60},

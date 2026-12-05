@@ -26,6 +26,7 @@ import { Route as AppStaffRouteImport } from './routes/_app/staff'
 import { Route as AppTeamRouteImport } from './routes/_app/team'
 import { Route as AppWorkRouteImport } from './routes/_app/work'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as ResetTokenRouteImport } from './routes/reset.$token'
 import { Route as AppClientsIndexRouteImport } from './routes/_app/clients/index'
 import { Route as AppClientsClientIdRouteRouteImport } from './routes/_app/clients/$clientId/route'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
@@ -142,6 +143,11 @@ const AppWorkRoute = AppWorkRouteImport.update({
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetTokenRoute = ResetTokenRouteImport.update({
+  id: '/reset/$token',
+  path: '/reset/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppClientsIndexRoute = AppClientsIndexRouteImport.update({
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AppTeamRoute
   '/work': typeof AppWorkRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/reset/$token': typeof ResetTokenRoute
   '/clients/$clientId': typeof AppClientsClientIdRouteRouteWithChildren
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/firm': typeof AppSettingsFirmRoute
@@ -392,6 +399,7 @@ export interface FileRoutesByTo {
   '/team': typeof AppTeamRoute
   '/work': typeof AppWorkRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/reset/$token': typeof ResetTokenRoute
   '/settings/activity': typeof AppSettingsActivityRoute
   '/settings/firm': typeof AppSettingsFirmRoute
   '/settings/preferences': typeof AppSettingsPreferencesRoute
@@ -444,6 +452,7 @@ export interface FileRoutesById {
   '/_app/team': typeof AppTeamRoute
   '/_app/work': typeof AppWorkRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/reset/$token': typeof ResetTokenRoute
   '/_app/clients/$clientId': typeof AppClientsClientIdRouteRouteWithChildren
   '/_app/settings/activity': typeof AppSettingsActivityRoute
   '/_app/settings/firm': typeof AppSettingsFirmRoute
@@ -497,6 +506,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/work'
     | '/invite/$token'
+    | '/reset/$token'
     | '/clients/$clientId'
     | '/settings/activity'
     | '/settings/firm'
@@ -547,6 +557,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/work'
     | '/invite/$token'
+    | '/reset/$token'
     | '/settings/activity'
     | '/settings/firm'
     | '/settings/preferences'
@@ -598,6 +609,7 @@ export interface FileRouteTypes {
     | '/_app/team'
     | '/_app/work'
     | '/invite/$token'
+    | '/reset/$token'
     | '/_app/clients/$clientId'
     | '/_app/settings/activity'
     | '/_app/settings/firm'
@@ -637,6 +649,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   InviteTokenRoute: typeof InviteTokenRoute
+  ResetTokenRoute: typeof ResetTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -758,6 +771,13 @@ declare module '@tanstack/react-router' {
       path: '/invite/$token'
       fullPath: '/invite/$token'
       preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset/$token': {
+      id: '/reset/$token'
+      path: '/reset/$token'
+      fullPath: '/reset/$token'
+      preLoaderRoute: typeof ResetTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/clients/': {
@@ -1122,6 +1142,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   InviteTokenRoute: InviteTokenRoute,
+  ResetTokenRoute: ResetTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

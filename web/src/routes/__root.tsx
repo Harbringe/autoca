@@ -16,7 +16,7 @@ function Root() {
   const path = useRouterState({ select: (s) => s.location.pathname })
 
   // An invitation is opened by someone who is not signed in yet.
-  if (path.startsWith('/invite/')) return <Outlet />
+  if (path.startsWith('/invite/') || path.startsWith('/reset/')) return <Outlet />
 
   switch (state.kind) {
     case 'loading':

@@ -1073,6 +1073,27 @@ def platform_invite_owner(firm_id, *, email: str, full_name: str = "") -> tuple[
         )
 
 
+def platform_invite_member(firm_id, *, email: str, full_name: str = "", role: str = Role.STAFF) -> tuple[Invite, str]:
+    """Invite someone into any firm, under that firm's seat limit and reporting rules."""
+    from core.db.session import firm_context
+    from core.models import Firm
+
+    email = _clean_email(email)
+    if role not in Role.values:
+        raise TeamError("Not a role.")
+    with firm_context(firm_id), transaction.atomic():
+        if not Firm.objects.filter(pk=firm_id).exists():
+            raise TeamError("That firm no longer exists.")
+        if firm_owner(firm_id) is None:
+            raise TeamError("The firm has no owner yet. Invite an owner, or wait for them to accept, before adding others.")
+        manager = _platform_manager(firm_id, role, None)
+        check_seats(firm_id)
+        return issue_invite(
+            firm_id, email=email, full_name=(full_name or "").strip(), role=role, manager=manager,
+            created_by=None, actor_label=PLATFORM_ACTOR,
+        )
+
+
 def platform_reissue_invite(invite_id, firm_id) -> tuple[Invite, str]:
     """A new link for a pending invite of any firm, for the platform owner to pass on; the old link stops working."""
     from core.db.session import firm_context

@@ -73,7 +73,7 @@ export function PortalConnection({ clientId }: { clientId: string }) {
         )}
         <p className="text-xs font-normal text-muted-foreground">
           The taxpayer switches on API access on the GST portal (View Profile, Manage API Access). We never ask for the portal password: the portal
-          sends the taxpayer an OTP, and the session lasts some hours.
+          sends the taxpayer an OTP. Choose 30 days for API access there, and one OTP lasts that long.
         </p>
       </dd>
       {target && (

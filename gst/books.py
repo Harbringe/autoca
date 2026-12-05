@@ -20,10 +20,12 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.db.models import Q
 
+from classify.models import LedgerGroup
 from gst.matching import Section
 from gst.models import GstRegistration, ReconRun, RegisterInvoice
 from gst.services import _require_open
-from ledger.models import Bill, BillKind
+from ledger.models import Bill, BillKind, Direction, JournalLine
+from ledger.tally_plan import REVERSE_CHARGE
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,11 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
     bills = list(base.filter(mine).order_by("bill_date", "created_at"))
     unassigned = 0 if only_registration else base.filter(own_gstin_hash="").count()
 
+    carried = _booked_without_a_bill(run, first, after)
+    if not only_registration:
+        # An entry with no bill names none of our GSTINs, so with several it is counted rather than guessed.
+        unassigned, carried = unassigned + len(carried), []
+
     run.register_rows.all().delete()
     rows = []
     for position, bill in enumerate(bills, start=1):
@@ -67,8 +74,15 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
             cess_paise=bill.cess_paise,
             source_row=position,
             rcm=bill.rcm,
+            source="Debit note register" if bill.kind == BillKind.DEBIT_NOTE else "Purchase register",
         )
         row.set_gstin(bill.party.gstin)
+        rows.append(row)
+    for fields, gstin in carried:
+        row = RegisterInvoice(
+            firm_id=run.firm_id, run=run, section=Section.B2B.value, source_row=len(rows) + 1, **fields
+        )
+        row.set_gstin(gstin)
         rows.append(row)
     RegisterInvoice.objects.bulk_create(rows)
     # The books are the source, so there is no uploaded file to point at: the run records that its register is the books.
@@ -76,3 +90,65 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
     run.register_from_books = True
     run.save(update_fields=["register_document", "register_from_books"])
     return BooksLoad(rows=len(rows), unassigned=unassigned)
+
+
+def _booked_without_a_bill(run: ReconRun, first, after) -> list[tuple[dict, str]]:
+    """Reverse-charge expense booked as a journal or a payment (transport, usually), which makes no bill.
+
+    An entry counts when it debits an expense ledger kept for reverse charge. The tax is whatever it debits to the CGST, SGST,
+    IGST and cess ledgers; it is ours to pay only when the same entry also credits a tax ledger. Returns the register fields
+    with each supplier's GSTIN.
+    """
+    wanted = (
+        JournalLine.objects.filter(
+            entry__firm_id=run.firm_id,
+            entry__client=run.client,
+            entry__entry_date__gte=first,
+            entry__entry_date__lt=after,
+            entry__bill__isnull=True,
+            entry__superseded_by_set__isnull=True,
+            direction=Direction.DEBIT,
+            ledger_account__name__iregex=REVERSE_CHARGE,
+        )
+        .exclude(ledger_account__group=LedgerGroup.DUTIES_AND_TAXES)
+        .values_list("entry_id", flat=True)
+    )
+    by_entry: dict = {}
+    for line in (
+        JournalLine.objects.filter(entry_id__in=wanted)
+        .select_related("entry", "entry__tally_voucher", "ledger_account", "party")
+        .order_by("entry__entry_date", "entry__created_at", "created_at")
+    ):
+        by_entry.setdefault(line.entry_id, []).append(line)
+
+    out = []
+    for lines in by_entry.values():
+        entry = lines[0].entry
+        tax = {"igst_paise": 0, "cgst_paise": 0, "sgst_paise": 0, "cess_paise": 0}
+        taxable, owed_by_us, source, party = 0, False, "", None
+        for line in lines:
+            name = line.ledger_account.name.lower()
+            is_tax = line.ledger_account.group == LedgerGroup.DUTIES_AND_TAXES
+            if line.direction == Direction.CREDIT:
+                party = party or line.party
+                owed_by_us = owed_by_us or (is_tax and ("gst" in name or "rcm" in name))
+            elif not is_tax:
+                taxable += line.amount_paise
+                source = source or line.ledger_account.name
+            else:
+                head = next((h for h in ("cgst", "sgst", "utgst", "igst", "cess") if h in name), None)
+                if head:
+                    tax[f"{'sgst' if head == 'utgst' else head}_paise"] += line.amount_paise
+        link = getattr(entry, "tally_voucher", None)
+        number = (link.reference or link.tally_number) if link else ""
+        fields = {
+            "invoice_no": (number or str(entry.entry_no))[:64],
+            "invoice_date": entry.entry_date,
+            "supplier_name": party.canonical_name[:255] if party else "",
+            "taxable_paise": taxable,
+            "rcm": owed_by_us,
+            "source": source[:128],
+            **tax,
+        }
+        out.append((fields, party.gstin if party else ""))
+    return out

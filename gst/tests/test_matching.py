@@ -161,3 +161,43 @@ def test_same_result_every_time():
     a = reconcile(books, portal, period_start=PERIOD)
     b = reconcile(books, portal, period_start=PERIOD)
     assert a == b
+
+
+# --- reverse charge against the portal ----------------------------------------
+
+
+def test_a_reverse_charge_row_takes_its_2b_row_so_it_is_not_also_unbooked():
+    r = reconcile([inv("T-1", rcm=True)], [inv("T-1", rcm=True, ref="p")], period_start=PERIOD)
+    [m] = r.matches
+    assert m.kind is MatchKind.RCM and m.portal is not None and m.differences == {}
+    assert r.summary.unclaimed_in_2b_paise == 0
+
+
+def test_a_reverse_charge_row_that_differs_from_2b_says_by_how_much():
+    r = reconcile(
+        [inv("T-2", rcm=True, taxable=6_110_00, cgst=0, sgst=0, igst=305_50)],
+        [inv("T-2", rcm=True, ref="p", taxable=610_00, cgst=0, sgst=0, igst=30_50)],
+        period_start=PERIOD,
+    )
+    [m] = r.matches
+    assert m.kind is MatchKind.RCM and m.itc_status is ItcStatus.RCM_ON_PAYMENT
+    assert m.differences == {"taxable_paise": 5_500_00, "igst_paise": 275_00}
+    assert "differ" in m.cause
+
+
+# --- credit notes and invoices number separately -------------------------------
+
+
+def test_a_credit_note_numbered_like_an_invoice_is_not_a_duplicate():
+    books = [inv("6", ref="b-inv"), inv("6", ref="b-note", section=Section.CDN, taxable=2_000_00, cgst=180_00, sgst=180_00)]
+    portal = [inv("6", ref="p-inv"), inv("6", ref="p-note", section=Section.CDN, taxable=2_000_00, cgst=180_00, sgst=180_00)]
+    r = reconcile(books, portal, period_start=PERIOD)
+    assert sorted((m.book.ref, m.portal.ref, m.kind.value) for m in r.matches) == [
+        ("b-inv", "p-inv", "matched"),
+        ("b-note", "p-note", "matched"),
+    ]
+
+
+def test_a_credit_note_is_never_suggested_as_a_near_match_for_an_invoice():
+    r = reconcile([inv("A1")], [inv("A2", ref="p", section=Section.CDN)], period_start=PERIOD)
+    assert kinds(r) == ["missing_in_2b", "missing_in_books"]

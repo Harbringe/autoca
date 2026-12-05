@@ -106,6 +106,8 @@ export const NEEDS_DECISION: readonly GstGroupKind[] = ['amount_mismatch', 'tax_
 const ACCEPT_OR_CLAIM: readonly GstGroupKind[] = ['possible_match', 'amount_mismatch', 'tax_head_mismatch']
 const DISALLOW: readonly GstGroupKind[] = ['matched', 'possible_match', 'amount_mismatch', 'tax_head_mismatch', 'import', 'isd_credit']
 
+const differsUnderReverseCharge = (kind: GstGroupKind, row: GstRow): boolean => kind === 'rcm' && Object.keys(row.differences ?? {}).length > 0
+
 export const DECISION_ORDER: readonly GstDecisionKind[] = ['accept_match', 'claim_itc', 'disallow_itc', 'defer', 'note']
 
 export const DECISION_LABEL: Record<GstDecisionKind, string> = {
@@ -128,8 +130,10 @@ export const DECISION_HINT: Record<GstDecisionKind, string> = {
  * What the server will accept on a row of this kind (gst/services.py `_ALLOWED`). Offering anything
  * else would only come back as a 409. `defer` and `note` apply to every row.
  */
-export function allowedDecisions(kind: GstGroupKind): GstDecisionKind[] {
+export function allowedDecisions(kind: GstGroupKind, row?: GstRow): GstDecisionKind[] {
   return DECISION_ORDER.filter((d) => {
+    // A reverse-charge invoice that differs can be accepted as the same invoice; there is no credit to claim by it.
+    if (d === 'accept_match' && row && differsUnderReverseCharge(kind, row)) return true
     if (d === 'accept_match' || d === 'claim_itc') return ACCEPT_OR_CLAIM.includes(kind)
     if (d === 'disallow_itc') return DISALLOW.includes(kind)
     return true
@@ -241,7 +245,7 @@ export function differenceWords(paise: number): string | null {
 export const isCreditNote = (row: GstRow): boolean => invoiceOf(row).section === 'CDN'
 
 /** Whether a row still needs a person: a kind the server counts as unresolved, with no decision. */
-export const needsDecision = (kind: GstGroupKind, row: GstRow): boolean => NEEDS_DECISION.includes(kind) && row.decision === null
+export const needsDecision = (kind: GstGroupKind, row: GstRow): boolean => (NEEDS_DECISION.includes(kind) || differsUnderReverseCharge(kind, row)) && row.decision === null
 
 /** Groups a person must act on start open; matched and the rest start closed. */
 export const startsOpen = (group: GstGroup): boolean => group.rows.some((r) => needsDecision(group.kind, r)) || group.kind === 'missing_in_2b' || group.kind === 'missing_in_books'

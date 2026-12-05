@@ -199,6 +199,8 @@ class InvoiceRow(GstinMixin):
 class RegisterInvoice(UUIDModel, FirmScopedModel, InvoiceRow):
     run = models.ForeignKey(ReconRun, on_delete=models.CASCADE, related_name="register_rows")
     category = models.CharField(max_length=128, blank=True, default="")
+    #: Where in the books the row came from, as the report shows it. Blank for a row from an uploaded file.
+    source = models.CharField(max_length=128, blank=True, default="", db_default="")
     rcm = models.BooleanField(default=False)
     blocked = models.BooleanField(default=False)
 
@@ -212,6 +214,8 @@ class RegisterInvoice(UUIDModel, FirmScopedModel, InvoiceRow):
 
 class Gstr2bInvoice(UUIDModel, FirmScopedModel, InvoiceRow):
     run = models.ForeignKey(ReconRun, on_delete=models.CASCADE, related_name="portal_rows")
+    #: GSTR-2B's "rev": the supplier reported this invoice as one the recipient pays the tax on.
+    rcm = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "gst_gstr2b_invoice"

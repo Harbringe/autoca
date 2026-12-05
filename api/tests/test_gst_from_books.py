@@ -212,3 +212,42 @@ def test_a_register_from_an_earlier_period_loads_with_a_warning_and_a_later_one_
 
     in_period = api.post(f"{base}/runs/{run}/register/", _file("ok.xml", tally_report(row("2-Aug-26"))), format="multipart")
     assert in_period.json()["run"]["register_note"] == ""
+
+
+def test_a_register_row_without_a_gstin_takes_it_from_the_2b_invoice_it_plainly_is(api, client_record):
+    # Seen 2026-12-01: Tally's report (no GSTINs) and the quarter's GSTR-2B held the same invoices, but all 60 rows fell out
+    # as "invalid GSTIN" and all 52 2B invoices as "not in books", because the client's parties had no GSTINs on file.
+    from gst.tests.test_parsers import tally_report
+
+    base, run = _start(api, client_record)
+    same = ("12-Aug-26", "Acme (as Tally names it)", "Purchase", "9", "INV-1", "12-Aug-26", "-10000.00", "", "-900.00", "-900.00", "", "-1800.00", "11800.00", "Yes", "")
+    other_amount = ("13-Aug-26", "Acme", "Purchase", "10", "INV-1", "13-Aug-26", "-5000.00", "", "-450.00", "-450.00", "", "-900.00", "5900.00", "Yes", "")
+    api.post(f"{base}/runs/{run}/register/", _file("r.xml", tally_report(same)), format="multipart")
+    api.post(f"{base}/runs/{run}/portal/", _file("2b.json", PORTAL), format="multipart")
+
+    kinds = {g["kind"]: g["count"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]}
+    assert kinds == {"matched": 1}
+
+    # The same number with other amounts is not taken to be that invoice.
+    api.post(f"{base}/runs/{run}/register/", _file("r2.xml", tally_report(other_amount)), format="multipart")
+    kinds = {g["kind"]: g["count"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]}
+    assert kinds == {"invalid_gstin": 1, "missing_in_books": 1}
+
+
+def test_a_row_without_a_gstin_takes_its_suppliers_gstin_from_2b_by_name_and_is_then_judged(api, client_record):
+    # Seen 2026-12-01: one supplier's invoice 51 in the books is 135 on the portal (same date and amounts), and
+    # another supplier's invoices missing from the quarter's 2B were called "invalid GSTIN" instead of "not in 2B".
+    from gst.tests.test_parsers import tally_report
+
+    base, run = _start(api, client_record)
+    portal = json.dumps({"data": {"gstin": ME, "rtnprd": "082026", "docdata": {"b2b": [{"ctin": ACME, "trdnm": "ACME SUPPLIES", "inv": [
+        {"inum": "135", "dt": "12-08-2026", "txval": 10000, "cgst": 900, "sgst": 900}]}]}}}).encode()
+    misnumbered = ("12-Aug-26", "Acme Supplies", "Purchase", "9", "51", "12-Aug-26", "-10000.00", "", "-900.00", "-900.00", "", "-1800.00", "11800.00", "Yes", "")
+    unreported = ("14-Aug-26", "Acme Supplies", "Purchase", "10", "77", "14-Aug-26", "-500.00", "", "-45.00", "-45.00", "", "-90.00", "590.00", "Yes", "")
+    stranger = ("15-Aug-26", "Stranger Traders", "Purchase", "11", "G/1", "15-Aug-26", "-100.00", "", "-9.00", "-9.00", "", "-18.00", "118.00", "Yes", "")
+    api.post(f"{base}/runs/{run}/register/", _file("r.xml", tally_report(misnumbered, unreported, stranger)), format="multipart")
+    api.post(f"{base}/runs/{run}/portal/", _file("2b.json", portal), format="multipart")
+
+    kinds = {g["kind"]: g["count"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]}
+
+    assert kinds == {"possible_match": 1, "missing_in_2b": 1, "invalid_gstin": 1}

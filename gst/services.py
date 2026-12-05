@@ -20,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import logging
+import re
 from dataclasses import dataclass
 
 from django.db import models, transaction
@@ -360,7 +361,7 @@ def load_portal(run: ReconRun, data: bytes, filename: str, user: User | None) ->
     run.portal_rows.all().delete()
     rows = []
     for inv in invoices:
-        row = Gstr2bInvoice(firm_id=run.firm_id, run=run, **_row_fields(inv, run.firm_id))
+        row = Gstr2bInvoice(firm_id=run.firm_id, run=run, rcm=inv.rcm, **_row_fields(inv, run.firm_id))
         row.set_gstin(inv.gstin)
         rows.append(row)
     Gstr2bInvoice.objects.bulk_create(rows)
@@ -434,6 +435,60 @@ def _other_months(run: ReconRun):
 
 
 @transaction.atomic
+@transaction.atomic
+def _gstins_from_2b(run: ReconRun) -> int:
+    """Give a register row that has no supplier GSTIN the GSTIN of the GSTR-2B invoice it plainly is.
+
+    Tally's GSTR-2B Reconciliation report, and many hand-kept registers, name the supplier but carry no GSTIN, so every row
+    would fall out as "invalid GSTIN" and every 2B invoice as "not in books" (seen 2026-12-01: 60 and 52 of the same
+    invoices). A row takes a 2B invoice's GSTIN only when the invoice number is the same and the taxable value and the tax both
+    agree within the rounding tolerance -- what a CA checks by eye -- and only when exactly one 2B invoice fits that way, or
+    exactly one of those has the supplier's name. Failing that, a row whose supplier name GSTR-2B gives exactly one GSTIN for
+    takes that GSTIN: the invoice itself may be missing from 2B, or carry another number, and the match then says which.
+    Anything less certain is left for a person. Returns how many were filled.
+    """
+    portal_by_no: dict[str, list[Gstr2bInvoice]] = {}
+    for p in run.portal_rows.all():
+        if p.gstin:
+            portal_by_no.setdefault(matching.normalise_invoice_no(p.invoice_no), []).append(p)
+    if not portal_by_no:
+        return 0
+    tolerance = matching.TOLERANCE_PAISE
+
+    def tax(row) -> int:
+        return row.igst_paise + row.cgst_paise + row.sgst_paise + row.cess_paise
+
+    def name(text: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", (text or "").casefold().replace("m/s", ""))
+
+    # A supplier name that GSTR-2B gives exactly one GSTIN for: the same supplier, whatever the invoice.
+    gstins_by_name: dict[str, set[str]] = {}
+    for rows in portal_by_no.values():
+        for p in rows:
+            if name(p.supplier_name):
+                gstins_by_name.setdefault(name(p.supplier_name), set()).add(p.gstin)
+
+    filled = 0
+    for row in run.register_rows.all():
+        if row.gstin:
+            continue
+        by_name = gstins_by_name.get(name(row.supplier_name), set())
+        fits = [
+            p
+            for p in portal_by_no.get(matching.normalise_invoice_no(row.invoice_no), [])
+            if abs(p.taxable_paise - row.taxable_paise) <= tolerance and abs(tax(p) - tax(row)) <= tolerance * 4
+        ]
+        if len(fits) > 1:
+            fits = [p for p in fits if name(p.supplier_name) and name(p.supplier_name) == name(row.supplier_name)]
+        gstins = {p.gstin for p in fits} or (set(by_name) if len(by_name) == 1 else set())
+        if len(gstins) != 1:
+            continue
+        row.set_gstin(gstins.pop())
+        row.save(update_fields=["gstin_enc", "gstin_hash"])
+        filled += 1
+    return filled
+
+
 def reconcile_run(run: ReconRun) -> matching.Reconciliation:
     """Match the run's two datasets and store the verdicts, replacing earlier ones."""
     _require_open(run)
@@ -444,6 +499,7 @@ def reconcile_run(run: ReconRun) -> matching.Reconciliation:
     if not (run.portal_document_id or run.portal_rows.exists()):
         raise GstError("Upload the GSTR-2B first.")
 
+    _gstins_from_2b(run)
     # A party the client already treats as reverse-charge stays that way here.
     rcm_parties = set(
         Party.objects.filter(client=run.client, rcm_default=True)
@@ -513,9 +569,18 @@ _ALLOWED = {
 }
 
 
-def _key_for(match: ReconMatch) -> str:
+#: A credit note's decisions are filed apart from those of an invoice carrying the same number.
+_NOTE_KEY = "cdn:"
+
+
+def decision_key(match: ReconMatch) -> str:
     row = match.register_invoice or match.portal_invoice
-    return match_key(match.firm_id, row.gstin, row.invoice_no)
+    key = match_key(match.firm_id, row.gstin, row.invoice_no)
+    return (_NOTE_KEY + key)[:64] if row.section == Section.CDN.value else key
+
+
+def _differs_under_reverse_charge(match: ReconMatch) -> bool:
+    return match.kind == MatchKind.RCM.value and bool(match.differences)
 
 
 @transaction.atomic
@@ -524,13 +589,15 @@ def decide(run: ReconRun, match: ReconMatch, kind: str, note: str, user: User) -
     if match.run_id != run.pk:
         raise GstError("That row is not part of this reconciliation.")
     kind = DecisionKind(kind)
-    if kind in _ALLOWED and MatchKind(match.kind) not in _ALLOWED[kind]:
+    # A reverse-charge invoice that differs from GSTR-2B can be accepted as the same invoice, though it earns no credit by it.
+    accepting_rcm = kind == DecisionKind.ACCEPT_MATCH and _differs_under_reverse_charge(match)
+    if kind in _ALLOWED and MatchKind(match.kind) not in _ALLOWED[kind] and not accepting_rcm:
         raise GstError(
             f"'{kind.label}' does not apply to a row that is "
             f"'{MatchKind(match.kind).value.replace('_', ' ')}'."
         )
     return ReconDecision.objects.create(
-        firm_id=run.firm_id, run=run, match_key=_key_for(match), kind=kind, note=note[:2000],
+        firm_id=run.firm_id, run=run, match_key=decision_key(match), kind=kind, note=note[:2000],
         decided_by=user,
     )
 
@@ -551,11 +618,18 @@ def standings(run: ReconRun) -> list[Standing]:
         if d.kind != DecisionKind.NOTE:
             latest[d.match_key] = d
     out = []
-    for m in run.matches.select_related("register_invoice", "portal_invoice"):
-        d = latest.get(_key_for(m))
+    matches = list(run.matches.select_related("register_invoice", "portal_invoice"))
+    keys = [decision_key(m) for m in matches]
+    for m, key in zip(matches, keys, strict=True):
+        d = latest.get(key)
+        if d is None and key.startswith(_NOTE_KEY):
+            # Recorded before credit notes had keys of their own, unless an invoice here has the same number.
+            plain = match_key(m.firm_id, (m.register_invoice or m.portal_invoice).gstin, (m.register_invoice or m.portal_invoice).invoice_no)
+            if plain not in keys:
+                d = latest.get(plain)
         eligible, ineligible = m.eligible_paise, m.ineligible_paise
         if d is not None:
-            if d.kind in (DecisionKind.ACCEPT_MATCH, DecisionKind.CLAIM_ITC) and eligible == 0:
+            if d.kind in (DecisionKind.ACCEPT_MATCH, DecisionKind.CLAIM_ITC) and eligible == 0 and m.kind != MatchKind.RCM.value:
                 book, portal = m.register_invoice, m.portal_invoice
                 sign = -1 if book.section == Section.CDN.value else 1
                 if m.kind == MatchKind.TAX_HEAD_MISMATCH.value:
@@ -583,7 +657,9 @@ def unresolved(run: ReconRun) -> int:
         MatchKind.AMOUNT_MISMATCH.value,
         MatchKind.TAX_HEAD_MISMATCH.value,
     }
-    return sum(1 for s in standings(run) if s.match.kind in needs and s.decision is None)
+    return sum(
+        1 for s in standings(run) if (s.match.kind in needs or _differs_under_reverse_charge(s.match)) and s.decision is None
+    )
 
 
 @transaction.atomic
@@ -691,19 +767,48 @@ def _live_token(reg: GstRegistration) -> str:
     """The session token, renewed first when it is near its end. Raises ``GstError`` when the taxpayer must sign in again."""
     if not portal_connected(reg):
         raise GstError("Connect to the GST portal first: the taxpayer signs in once with an OTP.")
-    token = reg.portal_session
     if reg.portal_session_expires - timezone.now() < SESSION_RENEW_BEFORE:
+        renew_portal_session(reg)
+    return reg.portal_session
+
+
+def renew_portal_session(reg: GstRegistration) -> None:
+    """Extend the session now. The portal extends it until the API-access period the taxpayer chose when switching API access on
+    (6 hours to 30 days); past that it refuses, the session is forgotten and ``GstError`` asks for a new OTP."""
+    try:
+        session = get_gstportal().refresh(reg.portal_session)
+    except PortalSessionExpired as exc:
+        _end_session(reg)
+        raise GstError("The portal session has ended. Sign in again with a new OTP.") from exc
+    except PortalError as exc:
+        raise GstError(str(exc)) from exc
+    reg.set_portal_session(reg.portal_username, session.token, session.expires_at)
+    reg.save(update_fields=["portal_session_enc", "portal_session_expires"])
+
+
+#: The keep-alive renews a session with less than this left. It runs hourly, so this must exceed an hour with room for a late run.
+KEEP_ALIVE_WITHIN = datetime.timedelta(hours=2)
+
+
+def keep_portal_sessions_alive(within: datetime.timedelta = KEEP_ALIVE_WITHIN) -> dict:
+    """Renew this firm's portal sessions that are near their end, so one OTP lasts the whole period the taxpayer allowed instead of
+    the few hours of one token. Runs inside a firm context. Returns counts of renewed, ended (taxpayer's period over) and failed."""
+    counts = {"renewed": 0, "ended": 0, "failed": 0}
+    now = timezone.now()
+    due = GstRegistration.objects.filter(
+        portal_session_enc__isnull=False, portal_session_expires__gt=now, portal_session_expires__lt=now + within
+    )
+    for reg in due:
         try:
-            session = get_gstportal().refresh(token)
-        except PortalSessionExpired as exc:
-            _end_session(reg)
-            raise GstError("The portal session has ended. Sign in again with a new OTP.") from exc
-        except PortalError as exc:
-            raise GstError(str(exc)) from exc
-        reg.set_portal_session(reg.portal_username, session.token, session.expires_at)
-        reg.save(update_fields=["portal_session_enc", "portal_session_expires"])
-        token = session.token
-    return token
+            renew_portal_session(reg)
+            counts["renewed"] += 1
+        except GstError as exc:
+            if reg.portal_session_enc:
+                counts["failed"] += 1  # the provider refused or was down; the next run tries again while time is left
+                logger.warning("portal session for registration %s not renewed: %s", reg.pk, exc)
+            else:
+                counts["ended"] += 1
+    return counts
 
 
 def fetch_portal(run: ReconRun, user: User | None) -> int:

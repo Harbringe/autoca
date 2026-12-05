@@ -60,7 +60,7 @@ export function DecisionDialog({
   onClose: () => void
 }) {
   const ref = invoiceOf(row)
-  const options = allowedDecisions(group.kind)
+  const options = allowedDecisions(group.kind, row)
   const [kind, setKind] = useState<GstDecisionKind | ''>(row.decision && options.includes(row.decision.kind) ? row.decision.kind : '')
   const [note, setNote] = useState('')
   const [problem, setProblem] = useState<string | null>(null)

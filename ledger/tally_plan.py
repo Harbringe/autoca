@@ -35,6 +35,10 @@ _BILL = {
     VoucherType.PURCHASE: (BillKind.PURCHASE, G.CREDITOR, -1),
     VoucherType.DEBIT_NOTE: (BillKind.DEBIT_NOTE, G.CREDITOR, +1),
 }
+#: A ledger kept for reverse charge, by its name ("Transport Expenses 5% RCM", "RCM CGST Payable"). Written without ``\b`` so
+#: the database reads the same pattern.
+REVERSE_CHARGE = r"(^|[^a-z])(rcm|reverse charge)([^a-z]|$)"
+_REVERSE_CHARGE = re.compile(REVERSE_CHARGE, re.IGNORECASE)
 _TCS = re.compile(r"\btcs\b")
 _TDS = re.compile(r"\btds\b")
 _ROUND_OFF = ("round off", "rounding", "round-off", "rounded off", "roundoff", "r/f", "r/off", "round off a/c")
@@ -66,6 +70,8 @@ class BillFigures:
     tds_paise: int = 0
     #: Tax the supplier collected at source on top (a purchase); part of what is owed, with no column of its own on the bill.
     tcs_paise: int = 0
+    #: The tax is ours to pay: it is booked in and out again, and the supplier is owed without it.
+    rcm: bool = False
 
 
 @dataclass(frozen=True)
@@ -200,7 +206,8 @@ def _invoice(v: ParsedVoucher, vtype: str, facts: Facts) -> Planned | Skip:
     if not (v.number or v.reference):
         return Planned(v, vtype, EntryKind.VOUCHER, None, note="No invoice number, so no bill was made.")
 
-    taxable = cgst = sgst = igst = cess = round_off = tcs = tds = 0
+    taxable = cgst = sgst = igst = cess = round_off = tcs = tds = liability = 0
+    reverse_charge = any(_REVERSE_CHARGE.search(line.ledger) for line in v.lines)
     for line in v.lines:
         if line is party:
             continue
@@ -208,7 +215,9 @@ def _invoice(v: ParsedVoucher, vtype: str, facts: Facts) -> Planned | Skip:
         taxes = facts.groups[key] == G.DUTIES_AND_TAXES
         # Positive when the line adds to what the party carries: it sits on the side opposite the party's.
         amount = -line.signed_paise * expected
-        if taxes and "cgst" in key:
+        if reverse_charge and taxes and amount < 0 and not _TDS.search(key) and ("gst" in key or _REVERSE_CHARGE.search(key)):
+            liability -= amount  # the tax we owe the government ourselves: the other side of the input credit booked above
+        elif taxes and "cgst" in key:
             cgst += amount
         elif taxes and ("sgst" in key or "utgst" in key):
             sgst += amount
@@ -225,13 +234,16 @@ def _invoice(v: ParsedVoucher, vtype: str, facts: Facts) -> Planned | Skip:
         else:
             taxable += amount
     total = abs(party.signed_paise)
+    tax = cgst + sgst + igst + cess
+    rcm = liability > 0 and liability == tax
     ties = (
         taxable > 0
         and min(cgst, sgst, igst, cess, tcs, tds) >= 0
-        and taxable + cgst + sgst + igst + cess + round_off + tcs - tds == total
+        and (liability == 0 or rcm)
+        and taxable + (0 if rcm else tax) + round_off + tcs - tds == total
     )
     if not ties:
         return Planned(
             v, vtype, EntryKind.VOUCHER, None, note="The lines do not tie to a taxable value, tax and round-off, so no bill was made."
         )
-    return Planned(v, vtype, EntryKind.VOUCHER, BillFigures(kind, party.ledger, taxable, cgst, sgst, igst, cess, round_off, total, tds, tcs))
+    return Planned(v, vtype, EntryKind.VOUCHER, BillFigures(kind, party.ledger, taxable, cgst, sgst, igst, cess, round_off, total, tds, tcs, rcm))

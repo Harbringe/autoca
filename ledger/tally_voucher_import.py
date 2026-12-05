@@ -559,8 +559,10 @@ def _write(client, user, run, row, ledgers) -> dict:
     JournalLine.objects.bulk_create(lines)
     TallyVoucher.objects.create(
         firm_id=client.firm_id, client=client, run=run, guid=row["guid"], tally_type=row["type"],
-        tally_number=row["number"], entry=entry,
+        tally_number=row["number"], reference=(row.get("reference") or "")[:64], entry=entry,
     )
+    if not figures:
+        _keep_gstin(row, line_ledgers, parties)
     unmatched = _settle(client, lines, row["lines"])
     made = _bill(client, bill_party, entry, row, figures, date, year) if figures else False
     stock = _stock(client, user, run, row, date)
@@ -629,9 +631,29 @@ def _party_of_ledger(client, ledger) -> Party | None:
     return party if party.ledger_id == ledger.pk else None
 
 
+def _keep_gstin(row, line_ledgers, parties) -> None:
+    """A journal names its party's GSTIN too (transport is often booked that way): keep it on a party that has none."""
+    if not (row.get("gstin") and row.get("party")):
+        return
+    for ledger in line_ledgers:
+        party = parties.get(ledger.pk)
+        if party is not None and normal_name(ledger.name) == normal_name(row["party"]) and not party.gstin:
+            party.set_gstin(row["gstin"])
+            party.save()
+
+
+def _bill_name(row, f) -> str:
+    """What a purchase is called: the name Tally gave the bill (payments quote it), else the supplier's invoice number, else
+    Tally's own voucher number."""
+    party = normal_name(f["party_ledger"])
+    named = {ref for name, _signed, bills in row["lines"] if normal_name(name) == party for ref, kind, _ in bills if kind == "New Ref"}
+    return named.pop() if len(named) == 1 else (row.get("reference") or row["number"])
+
+
 def _bill(client, party, entry, row, f, date, year) -> bool | None:
     purchase = f["kind"] in (BillKind.PURCHASE, BillKind.DEBIT_NOTE)
-    reference = (row["number"] or row["reference"])[:64]
+    # GSTR-2B knows a purchase by the supplier's number; a sale is known by ours.
+    reference = (_bill_name(row, f) if purchase else row["number"] or row["reference"])[:64]
     identity = supplier_identity(party.gstin, party.pk) if purchase else supplier_identity(row.get("own_gstin", ""), client.pk)
     own = normalise_gstin(row.get("own_gstin", ""))
     try:
@@ -653,6 +675,7 @@ def _bill(client, party, entry, row, f, date, year) -> bool | None:
                 cess_paise=f["cess_paise"],
                 round_off_paise=f["round_off_paise"],
                 tds_paise=f.get("tds_paise", 0),
+                rcm=f.get("rcm", False),
                 total_paise=f["total_paise"],
                 entry=entry,
                 invoice_key=invoice_key(client.firm_id, identity, reference),

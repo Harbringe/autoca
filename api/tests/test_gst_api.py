@@ -100,7 +100,7 @@ def test_another_firms_client_and_runs_are_not_found(api, client_record):
     assert intruder.get(f"{base}/registrations/").status_code == 404
 
 
-def test_the_working_paper_never_holds_a_live_formula_or_an_illegal_character(api, client_record):
+def test_the_working_paper_never_turns_typed_text_into_a_formula_or_holds_an_illegal_character(api, client_record):
     from openpyxl import load_workbook
 
     base, run = _start(api, client_record)
@@ -120,9 +120,12 @@ def test_the_working_paper_never_holds_a_live_formula_or_an_illegal_character(ap
     assert out.status_code == 200
     wb = load_workbook(io.BytesIO(out.content))
     cells = [c for ws in wb for row in ws.iter_rows() for c in row if c.value is not None]
-    assert not [c for c in cells if c.data_type == "f"]
+    # The paper's own totals are formulas; nothing another person typed is ever inside one.
+    typed = ("1+1", "SUM(A1)", "HYPERLINK", "@cmd", "Bad", "Tabbed")
+    assert not [c.value for c in cells if c.data_type == "f" and any(t in c.value for t in typed)]
     text = [str(c.value) for c in cells]
-    assert "'=1+1" in text and "'@cmd" in text
+    # "=1+1" pairs with a portal invoice, whose number is shown; ours is quoted inside the remark.
+    assert any("books '=1+1'" in t for t in text) and "'@cmd" in text and "'+SUM(A1)" in text
     assert any(t == "BadName" for t in text), [t for t in text if "Bad" in t or "INV" in t or "Tab" in t]
 
 

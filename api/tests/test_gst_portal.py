@@ -118,3 +118,34 @@ def test_another_firm_cannot_connect_a_registration_it_cannot_see(api, client_re
     stranger = sign_in(member(create_firm("Other Firm"), Role.FIRM_ADMIN, email="x@other.example").user)
     base, reg, _run = _setup(api, client_record)
     assert stranger.post(f"{base}/registrations/{reg}/portal/otp/", {"username": "u"}, format="json").status_code == 404
+
+
+def test_the_keep_alive_renews_sessions_near_their_end_and_forgets_ones_the_portal_refuses(api, client_record):
+    from django.core.management import call_command
+
+    base, reg, _run = _setup(api, client_record)
+    _connect(api, base, reg)
+    other = api.post(f"{base}/registrations/", {"gstin": _g("27AAAPL9999C1Z")}, format="json").json()["id"]
+    _connect(api, base, other)
+    soon = timezone.now() + datetime.timedelta(minutes=90)
+    GstRegistration.objects.filter(pk__in=[reg, other]).update(portal_session_expires=soon)
+    refused = GstRegistration.objects.get(pk=other)
+    refused.set_portal_session("owner@example.com", "not-a-stub-token", soon)  # the stub refuses to extend this one
+    refused.save()
+
+    call_command("keep_portal_sessions")
+
+    assert GstRegistration.objects.get(pk=reg).portal_session_expires > timezone.now() + datetime.timedelta(hours=5)
+    ended = GstRegistration.objects.get(pk=other)
+    assert ended.portal_session_enc is None and ended.portal_session_expires is None
+
+
+def test_the_keep_alive_leaves_sessions_with_time_left_alone(api, client_record):
+    from django.core.management import call_command
+
+    base, reg, _run = _setup(api, client_record)
+    _connect(api, base, reg)
+    later = timezone.now() + datetime.timedelta(hours=4)
+    GstRegistration.objects.filter(pk=reg).update(portal_session_expires=later)
+    call_command("keep_portal_sessions")
+    assert GstRegistration.objects.get(pk=reg).portal_session_expires == later

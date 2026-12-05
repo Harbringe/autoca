@@ -455,6 +455,8 @@ class TallyVoucher(UUIDModel, FirmScopedModel):
     guid = models.CharField(max_length=100)
     tally_type = models.CharField(max_length=64)
     tally_number = models.CharField(max_length=64, blank=True)
+    #: Tally's "Reference": on a purchase or a transport journal, the supplier's own invoice number.
+    reference = models.CharField(max_length=64, blank=True, default="", db_default="")
     entry = models.OneToOneField(JournalEntry, on_delete=models.PROTECT, related_name="tally_voucher")
 
     class Meta:

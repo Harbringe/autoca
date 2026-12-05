@@ -197,6 +197,13 @@ describe('reading a row', () => {
     expect(needsDecision('missing_in_2b', row())).toBe(false)
     expect(needsDecision('matched', row())).toBe(false)
   })
+  it('asks for a decision on a reverse-charge invoice only when it differs from GSTR-2B', () => {
+    const differs = row({ differences: { taxable_paise: 550000 } })
+    expect(needsDecision('rcm', differs)).toBe(true)
+    expect(needsDecision('rcm', row({ differences: {} }))).toBe(false)
+    expect(allowedDecisions('rcm', differs)).toEqual(['accept_match', 'defer', 'note'])
+    expect(allowedDecisions('rcm', row({ differences: {} }))).toEqual(['defer', 'note'])
+  })
   it('opens the groups that have work and leaves matched shut', () => {
     expect(startsOpen(group('amount_mismatch', [row()]))).toBe(true)
     expect(startsOpen(group('missing_in_2b', [row()]))).toBe(true)

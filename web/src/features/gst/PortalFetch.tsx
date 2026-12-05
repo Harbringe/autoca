@@ -130,7 +130,7 @@ export function SignIn({
           <DialogTitle>Connect {gstin} to the GST portal</DialogTitle>
           <DialogDescription>
             The taxpayer must have switched on API access on the portal (View Profile, Manage API Access). We send no password: the portal texts
-            the taxpayer an OTP, and the session then lasts some hours.
+            the taxpayer an OTP. With API access set to 30 days, one OTP lasts that long.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">

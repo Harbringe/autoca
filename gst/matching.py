@@ -252,9 +252,14 @@ def _edit_distance_at_most_two(a: str, b: str) -> bool:
     return prev[-1] <= 2
 
 
+def _doc_key(inv: Invoice) -> tuple[str, str, bool]:
+    """Supplier, number, and whether it is a credit note."""
+    return (*inv.key, inv.section is Section.CDN)
+
+
 def _looks_like_same_invoice(book: Invoice, portal: Invoice) -> bool:
     """Same supplier, same tax within tolerance, and a near-identical number or date."""
-    if book.gstin != portal.gstin:
+    if book.gstin != portal.gstin or (book.section is Section.CDN) != (portal.section is Section.CDN):
         return False
     if abs(book.tax_paise - portal.tax_paise) > TOLERANCE_PAISE * len(TAX_HEADS):
         return False
@@ -329,26 +334,36 @@ def reconcile(
     claimed_elsewhere = claimed_elsewhere or {}
     matches: list[Match] = []
 
-    portal_by_key: dict[tuple[str, str], Invoice] = {}
-    alias: dict[tuple[str, str], tuple[str, str]] = {}  # original number -> amended key
+    # A supplier numbers its credit notes apart from its invoices, so "6" the note and "6" the invoice are two documents:
+    # every key below carries which of the two it is.
+    portal_by_key: dict[tuple[str, str, bool], Invoice] = {}
+    alias: dict[tuple[str, str, bool], tuple[str, str, bool]] = {}  # original number -> amended key
     for p in portal_rows:
         if p.section in (Section.IMPG, Section.ISD):
             matches.append(_portal_credit(p))
             continue
-        key = p.key
+        key = _doc_key(p)
         if key not in portal_by_key:
             portal_by_key[key] = p
         if p.original_no:
-            alias[(normalise_gstin(p.gstin), normalise_invoice_no(p.original_no))] = key
-    used_portal: set[tuple[str, str]] = set()
-    seen_book: set[tuple[str, str]] = set()
+            alias[(normalise_gstin(p.gstin), normalise_invoice_no(p.original_no), key[2])] = key
+    used_portal: set[tuple[str, str, bool]] = set()
+    seen_book: set[tuple[str, str, bool]] = set()
     unresolved: list[Invoice] = []
 
     for b in book_rows:
         gstin = normalise_gstin(b.gstin)
 
         if b.rcm:
-            matches.append(_rcm(b))
+            # We pay this tax ourselves, but the supplier still reports the invoice: take its 2B row, so it is compared and
+            # is not listed a second time as one nobody booked.
+            found = _doc_key(b)
+            found = found if found in portal_by_key else alias.get(found)
+            if found is not None and found not in used_portal:
+                used_portal.add(found)
+                matches.append(_rcm(b, portal_by_key[found]))
+            else:
+                matches.append(_rcm(b))
             continue
 
         if not gstin or not is_valid_gstin(gstin):
@@ -369,7 +384,8 @@ def reconcile(
             )
             continue
 
-        key = (gstin, normalise_invoice_no(b.invoice_no))
+        key = _doc_key(b)
+        number = key[:2]  # what the other months are keyed by: only invoices are carried between months
         if key in seen_book:
             matches.append(
                 Match(
@@ -387,9 +403,9 @@ def reconcile(
             continue
         seen_book.add(key)
 
-        if key in claimed_elsewhere:
+        if not key[2] and number in claimed_elsewhere:
             used_portal.add(key)  # its 2B row is accounted for, not "unbooked"
-            when = claimed_elsewhere[key].strftime("%B %Y")
+            when = claimed_elsewhere[number].strftime("%B %Y")
             matches.append(
                 Match(
                     kind=MatchKind.DUPLICATE,
@@ -510,7 +526,7 @@ def reconcile(
             )
             continue
 
-        elsewhere = other_periods.get(b.key)
+        elsewhere = None if b.section is Section.CDN else other_periods.get(b.key)
         if elsewhere is not None:
             when = elsewhere.strftime("%B %Y")
             matches.append(
@@ -585,17 +601,24 @@ def _portal_credit(p: Invoice) -> Match:
     )
 
 
-def _rcm(b: Invoice) -> Match:
+def _rcm(b: Invoice, portal: Invoice | None = None) -> Match:
+    differences = _differences(b, portal) if portal is not None else {}
+    cause = "Reverse charge: we pay this tax, and claim it back after paying."
+    action = f"Pay reverse-charge GST on invoice {b.invoice_no} from {_label(b)} before claiming the credit."
+    if differences:
+        names = ", ".join(h.removesuffix("_paise") for h in differences)
+        cause += f" Our entry and GSTR-2B differ on: {names}."
+        action = f"Compare invoice {b.invoice_no} from {_label(b)} with the supplier's copy and correct our entry. " + action
     return Match(
         kind=MatchKind.RCM,
         book=b,
-        portal=None,
+        portal=portal,
         itc_status=ItcStatus.RCM_ON_PAYMENT,
         eligible_paise=0,
         ineligible_paise=0,
-        cause="Reverse charge: we pay this tax, and claim it back after paying.",
-        action=f"Pay reverse-charge GST on invoice {b.invoice_no} from {_label(b)} "
-        "before claiming the credit.",
+        cause=cause,
+        action=action,
+        differences=differences,
     )
 
 

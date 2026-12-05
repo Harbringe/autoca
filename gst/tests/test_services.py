@@ -13,7 +13,14 @@ from core.db.session import firm_context
 from core.models import FirmMembership, Role, User
 from core.provisioning import create_client, create_firm
 from gst import services
-from gst.models import DecisionKind, ReconDecision, ReconRun, RunStatus
+from gst.models import (
+    DecisionKind,
+    Gstr2bInvoice,
+    ReconDecision,
+    ReconRun,
+    RegisterInvoice,
+    RunStatus,
+)
 from gst.services import GstError
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("fixture_adapters")]
@@ -210,3 +217,58 @@ def test_decisions_are_append_only(client, run, staff):
             d.save()
         with pytest.raises(DatabaseError), transaction.atomic():
             ReconDecision.objects.all().delete()
+
+
+def _cdn_run(client):
+    """A run holding an invoice and a credit note that share the number 6, each differing from the books."""
+    run = services.get_or_create_run(
+        services.add_registration(client, ME), datetime.date(2026, 8, 1), None
+    )
+    rows = [("B2B", 100_000, 9_000), ("CDN", 20_000, 1_800)]
+    for position, (section, taxable, tax) in enumerate(rows, start=1):
+        for model, shift in ((RegisterInvoice, 500), (Gstr2bInvoice, 0)):
+            row = model(
+                firm_id=client.firm_id, run=run, invoice_no="6", invoice_date=datetime.date(2026, 8, 10), section=section,
+                taxable_paise=taxable + shift, cgst_paise=tax, sgst_paise=tax, source_row=position,
+            )
+            row.set_gstin(ACME)
+            row.save()
+    run.register_from_books = True
+    run.save(update_fields=["register_from_books"])
+    services.reconcile_run(run)
+    return run
+
+
+def test_a_decision_on_an_invoice_does_not_carry_to_the_credit_note_with_its_number(client, staff):
+    with firm_context(client.firm_id):
+        run = _cdn_run(client)
+        invoice = run.matches.get(register_invoice__section="B2B")
+        services.decide(run, invoice, "accept_match", "", staff.user)
+        decided = {s.match.register_invoice.section: s.decision is not None for s in services.standings(run)}
+        assert decided == {"B2B": True, "CDN": False}
+
+
+def test_the_portals_reverse_charge_flag_is_kept(client, run):
+    with firm_context(client.firm_id):
+        data = json.loads(portal_json())
+        data["data"]["docdata"]["b2b"][0]["inv"][0]["rev"] = "Y"
+        services.load_portal(run, json.dumps(data).encode(), "2b.json", None)
+        assert run.portal_rows.filter(rcm=True).count() == 1
+
+
+def test_a_reverse_charge_row_that_differs_needs_a_decision_and_never_becomes_credit_by_it(client, staff, senior):
+    with firm_context(client.firm_id):
+        run = services.get_or_create_run(services.add_registration(client, ME), PERIOD, None)
+        services.load_register(
+            run, f"GSTIN,Invoice No,Date,Taxable Value,CGST,SGST,RCM\n{ACME},T-1,12-08-2026,6110,152,152,Y\n".encode(), "r.csv", None
+        )
+        services.load_portal(
+            run, portal_json(invoices=[{"inum": "T-1", "dt": "12-08-2026", "txval": 610, "cgst": 15, "sgst": 15, "rev": "Y"}]), "2b.json", None
+        )
+        services.reconcile_run(run)
+        assert services.unresolved(run) == 1
+        with pytest.raises(GstError):
+            services.sign_off_run(run, senior.user, senior)
+        services.decide(run, run.matches.get(), "accept_match", "supplier copy checked", staff.user)
+        assert services.unresolved(run) == 0
+        assert services.summarise(run)["eligible_paise"] == 0

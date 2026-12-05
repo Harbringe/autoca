@@ -46,3 +46,32 @@ def test_the_web_access_log_records_no_query_string_and_no_referer():
     assert "%(U)s" in fmt  # the path without the query
     for forbidden in ("%(r)s", "%(q)s", "%(f)s", "%(a)s"):  # request line, query, Referer, User-Agent
         assert forbidden not in fmt
+
+
+def script(name: str) -> str:
+    """A deploy script without its comments, so a comment cannot satisfy a check."""
+    lines = (REPO / "deploy" / name).read_text(encoding="utf-8").splitlines()
+    return "\n".join(line for line in lines if not line.lstrip().startswith("#"))
+
+
+def test_a_healthy_deploy_clears_week_old_build_cache_and_nothing_else():
+    deploy = script("deploy.sh")
+    prune = re.search(r"docker builder prune -f --filter until=168h.*\|\| ", deploy)
+    assert prune, "the cache is cleared, and a failure to clear it does not fail the deploy"
+    assert prune.start() > deploy.index("/healthz")  # only after the new code answered
+    for forbidden in ("system prune", "volume prune", "--volumes"):
+        assert forbidden not in deploy
+
+
+def test_log_trimming_runs_where_the_owner_login_is():
+    """`web` has no owner login on purpose, so a job that needs it runs in a one-off `migrate` container."""
+    assert ".env.owner" in compose()["services"]["migrate"]["env_file"]
+    trim = script("trim-audit-log.sh")
+    assert re.search(r"run --rm --no-deps -T migrate python manage\.py trim_audit_log --database=owner", trim)
+    assert "exec -T web" not in trim
+
+
+def test_installing_log_trimming_also_installs_the_function_it_calls():
+    install = script("install-log-retention.sh")
+    assert re.search(r"run --rm --no-deps -T migrate python manage\.py install_log_retention --database=owner", install)
+    assert install.index("install_log_retention") < install.index("enable --now")

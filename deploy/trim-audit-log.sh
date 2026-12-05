@@ -4,7 +4,7 @@
 #   sudo sh deploy/trim-audit-log.sh          (the systemd timer runs it nightly; run it by hand any time)
 #
 # One-time setup, before the first run: superadmin/setup_sql/role.sql (as Postgres's own superuser), then
-#   sudo docker compose --env-file .env.prod -f compose.prod.yaml exec -T web python manage.py install_log_retention --database=owner
+# deploy/install-log-retention.sh, which installs the database function and the timer.
 #
 # No login role here can delete an old row by itself: the application's own role has no DELETE grant on this table
 # at all (core/migrations/0013_audit_log_append_only.py), and the privileged migrating role has no row-level-security
@@ -19,4 +19,5 @@ SUDO=""
 [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 compose() { $SUDO docker compose --env-file .env.prod -f compose.prod.yaml "$@"; }
 
-compose exec -T web python manage.py trim_audit_log --database=owner < /dev/null
+# In a one-off `migrate` container: the job needs the owner login, which `web` deliberately never holds.
+compose run --rm --no-deps -T migrate python manage.py trim_audit_log --database=owner < /dev/null

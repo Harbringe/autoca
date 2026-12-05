@@ -14,6 +14,13 @@ set -eu
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 unit_dir="/etc/systemd/system"
 
+compose() { (cd "$repo" && docker compose --env-file .env.prod -f compose.prod.yaml "$@" < /dev/null); }
+
+# The function the job calls, then a count of what the first run would delete. The count fails, and nothing is
+# scheduled, if the function could not be installed.
+compose run --rm --no-deps -T migrate python manage.py install_log_retention --database=owner
+compose run --rm --no-deps -T migrate python manage.py trim_audit_log --database=owner --dry-run
+
 cat > "$unit_dir/autoca-trim-audit-log.service" <<EOF
 [Unit]
 Description=Delete AutoCA audit-log rows past their retention window

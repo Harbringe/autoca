@@ -39,6 +39,8 @@ compose ps
 host="$(grep '^APP_HOST=' .env.prod | cut -d= -f2-)"
 if curl -fsS "https://${host}/healthz" > /dev/null; then
     echo "Healthy: https://${host}/healthz answered."
+    # Every build leaves cache behind, and a full disk stops the database. A week is kept so the next build stays quick.
+    sudo docker builder prune -f --filter until=168h > /dev/null || echo "Could not clear old build cache."
 else
     echo "NOT healthy: https://${host}/healthz did not answer. Look at:  ac logs --tail 100 web" >&2
     exit 1

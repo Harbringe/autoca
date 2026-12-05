@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-export type PageSection = 'review' | 'daybook' | 'statements' | 'ledger' | 'parties' | 'partyList' | 'rules' | 'proposals' | 'alerts' | 'activity' | 'firm'
+export type PageSection = 'review' | 'daybook' | 'statements' | 'ledger' | 'parties' | 'partyList' | 'rules' | 'proposals' | 'alerts' | 'activity' | 'firm' | 'gst'
 
 export const PAGE_SECTIONS: { id: PageSection; label: string; fallback: number }[] = [
   { id: 'review', label: 'Review queue', fallback: 10 },
@@ -18,6 +18,8 @@ export const PAGE_SECTIONS: { id: PageSection; label: string; fallback: number }
   { id: 'alerts', label: 'Alerts', fallback: 10 },
   { id: 'activity', label: 'Activity log', fallback: 10 },
   { id: 'firm', label: 'Firm settings lists (people, clients)', fallback: 10 },
+  // A reconciliation is scanned down, so it starts with more to a page.
+  { id: 'gst', label: 'GST reconciliation', fallback: 25 },
 ]
 
 export const SIZE_CHOICES = [10, 25, 50, 100] as const

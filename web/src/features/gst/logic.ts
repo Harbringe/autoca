@@ -247,9 +247,6 @@ export const isCreditNote = (row: GstRow): boolean => invoiceOf(row).section ===
 /** Whether a row still needs a person: a kind the server counts as unresolved, with no decision. */
 export const needsDecision = (kind: GstGroupKind, row: GstRow): boolean => (NEEDS_DECISION.includes(kind) || differsUnderReverseCharge(kind, row)) && row.decision === null
 
-/** Groups a person must act on start open; matched and the rest start closed. */
-export const startsOpen = (group: GstGroup): boolean => group.rows.some((r) => needsDecision(group.kind, r)) || group.kind === 'missing_in_2b' || group.kind === 'missing_in_books'
-
 /** The row with this id, and the group it is in. */
 export function findRow(report: GstReport, id: string): { group: GstGroup; row: GstRow } | undefined {
   for (const group of report.groups) {

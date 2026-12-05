@@ -198,3 +198,32 @@ def test_an_accepted_mismatch_counts_as_matched_and_still_says_what_differed(api
     accepted = next(r for r in rows if r["Invoice No."] == "INV-2")
     assert accepted["Status"] == "Matched"
     assert accepted["Remarks"].startswith("Accepted by the accountant; Tax differs: books 1,100.00 vs portal 110.00")
+
+
+def test_the_screen_gets_the_same_lines_as_the_working_paper(api, reconciled):
+    base, run = reconciled
+    report = api.get(f"{base}/runs/{run}/").json()
+    wb = _export(api, base, run)
+    sheet_rows = _table(wb["Recon Detail"])[1] + _table(wb["Credit Notes"])[1]
+
+    assert sorted((x["number"], x["status"], x["remarks"]) for x in report["lines"]) == sorted(
+        (r.get("Invoice No.") or r.get("Note No."), r["Status"], r["Remarks"] or "") for r in sheet_rows
+    )
+    by_number = {x["number"]: x for x in report["lines"]}
+    differs = by_number["INV-2"]
+    assert (differs["needs_decision"], differs["decision"], differs["note"], differs["books_tax_paise"], differs["portal_tax_paise"]) == (
+        True, None, False, 1100_00, 110_00,
+    )
+    assert by_number["INV-4"]["portal_tax_paise"] is None and by_number["CN-1"]["note"] is True
+    ids = {r["id"] for g in report["groups"] for r in g["rows"]}
+    assert {x["match"] for x in report["lines"]} <= ids
+
+
+def test_a_typed_remark_comes_back_on_its_line_and_a_decision_ends_the_wait(api, reconciled):
+    base, run = reconciled
+    line = next(x for x in api.get(f"{base}/runs/{run}/").json()["lines"] if x["number"] == "INV-2")
+    api.post(f"{base}/runs/{run}/decisions/", {"match": line["match"], "kind": "note", "note": "Asked for a copy"}, format="json")
+    after = api.post(f"{base}/runs/{run}/decisions/", {"match": line["match"], "kind": "defer"}, format="json").json()
+
+    line = next(x for x in after["lines"] if x["number"] == "INV-2")
+    assert (line["remarks"], line["needs_decision"], line["decision"]) == ("Asked for a copy", False, "defer")

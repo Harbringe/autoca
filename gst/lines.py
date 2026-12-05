@@ -47,6 +47,10 @@ class Line:
     note: bool
     #: One name per supplier, for the supplier-wise totals.
     supplier_key: str = ""
+    #: The match this line shows, what has been decided on it, and whether sign-off is waiting for a decision.
+    match: str = ""
+    decision: str | None = None
+    needs_decision: bool = False
 
 
 def _tax(row) -> int:
@@ -131,6 +135,30 @@ def _remarks(match, status: str, book, portal) -> str:
     return "; ".join(s.strip() for s in said if s.strip())
 
 
+def as_dict(line: Line) -> dict:
+    """A line as the API sends it."""
+    return {
+        "match": line.match,
+        "status": line.status,
+        "note": line.note,
+        "supplier": line.supplier,
+        "supplier_key": line.supplier_key,
+        "gstin": line.gstin,
+        "number": line.number,
+        "portal_date": line.portal_date.isoformat() if line.portal_date else None,
+        "books_date": line.books_date.isoformat() if line.books_date else None,
+        "portal_taxable_paise": line.portal_taxable,
+        "portal_tax_paise": line.portal_tax,
+        "books_taxable_paise": line.books_taxable,
+        "books_tax_paise": line.books_tax,
+        "remarks": line.remarks,
+        "source": line.source,
+        "portal_rcm": line.portal_rcm,
+        "decision": line.decision,
+        "needs_decision": line.needs_decision,
+    }
+
+
 def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
     """Every document of the run, invoices and notes alike, in status order and then by supplier."""
     standings = services.standings(run) if standings is None else standings
@@ -169,6 +197,9 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
                 source="" if book is None else (book.source or UPLOADED),
                 portal_rcm=None if portal is None else portal.rcm,
                 note=row.section == Section.CDN.value,
+                match=str(match.pk),
+                decision=None if s.decision is None else s.decision.kind,
+                needs_decision=services.needs_decision(s),
             )
         )
     _name_suppliers(lines)

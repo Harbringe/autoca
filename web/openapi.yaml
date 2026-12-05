@@ -15396,6 +15396,26 @@ components:
       description: |-
         * `output` - output
         * `input` - input
+    GstLineStatusEnum:
+      enum:
+      - Matched
+      - Mismatch - Tax
+      - Mismatch - Taxable (tax OK)
+      - To confirm
+      - On portal only - not in books
+      - On portal only - prior period
+      - On portal only - after books cut-off
+      - In books only - not on portal
+      type: string
+      description: |-
+        * `Matched` - Matched
+        * `Mismatch - Tax` - Mismatch - Tax
+        * `Mismatch - Taxable (tax OK)` - Mismatch - Taxable (tax OK)
+        * `To confirm` - To confirm
+        * `On portal only - not in books` - On portal only - not in books
+        * `On portal only - prior period` - On portal only - prior period
+        * `On portal only - after books cut-off` - On portal only - after books cut-off
+        * `In books only - not on portal` - In books only - not on portal
     GstTieOut:
       type: object
       properties:
@@ -22215,6 +22235,84 @@ components:
       - sgst_paise
       - supplier_name
       - taxable_paise
+    ReportLine:
+      type: object
+      description: One document as the Excel working paper lists it. Amounts are negative
+        for a credit note.
+      properties:
+        match:
+          type: string
+          format: uuid
+          description: The match id; the same as a group row's `id`.
+        status:
+          $ref: '#/components/schemas/GstLineStatusEnum'
+        note:
+          type: boolean
+          description: A credit note (or a debit note we raised), not an invoice.
+        supplier:
+          type: string
+        supplier_key:
+          type: string
+          description: One name per supplier, for supplier-wise totals.
+        gstin:
+          type: string
+        number:
+          type: string
+        portal_date:
+          type: string
+          format: date
+          nullable: true
+        books_date:
+          type: string
+          format: date
+          nullable: true
+        portal_taxable_paise:
+          type: integer
+          nullable: true
+        portal_tax_paise:
+          type: integer
+          nullable: true
+        books_taxable_paise:
+          type: integer
+          nullable: true
+        books_tax_paise:
+          type: integer
+          nullable: true
+        remarks:
+          type: string
+          description: The accountant's own note where there is one.
+        source:
+          type: string
+          description: Where in the books the row came from.
+        portal_rcm:
+          type: boolean
+          nullable: true
+        decision:
+          type: string
+          nullable: true
+          description: The kind of the latest decision, or null.
+        needs_decision:
+          type: boolean
+          description: Sign-off is waiting for a decision on this line.
+      required:
+      - books_date
+      - books_tax_paise
+      - books_taxable_paise
+      - decision
+      - gstin
+      - match
+      - needs_decision
+      - note
+      - number
+      - portal_date
+      - portal_rcm
+      - portal_tax_paise
+      - portal_taxable_paise
+      - remarks
+      - source
+      - status
+      - supplier
+      - supplier_key
     ReportReady:
       type: object
       properties:
@@ -22788,6 +22886,12 @@ components:
           items:
             $ref: '#/components/schemas/ReportAction'
           description: Rows with an action and no decision, matched rows excluded.
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportLine'
+          description: Every document of the run, as the Excel working paper lists
+            them.
       required:
       - actions
       - covers_from
@@ -22797,6 +22901,7 @@ components:
       - has_portal
       - has_register
       - id
+      - lines
       - period_start
       - register_from_books
       - register_note

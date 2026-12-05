@@ -6708,6 +6708,18 @@ export interface components {
          * @enum {string}
          */
         GstHeadSideEnum: "output" | "input";
+        /**
+         * @description * `Matched` - Matched
+         *     * `Mismatch - Tax` - Mismatch - Tax
+         *     * `Mismatch - Taxable (tax OK)` - Mismatch - Taxable (tax OK)
+         *     * `To confirm` - To confirm
+         *     * `On portal only - not in books` - On portal only - not in books
+         *     * `On portal only - prior period` - On portal only - prior period
+         *     * `On portal only - after books cut-off` - On portal only - after books cut-off
+         *     * `In books only - not on portal` - In books only - not on portal
+         * @enum {string}
+         */
+        GstLineStatusEnum: "Matched" | "Mismatch - Tax" | "Mismatch - Taxable (tax OK)" | "To confirm" | "On portal only - not in books" | "On portal only - prior period" | "On portal only - after books cut-off" | "In books only - not on portal";
         GstTieOut: {
             fy: number;
             agrees: boolean;
@@ -10200,6 +10212,39 @@ export interface components {
             sgst_paise: number;
             cess_paise: number;
         };
+        /** @description One document as the Excel working paper lists it. Amounts are negative for a credit note. */
+        ReportLine: {
+            /**
+             * Format: uuid
+             * @description The match id; the same as a group row's `id`.
+             */
+            match: string;
+            status: components["schemas"]["GstLineStatusEnum"];
+            /** @description A credit note (or a debit note we raised), not an invoice. */
+            note: boolean;
+            supplier: string;
+            /** @description One name per supplier, for supplier-wise totals. */
+            supplier_key: string;
+            gstin: string;
+            number: string;
+            /** Format: date */
+            portal_date: string | null;
+            /** Format: date */
+            books_date: string | null;
+            portal_taxable_paise: number | null;
+            portal_tax_paise: number | null;
+            books_taxable_paise: number | null;
+            books_tax_paise: number | null;
+            /** @description The accountant's own note where there is one. */
+            remarks: string;
+            /** @description Where in the books the row came from. */
+            source: string;
+            portal_rcm: boolean | null;
+            /** @description The kind of the latest decision, or null. */
+            decision: string | null;
+            /** @description Sign-off is waiting for a decision on this line. */
+            needs_decision: boolean;
+        };
         ReportReady: {
             key: components["schemas"]["KeyEnum"];
             label: string;
@@ -10509,6 +10554,8 @@ export interface components {
             groups: components["schemas"]["ReportGroup"][];
             /** @description Rows with an action and no decision, matched rows excluded. */
             actions: components["schemas"]["ReportAction"][];
+            /** @description Every document of the run, as the Excel working paper lists them. */
+            lines: components["schemas"]["ReportLine"][];
         };
         SalaryLineRequest: {
             /** Format: uuid */

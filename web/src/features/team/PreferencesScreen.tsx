@@ -360,6 +360,9 @@ const SHAPES: Record<PageSection | 'all', Shape> = {
   activity: { title: 'Activity log', top: <Tools widths={[180, 140, 110]} />, head: [['When', 110], ['What happened', 0]], h: [42, 28], row: (i, h) => (
     <Row h={h}><Bar w={110} />{flex(<Bar w={`${vary(i, 86, 40)}%`} />)}</Row>
   ) },
+  gst: { title: 'GST reconciliation', top: <Tools widths={[80, 120, 100]} />, head: [['Status', 90], ['Supplier and invoice', 0], ['Portal', 70], ['Books', 70], ['Remarks', 110]], h: [64, 44], row: (i, h) => (
+    <Row h={h}><Bar w={90} accent />{flex(<><Bar w={`${vary(i, 60, 24)}%`} /><Bar w={`${vary(i, 40, 16)}%`} h={8} /></>, true)}<Bar w={70} /><Bar w={70} /><Bar w={110} /></Row>
+  ) },
   firm: { title: 'People and clients', top: <Tools widths={[160]} />, h: [56, 36], row: (i, h) => (
     <Row h={h}><span aria-hidden className="size-8 shrink-0 rounded-md bg-border-strong" />{flex(<><Bar w={`${vary(i, 50, 24)}%`} /><Bar w={`${vary(i, 34, 14)}%`} h={8} /></>, true)}<Bar w={80} /></Row>
   ) },

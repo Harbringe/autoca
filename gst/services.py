@@ -579,6 +579,15 @@ def decision_key(match: ReconMatch) -> str:
     return (_NOTE_KEY + key)[:64] if row.section == Section.CDN.value else key
 
 
+#: Kinds of row a person has to look at before the run can be signed off.
+_NEEDS_A_PERSON = {MatchKind.POSSIBLE_MATCH.value, MatchKind.AMOUNT_MISMATCH.value, MatchKind.TAX_HEAD_MISMATCH.value}
+
+
+def needs_decision(standing) -> bool:
+    match = standing.match
+    return standing.decision is None and (match.kind in _NEEDS_A_PERSON or _differs_under_reverse_charge(match))
+
+
 def _differs_under_reverse_charge(match: ReconMatch) -> bool:
     return match.kind == MatchKind.RCM.value and bool(match.differences)
 
@@ -652,14 +661,7 @@ def standings(run: ReconRun) -> list[Standing]:
 
 def unresolved(run: ReconRun) -> int:
     """Rows a person has to look at that nobody has decided yet."""
-    needs = {
-        MatchKind.POSSIBLE_MATCH.value,
-        MatchKind.AMOUNT_MISMATCH.value,
-        MatchKind.TAX_HEAD_MISMATCH.value,
-    }
-    return sum(
-        1 for s in standings(run) if (s.match.kind in needs or _differs_under_reverse_charge(s.match)) and s.decision is None
-    )
+    return sum(1 for s in standings(run) if needs_decision(s))
 
 
 @transaction.atomic

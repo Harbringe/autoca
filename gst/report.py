@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime
 
-from gst import services
+from gst import lines, services
 from gst.matching import TAX_HEADS, ItcStatus, MatchKind, Section
 from gst.models import DecisionKind, ReconRun
 
@@ -125,6 +125,8 @@ def run_report(run: ReconRun) -> dict:
         "gstr3b": gstr3b_table4(run),
         "groups": groups,
         "actions": actions,
+        # The documents as the working paper lists them, so the screen and the paper read alike.
+        "lines": [lines.as_dict(x) for x in lines.run_lines(run, standings)],
     }
 
 

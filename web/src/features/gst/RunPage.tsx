@@ -4,53 +4,42 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Check, ChevronRight, Download, Upload } from 'lucide-react'
+import { ArrowLeft, Check, Download, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { errorTitle, isApiError, messageOf } from '@/api/errors'
 import { clientDetail } from '@/api/queries/clients'
 import { gstExport, gstRun, useGstActions } from '@/api/queries/gst'
-import type { GstGroup, GstGstr3bLine, GstInvoice, GstReport, GstRow } from '@/api/types'
+import type { GstGstr3bLine, GstReport } from '@/api/types'
 import { Confirm } from '@/components/ca/Confirm'
 import { Money } from '@/components/ca/Money'
 import { ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { StackedBar } from '@/components/charts/StackedBar'
-import { formatCompact, formatPaise } from '@/lib/format'
-import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { DataTable, type Column } from '@/components/ui/table'
 import { saveFile } from '@/platform/download'
-import { formatDate, formatDateTime, plural } from '@/lib/format'
+import { formatDateTime, plural } from '@/lib/format'
 import { usePageTitle } from '@/lib/title'
-import { Reveal } from '@/components/ui/collapse'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { DecisionDialog } from './DecisionDialog'
 import { PortalFetch } from './PortalFetch'
 import {
+  coverName,
   currentStep,
-  DECISION_BADGE,
-  differenceOf,
-  differenceWords,
   fileProblem,
   findRow,
-  invoiceOf,
-  isCreditNote,
   listFormats,
   matched,
   mayFinalise,
-  needsDecision,
-  coverName,
   PORTAL_FORMATS,
   REGISTER_FORMATS,
   signOffGate,
-  startsOpen,
   stepsOf,
-  taxOf,
   type StepKey,
 } from './logic'
+import { ReconLines } from './ReconLines'
 
 export function RunPage({ clientId, runId }: { clientId: string; runId: string }) {
   const { can, me } = useSession()
@@ -64,6 +53,8 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
   const [signing, setSigning] = useState(false)
   // Files uploaded since the last match: the matches on screen do not include them yet.
   const [stale, setStale] = useState(false)
+  // Files and matching are tucked away once there is a match to read.
+  const [steps, setSteps] = useState(false)
 
   if (run.error) {
     return (
@@ -122,22 +113,42 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
               <span>State code {report.registration.state_code}</span>
             </div>
           </div>
-          <Button variant="secondary" onClick={() => void exportXlsx()} disabled={!matched(report)} title={matched(report) ? undefined : 'Run the match first'}>
-            <Download /> Export to Excel
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {matched(report) && (
+              <Button variant="secondary" aria-expanded={steps || stale} onClick={() => setSteps((v) => !v)}>
+                Files and matching
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => void exportXlsx()} disabled={!matched(report)} title={matched(report) ? undefined : 'Run the match first'}>
+              <Download /> Export to Excel
+            </Button>
+            {!signedOff && canFinalise && (
+              <Button loading={actions.signOff.isPending} disabled={!gate.ok} title={gate.ok ? undefined : gate.reason} onClick={() => setSigning(true)}>
+                Sign off run
+              </Button>
+            )}
+          </div>
         </div>
         {signedOff && <p className="text-sm text-muted-foreground">This run is signed off, so it is read-only. Start a new run for another month.</p>}
+        {!signedOff && matched(report) && (
+          <p className="text-sm font-medium text-heading">{report.summary.unresolved > 0 ? `${report.summary.unresolved} to decide before sign-off` : 'Nothing left to decide'}</p>
+        )}
+        {matched(report) && !steps && !stale && report.register_note ? (
+          <p role="status" className="text-[13px] text-warning">
+            {report.register_note}
+          </p>
+        ) : null}
       </div>
 
+      {(!matched(report) || steps || stale) && (
       <Steps
         clientId={clientId}
         onFetched={() => setStale(true)}
         report={report}
         canPrepare={canPrepare}
         gate={gate}
-        canFinalise={canFinalise}
         stale={stale}
-        busy={{ match: actions.match.isPending, upload: actions.upload.isPending || actions.fromBooks.isPending, signOff: actions.signOff.isPending }}
+        busy={{ match: actions.match.isPending, upload: actions.upload.isPending || actions.fromBooks.isPending }}
         onFromBooks={async () => {
           const loaded = await actions.fromBooks.mutateAsync(runId)
           setStale(true)
@@ -152,19 +163,20 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           await actions.match.mutateAsync(runId)
           setStale(false)
         }}
-        onSignOff={() => setSigning(true)}
       />
+      )}
 
       {matched(report) ? (
-        <>
-          <Figures report={report} />
-          <ActionsForYou report={report} onOpen={setDeciding} />
-          <Groups report={report} canPrepare={canPrepare} onOpen={setDeciding} />
-          <Gstr3b lines={report.gstr3b} />
-        </>
+        <ReconLines
+          report={report}
+          canPrepare={canPrepare}
+          onOpen={setDeciding}
+          onRemark={(match, note) => actions.decide.mutateAsync({ runId, match, kind: 'note', note })}
+          table4={<Gstr3b lines={report.gstr3b} />}
+        />
       ) : (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Upload the purchase register and GSTR-2B, then run the match. The figures and the invoices that need a decision appear here.
+          Upload the purchase register and GSTR-2B, then run the match. The summary and the invoices appear here.
         </p>
       )}
 
@@ -226,27 +238,22 @@ function Steps({
   report,
   canPrepare,
   gate,
-  canFinalise,
   stale,
   busy,
   onUpload,
   onFromBooks,
   onMatch,
-  onSignOff,
 }: {
   clientId: string
   onFetched: () => void
   report: GstReport
   canPrepare: boolean
   gate: ReturnType<typeof signOffGate>
-  /** The person could sign this run off once the work is done (the button shows, disabled until then). */
-  canFinalise: boolean
   stale: boolean
-  busy: { match: boolean; upload: boolean; signOff: boolean }
+  busy: { match: boolean; upload: boolean }
   onUpload: (which: 'register' | 'portal', file: File) => Promise<{ rows: number }>
   onFromBooks: () => Promise<{ rows: number; unassigned: number }>
   onMatch: () => Promise<unknown>
-  onSignOff: () => void
 }) {
   const steps = stepsOf(report)
   const current = currentStep(report)
@@ -376,252 +383,10 @@ function Steps({
                   {step.done ? 'Match again' : 'Match'}
                 </Button>
               )}
-              {step.key === 'sign_off' && report.status !== 'signed_off' && canFinalise && (
-                <Button variant={prim('sign_off')} size="sm" loading={busy.signOff} disabled={!gate.ok} onClick={onSignOff}>
-                  Sign off run
-                </Button>
-              )}
             </div>
           </li>
         ))}
       </ol>
-    </section>
-  )
-}
-
-// --- figures ----------------------------------------------------------------
-
-function Figures({ report }: { report: GstReport }) {
-  const s = report.summary
-  return (
-    <section aria-label="Credit totals" className="grid gap-3">
-      <div className="no-print rounded-lg border bg-surface-2 p-4">
-        <h3 className="mb-3 text-sm font-semibold text-heading">Input tax credit: what can be claimed</h3>
-        <StackedBar
-          segments={[
-            { key: 'eligible', label: 'Eligible', value: Math.max(s.eligible_paise, 0), valueLabel: formatCompact(s.eligible_paise), fullLabel: formatPaise(s.eligible_paise), tone: 'good' },
-            { key: 'blocked', label: 'Blocked (17(5))', value: Math.max(s.blocked_paise, 0), valueLabel: formatCompact(s.blocked_paise), fullLabel: formatPaise(s.blocked_paise), tone: 'bad' },
-            { key: 'ineligible', label: 'Not claimable', value: Math.max(s.ineligible_paise, 0), valueLabel: formatCompact(s.ineligible_paise), fullLabel: formatPaise(s.ineligible_paise), tone: 'context' },
-          ]}
-          ariaLabel={`Input tax credit: ${formatCompact(s.eligible_paise)} eligible, ${formatCompact(s.blocked_paise)} blocked, ${formatCompact(s.ineligible_paise)} not claimable`}
-          caption="Input tax credit by claimability"
-          empty="No input credit in this run yet. It fills as purchase invoices are matched."
-          className="[&_ul]:sm:grid-cols-3"
-        />
-      </div>
-      <StatGrid className="lg:grid-cols-3">
-        <StatCard label="Eligible ITC" value={<Money paise={s.eligible_paise} />} note="With your decisions applied" />
-        <StatCard label="Blocked credit" value={<Money paise={s.blocked_paise} />} note="Section 17(5) categories" />
-        <StatCard label="Not claimable" value={<Money paise={s.ineligible_paise} />} note="Not yet, or disallowed" />
-        <StatCard label="Reverse-charge tax" value={<Money paise={s.rcm_liability_paise} />} note="Payable, on rows from the books" />
-        <StatCard label="In GSTR-2B, not in books" value={<Money paise={s.unclaimed_in_2b_paise} />} note="Tax on invoices not yet booked" tone={s.unclaimed_in_2b_paise ? 'attention' : 'plain'} />
-      </StatGrid>
-    </section>
-  )
-}
-
-// --- what to do next --------------------------------------------------------
-
-function ActionsForYou({ report, onOpen }: { report: GstReport; onOpen: (id: string) => void }) {
-  const [all, setAll] = useState(false)
-  if (report.actions.length === 0) return null
-  const shown = all ? report.actions : report.actions.slice(0, 5)
-  return (
-    <section aria-labelledby="gst-actions" className="rounded-lg border border-accent-edge bg-accent p-4">
-      <h3 id="gst-actions" className="text-[15px] font-semibold text-heading">
-        Actions for you <span className="num font-normal text-muted-foreground">({report.actions.length})</span>
-      </h3>
-      <ul className="mt-2 grid gap-1.5 text-sm">
-        {shown.map((a) => {
-          const row = findRow(report, a.match)?.row
-          const inv = row ? invoiceOf(row) : undefined
-          return (
-            <li key={a.match} className="flex flex-wrap items-baseline gap-x-2">
-              <button type="button" className="text-left font-medium text-link underline underline-offset-2" onClick={() => onOpen(a.match)}>
-                {inv ? `${inv.supplier_name || 'Unnamed supplier'} · ${inv.invoice_no}` : 'Open the invoice'}
-              </button>
-              <span className="text-muted-foreground">{a.text}</span>
-            </li>
-          )
-        })}
-      </ul>
-      {report.actions.length > 5 && (
-        <button type="button" className="mt-2 text-[13px] text-link underline underline-offset-2" onClick={() => setAll((v) => !v)}>
-          {all ? 'Show fewer' : `Show all ${report.actions.length}`}
-        </button>
-      )}
-    </section>
-  )
-}
-
-// --- the invoices -----------------------------------------------------------
-
-function Groups({ report, canPrepare, onOpen }: { report: GstReport; canPrepare: boolean; onOpen: (id: string) => void }) {
-  const [open, setOpen] = useState<Set<string>>(() => new Set(report.groups.filter(startsOpen).map((g) => g.kind)))
-  const toggle = (kind: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev)
-      if (next.has(kind)) next.delete(kind)
-      else next.add(kind)
-      return next
-    })
-  return (
-    <section aria-labelledby="gst-groups" className="grid gap-3">
-      <h3 id="gst-groups" className="text-[15px] font-semibold text-heading">
-        Invoices
-      </h3>
-      <ul className="flex flex-wrap gap-1.5" aria-label="Groups">
-        {report.groups.map((g) => (
-          <li key={g.kind}>
-            <a href={`#gst-${g.kind}`} onClick={() => setOpen((prev) => new Set(prev).add(g.kind))} className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-card px-2.5 text-[13px] hover:bg-hover">
-              {g.title} <span className="num font-semibold">{g.count}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      {report.groups.map((g) => (
-        <GroupSection key={g.kind} group={g} open={open.has(g.kind)} onToggle={() => toggle(g.kind)} canPrepare={canPrepare} onOpen={onOpen} />
-      ))}
-    </section>
-  )
-}
-
-type Head = 'taxable_paise' | 'igst_paise' | 'cgst_paise' | 'sgst_paise' | 'cess_paise'
-
-const HEADS: { key: Head | 'tax'; label: string; priority?: 1 | 2 | 3 }[] = [
-  { key: 'taxable_paise', label: 'Taxable' },
-  { key: 'igst_paise', label: 'IGST' },
-  { key: 'cgst_paise', label: 'CGST' },
-  { key: 'sgst_paise', label: 'SGST' },
-  { key: 'cess_paise', label: 'Cess', priority: 3 },
-  { key: 'tax', label: 'Total tax', priority: 2 },
-]
-
-const headOf = (inv: GstInvoice | null | undefined, key: Head | 'tax') => (inv ? (key === 'tax' ? taxOf(inv) : inv[key]) : undefined)
-
-/**
- * Taxable value and each tax head as its own column. A group that has only one side (in GSTR-2B but not the books, or the
- * other way) shows that side's figures under its name; a group with both shows the books' figure with GSTR-2B's beneath it,
- * so a head that differs is seen at once.
- */
-function amountColumns(group: GstGroup): Column<GstRow>[] {
-  const books = group.rows.some((r) => r.book)
-  const portal = group.rows.some((r) => r.portal)
-  const side = books && portal ? '' : books ? 'Books ' : 'GSTR-2B '
-  return HEADS.map(({ key, label, priority }) => ({
-    key: `amt-${key}`,
-    header: `${side}${label} ₹`,
-    align: 'right' as const,
-    priority,
-    cell: (r: GstRow) => {
-      const b = headOf(r.book, key)
-      const p = headOf(r.portal, key)
-      if (!(books && portal)) return <Money paise={books ? b : p} symbol={false} dash />
-      return (
-        <span className="grid justify-items-end leading-tight">
-          <Money paise={b} symbol={false} dash />
-          <span className={cn('text-[12px]', b !== p && r.book && r.portal ? 'font-medium text-warning' : 'text-muted-foreground')}>
-            <span className="sr-only">GSTR-2B </span>
-            <span aria-hidden>2B </span>
-            <Money paise={p} symbol={false} dash />
-          </span>
-        </span>
-      )
-    },
-  }))
-}
-
-function GroupSection({ group, open, onToggle, canPrepare, onOpen }: { group: GstGroup; open: boolean; onToggle: () => void; canPrepare: boolean; onOpen: (id: string) => void }) {
-  const undecided = group.rows.filter((r) => needsDecision(group.kind, r)).length
-  const bodyId = `gst-body-${group.kind}`
-  const columns: Column<GstRow>[] = [
-    {
-      key: 'supplier',
-      header: 'Supplier',
-      sticky: true,
-      cell: (r) => {
-        const inv = invoiceOf(r)
-        return (
-          <span className="flex items-center gap-2">
-            <span className="block max-w-[22ch] truncate font-medium text-heading" title={`${inv.supplier_name}${inv.gstin ? ` · ${inv.gstin}` : ''}`}>
-              {inv.supplier_name || 'Unnamed supplier'}
-            </span>
-            {isCreditNote(r) && <Badge tone="neutral">Credit note</Badge>}
-          </span>
-        )
-      },
-    },
-    {
-      key: 'invoice',
-      header: 'Invoice',
-      cell: (r) => {
-        const inv = invoiceOf(r)
-        return (
-          <span>
-            {inv.invoice_no} {inv.invoice_date && <span className="text-muted-foreground">· {formatDate(inv.invoice_date)}</span>}
-          </span>
-        )
-      },
-    },
-    ...amountColumns(group),
-    {
-      key: 'diff',
-      header: 'Difference',
-      priority: 2,
-      cell: (r) => {
-        const d = differenceOf(r)
-        const words = differenceWords(d.tax) ?? (d.taxable ? `${differenceWords(d.taxable)} (taxable)` : null)
-        return words ? <span className="num">{words}</span> : <span className="text-faint">–</span>
-      },
-    },
-    { key: 'eligible', header: 'Eligible ITC ₹', align: 'right', priority: 2, cell: (r) => <Money paise={r.eligible_paise} symbol={false} dash /> },
-    {
-      key: 'decision',
-      header: 'Decision',
-      cell: (r) =>
-        r.decision ? (
-          <Badge tone="done">{DECISION_BADGE[r.decision.kind]}</Badge>
-        ) : needsDecision(group.kind, r) ? (
-          <Badge tone="attention">Needs a decision</Badge>
-        ) : (
-          <span className="text-faint">–</span>
-        ),
-    },
-    {
-      key: 'open',
-      header: <span className="sr-only">Open</span>,
-      align: 'right',
-      cell: (r) => (
-        <Button
-          size="sm"
-          variant="secondary"
-          aria-label={`${canPrepare ? 'Decide on' : 'Open'} ${invoiceOf(r).invoice_no}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpen(r.id)
-          }}
-        >
-          {canPrepare ? 'Decide' : 'Open'}
-        </Button>
-      ),
-    },
-  ]
-
-  return (
-    <section id={`gst-${group.kind}`} aria-labelledby={`gst-h-${group.kind}`} className="grid scroll-mt-20 gap-2">
-      <h4 id={`gst-h-${group.kind}`} className="text-sm">
-        <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={onToggle} className="flex min-h-8 w-full items-center gap-2 rounded-md text-left font-semibold text-heading hover:bg-hover">
-          <ChevronRight className={cn('size-4 shrink-0 transition-transform duration-200', open && 'rotate-90')} aria-hidden />
-          {group.title}
-          <span className="num font-normal text-muted-foreground">{group.count}</span>
-          {undecided > 0 && <Badge tone="attention">{undecided} to decide</Badge>}
-        </button>
-      </h4>
-      <div id={bodyId}>
-        <Reveal open={open}>
-          <DataTable caption={`${group.title}, ${plural(group.count, 'invoice')}`} columns={columns} rows={group.rows} rowKey={(r) => r.id} onRowClick={(r) => onOpen(r.id)} />
-        </Reveal>
-      </div>
     </section>
   )
 }

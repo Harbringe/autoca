@@ -26,6 +26,7 @@ from api.throttles import enforce
 from classify.models import Party
 from core.access import get_visible_client
 from gst import books, report, services, verify
+from gst.lines import STATUSES as LINE_STATUSES
 from gst.matching import ItcStatus, MatchKind, Section
 from gst.models import (
     DecisionKind,
@@ -251,6 +252,29 @@ class ReportGstr3bLineSerializer(serializers.Serializer):
     cess_paise = serializers.IntegerField()
 
 
+class ReportLineSerializer(serializers.Serializer):
+    """One document as the Excel working paper lists it. Amounts are negative for a credit note."""
+
+    match = serializers.UUIDField(help_text="The match id; the same as a group row's `id`.")
+    status = serializers.ChoiceField(choices=LINE_STATUSES)
+    note = serializers.BooleanField(help_text="A credit note (or a debit note we raised), not an invoice.")
+    supplier = serializers.CharField()
+    supplier_key = serializers.CharField(help_text="One name per supplier, for supplier-wise totals.")
+    gstin = serializers.CharField(allow_blank=True)
+    number = serializers.CharField(allow_blank=True)
+    portal_date = serializers.DateField(allow_null=True)
+    books_date = serializers.DateField(allow_null=True)
+    portal_taxable_paise = serializers.IntegerField(allow_null=True)
+    portal_tax_paise = serializers.IntegerField(allow_null=True)
+    books_taxable_paise = serializers.IntegerField(allow_null=True)
+    books_tax_paise = serializers.IntegerField(allow_null=True)
+    remarks = serializers.CharField(allow_blank=True, help_text="The accountant's own note where there is one.")
+    source = serializers.CharField(allow_blank=True, help_text="Where in the books the row came from.")
+    portal_rcm = serializers.BooleanField(allow_null=True)
+    decision = serializers.CharField(allow_null=True, help_text="The kind of the latest decision, or null.")
+    needs_decision = serializers.BooleanField(help_text="Sign-off is waiting for a decision on this line.")
+
+
 class RunReportSerializer(serializers.Serializer):
     """The reconciliation as data. The Excel working paper is laid out from this same dictionary."""
 
@@ -273,6 +297,7 @@ class RunReportSerializer(serializers.Serializer):
     actions = ReportActionSerializer(
         many=True, help_text="Rows with an action and no decision, matched rows excluded."
     )
+    lines = ReportLineSerializer(many=True, help_text="Every document of the run, as the Excel working paper lists them.")
 
 
 class UploadResultSerializer(serializers.Serializer):

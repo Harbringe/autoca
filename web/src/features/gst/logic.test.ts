@@ -19,7 +19,6 @@ import {
   periodName,
   periodProblem,
   signOffGate,
-  startsOpen,
   stepsOf,
   taxOf,
   PORTAL_FORMATS,
@@ -59,6 +58,7 @@ const row = (over: Partial<GstRow> = {}): GstRow => ({
 const group = (kind: GstGroup['kind'], rows: GstRow[]): GstGroup => ({ kind, title: kind, count: rows.length, rows })
 
 const report = (over: Partial<GstReport> = {}): GstReport => ({
+  lines: [],
   id: 'run1',
   registration: { id: 'g1', gstin: '27AABCA1234F1Z5', state_code: '27', filing_frequency: 'monthly' },
   period_start: '2026-08-01',
@@ -203,12 +203,6 @@ describe('reading a row', () => {
     expect(needsDecision('rcm', row({ differences: {} }))).toBe(false)
     expect(allowedDecisions('rcm', differs)).toEqual(['accept_match', 'defer', 'note'])
     expect(allowedDecisions('rcm', row({ differences: {} }))).toEqual(['defer', 'note'])
-  })
-  it('opens the groups that have work and leaves matched shut', () => {
-    expect(startsOpen(group('amount_mismatch', [row()]))).toBe(true)
-    expect(startsOpen(group('missing_in_2b', [row()]))).toBe(true)
-    expect(startsOpen(group('matched', [row()]))).toBe(false)
-    expect(startsOpen(group('amount_mismatch', [row({ decision: { kind: 'claim_itc', note: '', at: '' } })]))).toBe(false)
   })
   it('finds a row and its group by id', () => {
     const r = report({ groups: [group('matched', [row({ id: 'a' })]), group('amount_mismatch', [row({ id: 'b' })])] })

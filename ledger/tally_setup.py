@@ -79,7 +79,8 @@ def discover_files(client, membership, files: list[tuple[str, bytes]], bank_ledg
     if len(files) > MAX_FILES:
         raise TallyImportError(f"Choose at most {MAX_FILES} files at a time.")
     bank_ledgers = bank_ledgers or {}
-    cap = settings.MAX_TALLY_IMPORT_BYTES
+    cap = settings.MAX_TALLY_VOUCHERS_XML_BYTES  # a year of vouchers or a bank report; counted on the text, so UTF-16 may be twice it on disk
+    masters_cap = settings.MAX_TALLY_IMPORT_BYTES
     vouchers, loaded_reports, voucher_files, masters, master_files = [], [], 0, {}, 0
     #: Files that could not be used (a GST report, a spreadsheet that is not a ledger list), each with why. One of them does not stop the rest.
     ignored: list[dict[str, str]] = []
@@ -92,7 +93,7 @@ def discover_files(client, membership, files: list[tuple[str, bytes]], bank_ledg
                 loaded_reports.append((name, parse_bank_report(data, name, max_bytes=cap)))
                 kinds.append({"file": name, "kind": "bank_report"})
             elif looks_like_masters(name, data):
-                masters.update(master_groups(parse_masters(data, name, max_bytes=cap)))
+                masters.update(master_groups(parse_masters(data, name, max_bytes=masters_cap)))
                 master_files += 1
                 kinds.append({"file": name, "kind": "ledgers"})
             else:

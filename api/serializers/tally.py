@@ -16,7 +16,7 @@ from api.fields import MoneySerializerMixin, PaiseField
 from classify.models import LedgerGroup
 from ledger.models import ImportKind, ImportStatus, LedgerImportRun
 from ledger.tally_import import ALL_CHOICES, BANK_CHOICES
-from ledger.tally_parse import ALLOWED_EXTENSIONS
+from ledger.tally_parse import ALLOWED_EXTENSIONS, tally_upload_too_large
 from ledger.tally_plan import MAPPABLE_TYPES, is_mappable
 from ledger.tally_vouchers import voucher_file_limit
 
@@ -254,7 +254,7 @@ class TallyVouchersUploadSerializer(serializers.Serializer):
         if upload.size == 0:
             raise serializers.ValidationError("The file is empty.")
         limit = voucher_file_limit(upload.name)
-        if upload.size > limit:
+        if tally_upload_too_large(upload, limit):
             raise serializers.ValidationError(
                 f"This file is larger than {limit // (1024 * 1024)} MB, which is more than an import takes. Export it from Tally in parts (a year at a time)."
             )
@@ -468,7 +468,7 @@ class TallyDiscoverSerializer(serializers.Serializer):
         for upload in files:
             if upload.size == 0:
                 raise serializers.ValidationError(f"{upload.name} is empty.")
-            if upload.size > settings.MAX_TALLY_IMPORT_BYTES * 2:
+            if tally_upload_too_large(upload, settings.MAX_TALLY_VOUCHERS_XML_BYTES):
                 raise serializers.ValidationError(f"{upload.name} is far too large to be a Tally export.")
             if not upload.name.lower().endswith((".xml", ".json")):
                 raise serializers.ValidationError(f"{upload.name} is not an .xml or .json file exported from Tally.")
@@ -559,7 +559,7 @@ class TallyBankReportUploadSerializer(serializers.Serializer):
         for upload in attrs["files"]:
             if upload.size == 0:
                 raise serializers.ValidationError(f"{upload.name} is empty.")
-            if upload.size > settings.MAX_TALLY_IMPORT_BYTES * 2:
+            if tally_upload_too_large(upload, settings.MAX_TALLY_VOUCHERS_XML_BYTES):
                 raise serializers.ValidationError(f"{upload.name} is far too large to be a bank report.")
             if not upload.name.lower().endswith(".xml"):
                 raise serializers.ValidationError(f"{upload.name} is not an .xml file exported from Tally.")

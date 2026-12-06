@@ -327,6 +327,31 @@ def _sniff(data: bytes) -> str:
 # ---------------------------------------------------------------------------
 
 
+def is_utf16(head: bytes) -> bool:
+    """Whether a file starting with these bytes is UTF-16 (Tally's usual export), by its byte-order mark or a NUL beside its first ``<``."""
+    return head[:2] in (b"\xff\xfe", b"\xfe\xff", b"<\x00", b"\x00<")
+
+
+def text_size(data: bytes) -> int:
+    """About how many bytes the file's text takes once read: UTF-16 spends two bytes on each character Tally writes, so it counts half.
+
+    Size limits are on this, not on the bytes, so the same books are refused or taken whichever encoding Tally wrote them in.
+    """
+    return len(data) // 2 if is_utf16(data) else len(data)
+
+
+def tally_upload_too_large(upload, limit: int) -> bool:
+    """Whether an uploaded file's text is over ``limit``, from its size and first two bytes (the file is left at its start)."""
+    if upload.size <= limit:
+        return False
+    if upload.size > 2 * limit:
+        return True
+    upload.seek(0)
+    head = upload.read(2)
+    upload.seek(0)
+    return not is_utf16(head) or upload.size // 2 > limit
+
+
 def _decode(data: bytes) -> str:
     """UTF-8 or UTF-16 (Tally's usual), with or without a byte-order mark."""
     if data.startswith(b"\xff\xfe") or data.startswith(b"\xfe\xff"):

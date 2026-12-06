@@ -30,6 +30,7 @@ from ledger.tally_parse import (
     _strip_illegal_xml,
     _tally_date,
     clean_text,
+    text_size,
 )
 
 MAX_VOUCHERS = 200_000
@@ -98,7 +99,7 @@ def voucher_file_limit(filename: str) -> int:
 
 
 def parse_vouchers(data: bytes, filename: str, *, max_bytes: int) -> ParsedVouchers:
-    if len(data) > max_bytes:
+    if text_size(data) > max_bytes:
         raise TallyTooLargeError(f"This file is larger than {max_bytes // (1024 * 1024)} MB, which is more than an import takes.")
     name = filename.lower()
     if not name.endswith((".xml", ".json")):

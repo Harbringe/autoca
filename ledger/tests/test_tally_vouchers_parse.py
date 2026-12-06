@@ -240,3 +240,18 @@ def test_tallys_gstr2b_report_is_named_and_sent_to_the_gst_screen():
     with pytest.raises(TallyParseError) as caught:
         parse_vouchers(tally_report(PURCHASE), "GSTR-2B Reconciliation.xml", max_bytes=10_000_000)
     assert "GSTR-2B Reconciliation report" in str(caught.value) and "Upload register" in str(caught.value)
+
+
+def test_a_utf16_export_is_measured_by_its_text_not_its_bytes():
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from ledger.tally_parse import tally_upload_too_large, text_size
+
+    xml = vouchers_xml([sale("g1")])
+    utf16 = xml.decode("utf-8").encode("utf-16")
+    assert text_size(utf16) == len(utf16) // 2 and text_size(xml) == len(xml)
+    limit = len(xml) + 10  # the text fits; the UTF-16 file, twice as many bytes, still must
+    assert not tally_upload_too_large(SimpleUploadedFile("a.xml", utf16), limit)
+    assert tally_upload_too_large(SimpleUploadedFile("a.xml", xml * 2), limit)
+    assert tally_upload_too_large(SimpleUploadedFile("a.xml", utf16 * 3), limit)
+    assert len(parse_vouchers(utf16, "a.xml", max_bytes=limit).vouchers) == 1

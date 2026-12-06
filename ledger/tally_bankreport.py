@@ -27,6 +27,7 @@ from ledger.tally_parse import (
     _local,
     _strip_illegal_xml,
     clean_text,
+    text_size,
 )
 
 MAX_ROWS = 200_000
@@ -65,7 +66,7 @@ def looks_like_bank_report(data: bytes) -> bool:
 
 
 def parse_bank_report(data: bytes, filename: str, *, max_bytes: int) -> ParsedBankReport:
-    if len(data) > max_bytes:
+    if text_size(data) > max_bytes:
         raise TallyTooLargeError(f"This file is larger than {max_bytes // (1024 * 1024)} MB, which is more than an import takes.")
     if not filename.lower().endswith(".xml"):
         raise TallyParseError("A bank report must be a Tally XML file (.xml).")

@@ -432,7 +432,7 @@ class TallyImportViewSet(viewsets.GenericViewSet):
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
         reports = [
-            (os.path.basename(u.name), u.read(2 * settings.MAX_TALLY_VOUCHERS_XML_BYTES + 1), account)
+            (os.path.basename(u.name), u.read(settings.MAX_TALLY_IMPORT_BYTES + 1), account)
             for u, account in zip(data["files"], data["accounts"], strict=True)
         ]
         run, reused = stage_bank_reports(

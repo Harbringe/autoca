@@ -559,7 +559,7 @@ class TallyBankReportUploadSerializer(serializers.Serializer):
         for upload in attrs["files"]:
             if upload.size == 0:
                 raise serializers.ValidationError(f"{upload.name} is empty.")
-            if tally_upload_too_large(upload, settings.MAX_TALLY_VOUCHERS_XML_BYTES):
+            if upload.size > settings.MAX_TALLY_IMPORT_BYTES * 2:
                 raise serializers.ValidationError(f"{upload.name} is far too large to be a bank report.")
             if not upload.name.lower().endswith(".xml"):
                 raise serializers.ValidationError(f"{upload.name} is not an .xml file exported from Tally.")

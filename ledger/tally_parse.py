@@ -383,7 +383,8 @@ def _decode(data: bytes) -> str:
 
 _XML_DECLARATION = re.compile(r"^\s*<\?xml[^>]*\?>")
 _CHAR_REF = re.compile(r"&#(?:[xX]([0-9a-fA-F]{1,8})|([0-9]{1,9}));")
-_ILLEGAL_RAW = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
+# The characters XML 1.0 forbids: control characters but tab, line feed and carriage return, lone surrogates, and U+FFFE and U+FFFF.
+_ILLEGAL_RAW = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _illegal_code(code: int) -> bool:

@@ -7,6 +7,7 @@ rupees and paise, a bare ``=`` or ``/-`` after whole rupees, a total with or wit
 from __future__ import annotations
 
 import datetime
+import time
 
 import pytest
 
@@ -35,6 +36,16 @@ GSTIN = "27AABCR1234F1Z" + gstin_check_character("27AABCR1234F1Z")
 )
 def test_a_handwritten_amount_is_read_as_the_figure_it_means(written, paise):
     assert _money_value(written) == paise
+
+
+def test_a_long_run_of_marks_is_cut_off_at_once_not_backtracked_over():
+    # The model's reply is not trusted input: a long run of " =" must not hang the reader (CodeQL py/redos, alert 16).
+    started = time.monotonic()
+
+    assert _money_value("=" + " =" * 100_000) is None
+    assert _money_value("1" + " =" * 100_000 + "x") is None
+    assert _money_value("41,905=76" + " =" * 100_000) is None  # longer than any amount: not read in part either
+    assert time.monotonic() - started < 1.0
 
 
 @pytest.mark.parametrize(

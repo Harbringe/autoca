@@ -153,7 +153,13 @@ def _money_value(value) -> int | None:
     raw = re.sub(r"(?i)₹|\brs\.?|\binr\b", "", _ascii_digits(str(value))).strip()
     # A handwritten bill closes whole rupees with "/-" or "=" and puts "=" between rupees and paise: 1047=62 is 1047.62. Read
     # as plain digits, "41,905=76" would become 41 lakh, and "/-" would read as a minus.
-    raw = re.sub(r"(?:\s*(?:/-|=)\s*)+$", "", raw)
+    # Done with plain string steps rather than one regex: a pattern with spaces on both sides of a repeated "=" can backtrack
+    # without end on a long run of " =" (the model's reply is not trusted input). No amount is longer than 64 characters, so a
+    # longer string is not an amount, and is not read at all rather than read in part.
+    if len(raw) > 64:
+        return None
+    while raw.endswith("/-") or raw[-1:] == "=" or raw[-1:].isspace():
+        raw = raw[:-2] if raw.endswith("/-") else raw[:-1]
     raw = re.sub(r"(?<=\d)\s*=\s*(?=\d{1,2}$)", ".", raw)
     if "=" in raw:
         return None

@@ -20,6 +20,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -166,7 +167,7 @@ def mfa_setup(request):
     proven, so a mistyped secret cannot lock an account out.
     """
     if not request.user.is_authenticated:
-        return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
+        return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
 
     if _wants_json(request) and request.method == "POST":
         TOTPDevice.objects.filter(user=request.user, confirmed=False).delete()
@@ -216,7 +217,7 @@ def mfa_verify(request):
     process the browser page.
     """
     if not request.user.is_authenticated:
-        return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
+        return redirect_to_login(request.get_full_path(), settings.LOGIN_URL)
 
     # A code can be used once, so a form submitted twice (a double click, a browser resend) fails
     # the second time. The first already passed; show where it led, not an error.

@@ -166,3 +166,11 @@ def test_unauthenticated_hitting_mfa_pages_is_sent_to_login():
     resp = HttpClient().get("/auth/mfa/setup/")
     assert resp.status_code == 302
     assert "/auth/login/" in resp["Location"]
+
+
+@pytest.mark.parametrize("page", ["/auth/mfa/setup/", "/auth/mfa/verify/"])
+def test_a_signed_out_visit_goes_to_login_with_the_whole_address_kept_in_next(page):
+    """The address to come back to is one value: its own ? and & must not become extra login parameters."""
+    resp = HttpClient().get(f"{page}?a=1&b=2")
+    assert resp.status_code == 302
+    assert resp["Location"] == f"/auth/login/?next={page}%3Fa%3D1%26b%3D2"

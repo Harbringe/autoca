@@ -72,6 +72,18 @@ INSTRUCTION = (
     "\"item_code\" (the supplier's item or sauda code), \"pack_size\" (for example \"12 x 1 LTR\") and \"batch_no\". A charge "
     "printed as \"less\" (less freight, a deduction) is a negative number; loading, hamali, packing and handling go in "
     "\"other_charges\", and a rate printed \"incl. of GST\" is copied as printed.\n"
+    "Handwriting and other languages: the page may be handwritten (a notebook cash bill, a kacchi bill, a receipt) and in any "
+    "language or script (Marathi, Hindi, Gujarati, Kannada, ...). Write every amount, quantity, date and number with the digits "
+    "0-9 whatever script the page uses (१२५० is 1250). Handwritten bills mark rupees and paise with \"=\" or \"/-\": 1047=62 is "
+    "1047.62, 41,905=76 is 41905.76, and 44000=00, 41100= and 500/- are whole rupees, never negative. Write names, addresses and "
+    "line descriptions in English letters, spelling names as they sound rather than translating them (गणेश किराणा is "
+    "\"Ganesh Kirana\"), and copy each name as the page writes it, in its own script, into \"supplier_name_original\" and "
+    "\"buyer_name_original\" (empty string when it is already in English letters or absent). A word for cash such as नगदी or "
+    "रोख is payment_mode \"cash\"; उधार is \"credit\". A lone number at the top of a handwritten bill is usually its bill "
+    "number. A handwritten cash bill usually names only the customer (a shop and its town, under the date) and not who wrote it: "
+    "put that name in buyer_name and leave supplier_name empty unless the page names the seller. A bill that shows no tax: give its total and leave the taxes null. Copy every field you can make out, even when "
+    "others are illegible, and list the ones you are unsure of in \"unsure\"; never leave the whole bill empty because part of "
+    "it is hard to read.\n"
     "Doubt: \"unsure\" is a list of the key names above that you could not read clearly or had to guess; an empty list if "
     "you are sure of everything."
 )
@@ -87,7 +99,7 @@ _TEXT_KEYS = (
     "document_type", "irn", "ack_no", "ack_date", "eway_bill_no", "vehicle_no", "po_number", "po_date", "ship_to_name",
     "ship_to_address", "supplier_email", "supplier_phone", "buyer_pan", "bank_name", "bank_account_no", "bank_ifsc",
     "amount_in_words", "notes", "supplier_fssai", "buyer_fssai", "supplier_state_code", "buyer_state_code", "broker", "transport_name",
-    "transport_mode", "lr_no", "do_no", "contact_person",
+    "transport_mode", "lr_no", "do_no", "contact_person", "supplier_name_original", "buyer_name_original",
 )
 _AMOUNT_KEYS = ("taxable", "cgst", "sgst", "igst", "cess", "round_off", "total", "discount", "tcs", "freight", "other_charges")
 _ITEM_TEXT = ("description", "hsn_sac", "unit", "item_code", "pack_size", "batch_no")

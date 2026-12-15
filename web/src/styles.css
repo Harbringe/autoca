@@ -486,6 +486,16 @@ html {
 .fade-in {
   animation: fade-in 260ms ease-out backwards;
 }
+/* A band of light crossing a pane from its top-left corner to its bottom-right (ScanSweep). The element is three times the pane
+   and centred on it, so moving it by a third of itself in each direction carries the band from outside one corner to outside the other. */
+@keyframes scan-sweep {
+  from {
+    transform: translate(-33.333%, -33.333%);
+  }
+  to {
+    transform: translate(33.333%, 33.333%);
+  }
+}
 @keyframes slide-across {
   from {
     transform: translateX(-100%);

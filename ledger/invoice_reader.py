@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime
 import itertools
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from core.identifiers import is_valid_gstin
@@ -149,8 +150,19 @@ def _money_value(value) -> int | None:
     if isinstance(value, int | float):
         # A JSON number, as asked: through its shortest text, so 1178.58 stays 1178.58 and 0.4 stays 0.4.
         return _paise(repr(float(value)) if isinstance(value, float) else str(value))
-    raw = re.sub(r"(?i)₹|\brs\.?|\binr\b", "", str(value)).strip()
+    raw = re.sub(r"(?i)₹|\brs\.?|\binr\b", "", _ascii_digits(str(value))).strip()
+    # A handwritten bill closes whole rupees with "/-" or "=" and puts "=" between rupees and paise: 1047=62 is 1047.62. Read
+    # as plain digits, "41,905=76" would become 41 lakh, and "/-" would read as a minus.
+    raw = re.sub(r"(?:\s*(?:/-|=)\s*)+$", "", raw)
+    raw = re.sub(r"(?<=\d)\s*=\s*(?=\d{1,2}$)", ".", raw)
+    if "=" in raw:
+        return None
     return _paise(raw) if raw else None
+
+
+def _ascii_digits(text: str) -> str:
+    """Digits of any script (Devanagari १२३, Gujarati ૧૨૩, ...) as 0-9; everything else as it was."""
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() and not "0" <= ch <= "9" else ch for ch in text)
 
 
 def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> Reading:
@@ -234,13 +246,42 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     reading.other_charges_paise = (money("freight") or 0) + (money("other_charges") or 0)
     reading.discount_paise = money("discount")
     reading.details = _details(fields, reject)
+    _taxable_from_a_bare_total(reading)
     _absorb_paise_rounding(reading)
     reading.rejected = rejected
     role = str(fields.get("client_role") or "").strip().lower()
     reading.client_role = role if role in ("seller", "buyer") else ""
     reading.as_read = _as_read(fields)
     reading.checks = _checks(reading, today)
+    if "taxable_note" in reading.details:
+        reading.checks.append(_TAXABLE_FROM_TOTAL)
     return reading
+
+
+#: A taxable value taken from a bare total is a reasonable fill, not a proof: this check keeps such a reading unproved.
+_TAXABLE_FROM_TOTAL = Check(
+    "taxable_from_total", False, "The bill shows no tax, so the taxable value was taken from its total. Confirm it before booking."
+)
+
+
+def _taxable_from_a_bare_total(reading: Reading) -> None:
+    """A bill that shows only a total and no tax at all (a handwritten cash bill, a receipt): its taxable value is that total.
+
+    Said so in the details and marked for checking, never quietly: the person confirming the bill sees where the figure came
+    from, and the reading is never proved (``_TAXABLE_FROM_TOTAL``), so it is never booked by the system on its own. A bill that
+    shows tax but no taxable value, or a GST tax invoice (a GSTIN or the document says so), is a misread, not this: it is left
+    for a person to fill rather than shown as a zero-tax bill.
+    """
+    if reading.taxable_paise is not None or reading.total_paise is None:
+        return
+    if reading.cgst_paise or reading.sgst_paise or reading.igst_paise or reading.cess_paise:
+        return
+    if reading.gstins or reading.details.get("document_type") == "tax_invoice":
+        return
+    reading.taxable_paise = reading.total_paise - reading.round_off_paise - reading.tcs_paise - reading.other_charges_paise
+    reading.details["taxable_note"] = "The bill shows no tax, so the taxable value is taken from its total."
+    if "taxable" not in reading.unsure:
+        reading.unsure.append("taxable")
 
 
 #: The most the printed figures may differ from the printed total, in paise, and be taken as the invoice's own rounding.
@@ -275,6 +316,8 @@ _DETAIL_TEXT = {
     "supplier_email": 80, "supplier_phone": 30, "bank_name": 80, "bank_account_no": 30, "amount_in_words": 200, "notes": 300,
     "supplier_fssai": 20, "buyer_fssai": 20, "supplier_state_code": 2, "buyer_state_code": 2, "broker": 80, "transport_name": 80,
     "transport_mode": 20, "lr_no": 30, "do_no": 40, "contact_person": 80,
+    # A name as the page wrote it, in its own script, beside the English-letter one in the form.
+    "supplier_name_original": 120, "buyer_name_original": 120,
 }
 
 
@@ -481,7 +524,48 @@ def _invoice_date(lines: list[str]) -> datetime.date | None:
     return None
 
 
+def _indic_word(word: str) -> str:
+    """A Devanagari word in one spelling: composed, and without the nukta (फ़रवरी and फरवरी are the same month)."""
+    return unicodedata.normalize("NFC", word).replace("़", "")
+
+
+#: Month names as Marathi and Hindi write them, with the spellings both are commonly written in.
+_INDIC_MONTHS = {
+    _indic_word(name): month
+    for month, names in enumerate(
+        [
+            ("जानेवारी", "जनवरी"),
+            ("फेब्रुवारी", "फरवरी", "फ़रवरी"),
+            ("मार्च",),
+            ("एप्रिल", "अप्रैल"),
+            ("मे", "मई"),
+            ("जून",),
+            ("जुलै", "जुलाई"),
+            ("ऑगस्ट", "अगस्त"),
+            ("सप्टेंबर", "सितंबर", "सितम्बर"),
+            ("ऑक्टोबर", "अक्टूबर", "अक्तूबर"),
+            ("नोव्हेंबर", "नवंबर", "नवम्बर"),
+            ("डिसेंबर", "दिसंबर", "दिसम्बर"),
+        ],
+        1,
+    )
+    for name in names
+}
+_DATE_INDIC = re.compile(r"(?<!\d)(\d{1,2})[\s\-/.,]*([ऀ-ॿ]+)[\s\-/.,]*(\d{2,4})(?!\d)")
+
+
 def _parse_date(text: str) -> datetime.date | None:
+    text = _ascii_digits(text)
+    for match in _DATE_INDIC.finditer(text):
+        month = _INDIC_MONTHS.get(_indic_word(match.group(2)))
+        if month is None:
+            continue
+        year = int(match.group(3))
+        year = year + 2000 if year < 100 else year
+        try:
+            return datetime.date(year, month, int(match.group(1)))
+        except ValueError:
+            continue
     for match in _DATE_NUM.finditer(text):
         day, month, year = (int(g) for g in match.groups())
         year = year + 2000 if year < 100 else year
@@ -505,8 +589,8 @@ def _parse_date(text: str) -> datetime.date | None:
 def _paise(token: str) -> int | None:
     """An amount as printed, in paise. Minus can be a hyphen, a Unicode minus or brackets, and may stand apart from the
     figure (``(-)0.16`` is how some invoices print a round-off); anything else around the digits is ignored."""
-    cleaned = token.strip()
-    negative = bool(re.search(r"[-\u2212\u2013]", cleaned)) or (cleaned.startswith("(") and cleaned.endswith(")"))
+    cleaned = _ascii_digits(token.strip())
+    negative =bool(re.search(r"[-\u2212\u2013]", cleaned)) or (cleaned.startswith("(") and cleaned.endswith(")"))
     digits = re.sub(r"[^0-9.]", "", cleaned).strip(".")
     if not digits:
         return None

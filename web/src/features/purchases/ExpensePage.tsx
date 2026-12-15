@@ -36,6 +36,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { PartyStatementDialog } from '@/features/bills/PartyStatementDialog'
 import { VoucherForm, type VoucherPrefill } from '@/features/bills/VoucherDialog'
 import { DocumentViewer, ViewerSkeleton } from '@/features/documents/DocumentViewer'
+import { ScanSweep } from '@/components/ui/scan-sweep'
 import { usableLedgers } from '@/features/review/LedgerPicker'
 import { ACCEPT, ACCEPTED_NAME } from '@/lib/fileTypes'
 import { formatDate, formatPaise } from '@/lib/format'
@@ -167,8 +168,10 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   async function readAgain() {
     if (!reading) return
     try {
-      await reread.mutateAsync({ id: reading.id })
-      toast.success('Read again')
+      const again = await reread.mutateAsync({ id: reading.id })
+      // The call succeeds even when the reader could not read the file; say so, instead of "Read again" over an empty form.
+      if (again.unreadable_reason) toast.error(again.unreadable_reason)
+      else toast.success('Read again')
     } catch (e) {
       toast.error(messageOf(e))
     }
@@ -257,7 +260,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
           ) : reading && reading.status !== 'OPEN' && !bill ? (
             <p className="text-sm text-muted-foreground">This file is {reading.status === 'DISCARDED' ? 'set aside' : 'already booked'}.</p>
           ) : (
-            <>
+            <ScanSweep active={reread.isPending} label="Reading the file again…">
               {reading && read && !reading.proved && (
                 <p className="mb-3 rounded-md border border-destructive/40 bg-destructive-bg p-2 text-sm">
                   {reading.checks.filter((c) => !c.ok).map((c) => c.detail).join(' ')} Check the figures against the page.
@@ -277,7 +280,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
                 initialKind={wantedKind}
                 onClose={listPath}
               />
-            </>
+            </ScanSweep>
           )}
 
           {bill && (
@@ -322,7 +325,9 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
               <ViewerSkeleton label={`Reading ${uploadingName}…`} />
             ) : documentId ? (
               <>
-                <DocumentViewer documentId={documentId} className="min-h-0 flex-1" />
+                <ScanSweep active={reread.isPending} label="Reading…" className="min-h-0 flex-1">
+                  <DocumentViewer documentId={documentId} className="h-full" />
+                </ScanSweep>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2 text-sm">
                   <span className="min-w-0 truncate text-muted-foreground" title={filename}>{filename || 'Invoice file'}</span>
                   <div className="flex gap-1">

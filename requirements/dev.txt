@@ -4,4 +4,4 @@ pytest-django==4.11.1
 pytest-cov==6.2.1
 pytest-xdist==3.8.0
 ruff==0.12.9
-pypdf==5.9.0
+pypdf==6.21.4

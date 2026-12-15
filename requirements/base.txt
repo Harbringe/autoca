@@ -1,5 +1,5 @@
 # --- Core framework ---
-Django==5.2.17
+Django==5.2.20
 psycopg[binary]==3.2.9
 
 # --- API ---

@@ -126,7 +126,9 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const wantedKind: VoucherKind = (bill?.kind as VoucherKind | undefined) ?? readingKind ?? kind ?? 'PURCHASE'
   const heads = usableLedgers(ledgers.data).filter((l) => !NOT_A_HEAD.has(l.group ?? ''))
   const standard = heads.find((l) => l.name === (wantedKind === 'SALES' ? 'Sales' : 'Purchases') && l.status === 'ACTIVE')?.id
-  const headLedger = (read?.expense_hint && suggestLedger(read.expense_hint, heads)) || standard
+  // While nothing says purchase or sale, no ledger is chosen and the page does not call it either.
+  const kindUnknown = !bill && !!reading && !readingKind
+  const headLedger = kindUnknown ? undefined : (read?.expense_hint && suggestLedger(read.expense_hint, heads)) || standard
 
   const prefill: VoucherPrefill | null = bill
     ? prefillOfBill(bill, bill.document ?? reading?.document, reading)
@@ -139,7 +141,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const total = bill ? bill.total_paise : (read?.total_paise ?? null)
   const counterparty = readingKind === 'SALES' ? read?.buyer_name : readingKind === 'PURCHASE' ? read?.supplier_name : ''
   const party = normaliseName(bill?.party_name ?? counterparty ?? '')
-  const title = `${KIND_LABEL[wantedKind] ?? 'Voucher'}${party ? ` · ${party}` : ''}${total != null ? `  ${formatPaise(total)}` : ''}`
+  const title = `${kindUnknown ? 'Invoice' : (KIND_LABEL[wantedKind] ?? 'Voucher')}${party ? ` · ${party}` : ''}${total != null ? `  ${formatPaise(total)}` : ''}`
   const alertList = [
     reading?.unreadable_reason || reading?.attention || '',
     ...(read && reading && !reading.proved ? reading.checks.filter((c) => !c.ok).map((c) => c.detail) : []),

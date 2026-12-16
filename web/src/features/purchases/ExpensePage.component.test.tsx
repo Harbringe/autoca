@@ -216,6 +216,16 @@ describe('one purchase or sale on its own page', () => {
     expect(screen.getByDisplayValue('27AAAAA0000A1Z5')).toBeInTheDocument()
   })
 
+  it('does not call it a purchase, or pick the Purchases ledger, while the type is not known', async () => {
+    const unsure = { ...READING, kind: '', suggested_party: null, read: { ...READ, suggested_kind: '', expense_hint: '' } } as unknown as InvoiceReading
+    renderIt({}, [unsure])
+    expect(await screen.findByRole('heading', { name: /^Invoice/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Purchase invoice/ })).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('Purchases')).not.toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voucher type' }), 'SALES')
+    expect(await screen.findByPlaceholderText('Sales')).toBeInTheDocument()
+  })
+
   it('shows the document in words and keeps boilerplate behind the first few facts', async () => {
     const wordy = {
       ...READING,

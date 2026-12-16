@@ -354,6 +354,9 @@ export function VoucherForm({
     setNewParty(null)
     setMatchedNote('')
     setErrors({})
+    // With no ledger chosen yet (the type was not known), start from the standard one for the type now chosen.
+    const standard = headLedgers.find((l) => l.name === (next === 'SALES' ? 'Sales' : 'Purchases') && l.status === 'ACTIVE')?.id
+    if (!kindChosen && standard) setHeads((current) => current.map((h, i) => (i === 0 && !h.ledger ? { ...h, ledger: standard } : h)))
     // The invoice says who is on its other side; now the type is known, start the party from that.
     const facts = isPurchaseSide(next) ? prefill?.facts?.seller : prefill?.facts?.buyer
     if (facts?.name || facts?.gstin) {

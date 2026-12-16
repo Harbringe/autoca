@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from ledger import invoice_vision
-from ledger.invoice_intake import seat_the_head_name
+from ledger.invoice_intake import seat_the_head_name, suggest_kind
 from ledger.invoice_reader import reading_from_fields
 
 CLIENT = SimpleNamespace(name="Asha Deshpande", trade_name="Namuna Holidays")
@@ -55,3 +55,9 @@ def test_the_prompt_asks_for_what_the_page_writes_before_the_buyer():
     assert "A lone name at the head" in text and "that is the seller" in text
     assert "put that name in buyer_name and leave supplier_name empty" not in text
     assert "buyer_label" in invoice_vision.INVOICE_SCHEMA["required"]
+
+
+def test_the_trade_name_counts_as_the_client_when_saying_which_side_it_is_on():
+    parsed = reading_from_fields({"buyer_name": "Namuna Holidays", "supplier_name": "Vimal Traders Depot", "total": 10})
+
+    assert suggest_kind(CLIENT, parsed)["kind"] == "PURCHASE"

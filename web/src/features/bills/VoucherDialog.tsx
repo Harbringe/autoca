@@ -510,6 +510,8 @@ export function VoucherForm({
   const counterFacts = purchaseSide ? prefill?.facts?.seller : prefill?.facts?.buyer
   const ownFacts = purchaseSide ? prefill?.facts?.buyer : prefill?.facts?.seller
   const clientName = normaliseName(clientQuery.data?.name ?? '')
+  // The client is known by its filed name and by the name it trades under.
+  const ourNames = [clientName, normaliseName(clientQuery.data?.trade_name ?? '')].filter(Boolean)
   const counterpartyCard = (
     <fieldset className="grid min-w-0 gap-2 rounded-md border bg-card p-3">
       <legend className="px-1 text-xs font-medium text-muted-foreground">{purchaseSide ? 'From · seller' : 'To · buyer'}</legend>
@@ -603,7 +605,7 @@ export function VoucherForm({
           onClose={() => setAddingGstin(false)}
         />
       )}
-      {ownFacts?.name && clientName && !sharesAWord(ownFacts.name, clientName) && (
+      {ownFacts?.name && clientName && !ourNames.some((n) => sharesAWord(ownFacts.name, n)) && (
         <p role="status" className="rounded-sm bg-accent px-2 py-1 text-xs text-warning">
           This invoice is made out to “{normaliseName(ownFacts.name)}”, not to {clientName}. Check it is the right client’s invoice.
         </p>

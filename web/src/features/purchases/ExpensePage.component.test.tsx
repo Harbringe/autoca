@@ -74,13 +74,13 @@ const READING = {
   read: READ,
 } as unknown as InvoiceReading
 
-function renderIt(props: Partial<React.ComponentProps<typeof ExpensePage>> = {}, readings: InvoiceReading[] = [READING], bills: Bill[] = [], detail?: BillDetail) {
+function renderIt(props: Partial<React.ComponentProps<typeof ExpensePage>> = {}, readings: InvoiceReading[] = [READING], bills: Bill[] = [], detail?: BillDetail, client: object = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   queryClient.setQueryData(invoiceReadings('c1').queryKey, readings)
   queryClient.setQueryData(billsQuery('c1').queryKey, bills)
   queryClient.setQueryData(partiesQuery('c1').queryKey, PARTIES)
   queryClient.setQueryData(ledgersQuery('c1').queryKey, LEDGERS)
-  queryClient.setQueryData(clientDetail('c1').queryKey, { id: 'c1', name: 'Acme', can_post: true } as unknown as Client)
+  queryClient.setQueryData(clientDetail('c1').queryKey, { id: 'c1', name: 'Acme', can_post: true, ...client } as unknown as Client)
   if (detail) queryClient.setQueryData(billQuery('c1', detail.id).queryKey, detail)
   render(
     <QueryClientProvider client={queryClient}>
@@ -191,6 +191,13 @@ describe('one purchase or sale on its own page', () => {
     cleanup()
     renderIt({}, [other])
     expect(await screen.findByText(/made out to “S.B.H Dryfruits”, not to Acme/)).toBeInTheDocument()
+  })
+
+  it('takes the client’s trade name as the client', async () => {
+    const other = { ...READING, read: { ...READ, buyer_name: 'Namuna Holidays' } } as unknown as InvoiceReading
+    renderIt({}, [other], [], undefined, { trade_name: 'Namuna Holidays' })
+    await screen.findByRole('region', { name: 'From and to' })
+    expect(screen.queryByText(/Check it is the right client|made out to/)).not.toBeInTheDocument()
   })
 
   it('says only Save while the type is not known, and fills the party from the invoice once it is chosen', async () => {

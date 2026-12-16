@@ -169,8 +169,9 @@ def suggest_kind(client, parsed) -> dict:
     """
     from core.names import same_business
 
-    supplier_is_us = bool(parsed.supplier_name) and same_business(client.name, parsed.supplier_name)
-    buyer_is_us = bool(parsed.buyer_name) and same_business(client.name, parsed.buyer_name)
+    ours = [n for n in (client.name, getattr(client, "trade_name", "")) if n]
+    supplier_is_us = bool(parsed.supplier_name) and any(same_business(n, parsed.supplier_name) for n in ours)
+    buyer_is_us = bool(parsed.buyer_name) and any(same_business(n, parsed.buyer_name) for n in ours)
     by_name = BillKind.SALES if supplier_is_us and not buyer_is_us else BillKind.PURCHASE if buyer_is_us and not supplier_is_us else ""
     model_said = getattr(parsed, "client_role", "")
     by_model = BillKind.SALES if model_said == "seller" else BillKind.PURCHASE if model_said == "buyer" else ""

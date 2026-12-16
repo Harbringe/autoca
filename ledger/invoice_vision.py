@@ -80,8 +80,10 @@ INSTRUCTION = (
     "\"Ganesh Kirana\"), and copy each name as the page writes it, in its own script, into \"supplier_name_original\" and "
     "\"buyer_name_original\" (empty string when it is already in English letters or absent). A word for cash such as नगदी or "
     "रोख is payment_mode \"cash\"; उधार is \"credit\". A lone number at the top of a handwritten bill is usually its bill "
-    "number. A handwritten cash bill usually names only the customer (a shop and its town, under the date) and not who wrote it: "
-    "put that name in buyer_name and leave supplier_name empty unless the page names the seller. A bill that shows no tax: give its total and leave the taxes null. Copy every field you can make out, even when "
+    "number. A lone name at the head of a handwritten bill (a letterhead, or a shop and its town) is who wrote the bill: put it in "
+    "supplier_name, unless the page writes \"To\", \"M/s\", \"प्रति\" or \"श्री\" before it, which makes it the customer: then "
+    "put it in buyer_name. When a lone name at the head has nothing before it, that is the seller. In \"buyer_label\" copy what "
+    "the page writes before the buyer's name (\"To\", \"M/s\", \"Bill To\", ...), or an empty string when nothing is written. A bill that shows no tax: give its total and leave the taxes null. Copy every field you can make out, even when "
     "others are illegible, and list the ones you are unsure of in \"unsure\"; never leave the whole bill empty because part of "
     "it is hard to read.\n"
     "Doubt: \"unsure\" is a list of the key names above that you could not read clearly or had to guess; an empty list if "
@@ -99,7 +101,7 @@ _TEXT_KEYS = (
     "document_type", "irn", "ack_no", "ack_date", "eway_bill_no", "vehicle_no", "po_number", "po_date", "ship_to_name",
     "ship_to_address", "supplier_email", "supplier_phone", "buyer_pan", "bank_name", "bank_account_no", "bank_ifsc",
     "amount_in_words", "notes", "supplier_fssai", "buyer_fssai", "supplier_state_code", "buyer_state_code", "broker", "transport_name",
-    "transport_mode", "lr_no", "do_no", "contact_person", "supplier_name_original", "buyer_name_original",
+    "transport_mode", "lr_no", "do_no", "contact_person", "supplier_name_original", "buyer_name_original", "buyer_label",
 )
 _AMOUNT_KEYS = ("taxable", "cgst", "sgst", "igst", "cess", "round_off", "total", "discount", "tcs", "freight", "other_charges")
 _ITEM_TEXT = ("description", "hsn_sac", "unit", "item_code", "pack_size", "batch_no")

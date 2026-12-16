@@ -1,0 +1,57 @@
+"""A lone name at the head of a bill is who wrote it, unless the page addresses it with "To" or "M/s" (invented names)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from ledger import invoice_vision
+from ledger.invoice_intake import seat_the_head_name
+from ledger.invoice_reader import reading_from_fields
+
+CLIENT = SimpleNamespace(name="Asha Deshpande", trade_name="Namuna Holidays")
+
+
+def _read(**fields):
+    base = {"buyer_name": "Vimal Traders", "buyer_address": "Sample Nagar", "buyer_name_original": "विमल ट्रेडर्स",
+            "buyer_label": "", "total": 10}
+    base.update(fields)
+    parsed = reading_from_fields(base)
+    seat_the_head_name(CLIENT, parsed)
+    return parsed
+
+
+def test_a_head_name_with_nothing_before_it_is_the_seller():
+    parsed = _read(client_role="seller", unsure=["buyer_name"])
+
+    assert (parsed.supplier_name, parsed.buyer_name) == ("Vimal Traders", "")
+    assert (parsed.supplier_address, parsed.buyer_address) == ("Sample Nagar", "")
+    assert parsed.details["supplier_name_original"] == "विमल ट्रेडर्स" and "buyer_name_original" not in parsed.details
+    assert "supplier_name" in parsed.unsure and "buyer_name" not in parsed.unsure
+    assert "head" in parsed.details["seller_note"] and parsed.client_role == ""
+
+
+def test_a_name_the_page_addresses_stays_the_buyer():
+    for label in ("To", "M/s", "श्री"):
+        parsed = _read(buyer_label=label)
+        assert (parsed.supplier_name, parsed.buyer_name) == ("", "Vimal Traders")
+
+
+def test_the_clients_own_name_or_trade_name_is_never_moved_to_the_seller():
+    for name in ("Asha Deshpande", "Namuna Holidays, Wada"):
+        assert _read(buyer_name=name).buyer_name == name
+
+
+def test_nothing_moves_when_the_page_names_a_seller_or_the_reader_did_not_say():
+    assert _read(supplier_name="Sunil Stores").buyer_name == "Vimal Traders"
+    assert _read(document_type="tax_invoice").supplier_name == ""
+    parsed = reading_from_fields({"buyer_name": "Vimal Traders", "total": 10})  # an older reply with no buyer_label
+    seat_the_head_name(CLIENT, parsed)
+    assert parsed.buyer_name == "Vimal Traders"
+
+
+def test_the_prompt_asks_for_what_the_page_writes_before_the_buyer():
+    text = invoice_vision.INSTRUCTION
+
+    assert "A lone name at the head" in text and "that is the seller" in text
+    assert "put that name in buyer_name and leave supplier_name empty" not in text
+    assert "buyer_label" in invoice_vision.INVOICE_SCHEMA["required"]

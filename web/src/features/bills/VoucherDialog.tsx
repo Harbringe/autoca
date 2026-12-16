@@ -98,7 +98,7 @@ const DETAIL_LABELS: [string, string][] = [
   ['amount_in_words', 'In words'], ['notes', 'Notes'], ['supplier_fssai', 'Seller FSSAI'], ['buyer_fssai', 'Buyer FSSAI'],
   ['supplier_state_code', 'Seller state code'], ['buyer_state_code', 'Buyer state code'], ['broker', 'Broker'], ['transport_name', 'Transport'],
   ['transport_mode', 'Transport mode'], ['lr_no', 'LR no.'], ['do_no', 'DO no.'], ['contact_person', 'Contact person'], ['rounding_note', 'Rounding'],
-  ['supplier_name_original', 'Seller (as written)'], ['buyer_name_original', 'Buyer (as written)'], ['taxable_note', 'Taxable value'], ['taxable_from_lines_note', 'Taxable value'],
+  ['supplier_name_original', 'Seller (as written)'], ['buyer_name_original', 'Buyer (as written)'], ['taxable_note', 'Taxable value'], ['taxable_from_lines_note', 'Taxable value'], ['seller_note', 'Seller'],
 ]
 
 /** What else a line prints besides its quantity and rate, as one short line: its code, the boxes, pieces and weight, its pack. */

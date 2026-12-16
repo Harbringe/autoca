@@ -89,6 +89,8 @@ class Reading:
     as_read: dict = field(default_factory=dict)
     #: Which side of the invoice the client is, as the model judged from the names: ``seller``, ``buyer`` or blank.
     client_role: str = ""
+    #: What the page writes before the buyer's name ("To", "M/s"); blank when nothing, None when the reader did not say.
+    buyer_label: str | None = None
     checks: list[Check] = field(default_factory=list)
 
     @property
@@ -259,6 +261,8 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     reading.rejected = rejected
     role = str(fields.get("client_role") or "").strip().lower()
     reading.client_role = role if role in ("seller", "buyer") else ""
+    if "buyer_label" in fields:
+        reading.buyer_label = text("buyer_label", 20)
     reading.as_read = _as_read(fields)
     reading.checks = _checks(reading, today)
     if "taxable_note" in reading.details:

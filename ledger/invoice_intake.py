@@ -127,6 +127,39 @@ def confirm_items(document, items: list[dict]) -> None:
     reading.save(update_fields=["payload_enc"])
 
 
+#: Words too common to say that two names are the same business.
+_COMMON_WORDS = frozenset("traders trading enterprises enterprise stores store agency agencies brothers sons kirana".split())
+
+
+def is_the_client(client, name: str) -> bool:
+    """Whether a printed name has a telling word of the client's name or trade name."""
+    from core.names import tokens
+
+    said = tokens(name) - _COMMON_WORDS
+    return any(said & (tokens(known) - _COMMON_WORDS) for known in (client.name, getattr(client, "trade_name", "")))
+
+
+def seat_the_head_name(client, parsed) -> None:
+    """A lone name the page addresses to nobody is who wrote the bill, so it is moved to the seller and marked to check.
+
+    Only when the reader said the page writes nothing before it (no "To", no "M/s"), there is no seller, and the name is not
+    the client's own.
+    """
+    if parsed.buyer_label != "" or parsed.supplier_name or not parsed.buyer_name or parsed.buyer_gstin:
+        return
+    if parsed.details.get("document_type") == "tax_invoice" or is_the_client(client, parsed.buyer_name):
+        return
+    parsed.supplier_name, parsed.buyer_name = parsed.buyer_name, ""
+    parsed.supplier_address, parsed.buyer_address = parsed.buyer_address or parsed.supplier_address, ""
+    original = parsed.details.pop("buyer_name_original", "")
+    if original:
+        parsed.details["supplier_name_original"] = original
+    parsed.details["seller_note"] = "Read as the seller: a name at the head of the bill, with no To or M/s before it."
+    parsed.unsure = [k for k in parsed.unsure if k not in ("buyer_name", "supplier_name")] + ["supplier_name"]
+    if parsed.client_role == "seller":
+        parsed.client_role = ""  # the reader's guess that the client wrote it cannot stand beside another name at the head
+
+
 def suggest_kind(client, parsed) -> dict:
     """What the printed names say, when the GSTINs could not settle it: a suggestion a person confirms, never a decision.
 
@@ -246,6 +279,8 @@ def _parse_file(client, data: bytes, loaded, pdf):
             "This looks like a scan or a photo, and reading scans is not switched on. "
             "Key the invoice in by hand; the file stays attached."
         )
+    if parsed is not None:
+        seat_the_head_name(client, parsed)
     return parsed, unreadable, tier
 
 

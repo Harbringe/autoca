@@ -49,6 +49,13 @@ function readingAlerts(r: InvoiceReading): string[] {
   return [...new Set(alerts.filter(Boolean))]
 }
 
+function partyRead(r: InvoiceReading): string {
+  const kind = r.kind || r.read?.suggested_kind
+  if (kind === 'PURCHASE') return r.read?.supplier_name ?? ''
+  if (kind === 'SALES') return r.read?.buyer_name || r.read?.supplier_name || ''
+  return r.read?.supplier_name || r.read?.buyer_name || ''
+}
+
 export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[] {
   const byBill = new Map(bills.map((b) => [b.id, b]))
   const claimed = new Set<string>()
@@ -95,8 +102,9 @@ export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[
       as: 'reading',
       kind: r.kind || r.read?.suggested_kind || '',
       date: r.read?.invoice_date ?? null,
-      // The other side of the client: the buyer on a sale, the supplier otherwise (when the kind is not known, the supplier).
-      party: normaliseName((r.kind || r.read?.suggested_kind) === 'SALES' ? r.read?.buyer_name || r.read?.supplier_name : r.read?.supplier_name) || r.filename || 'Invoice',
+      // The other side of the client: the buyer on a sale, the supplier on a purchase, whichever was read while that is not known.
+      // Never the file's name: that is no party.
+      party: normaliseName(partyRead(r)) || 'Name not read',
       detail: address,
       reference: r.read?.invoice_no ?? '',
       paise: r.read?.total_paise ?? null,

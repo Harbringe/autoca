@@ -5952,6 +5952,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             name: string;
+            readonly trade_name: string;
             /**
              * Format: date
              * @description First day of the client's financial year: always 1 April.

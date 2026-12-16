@@ -13768,6 +13768,9 @@ components:
         name:
           type: string
           maxLength: 255
+        trade_name:
+          type: string
+          readOnly: true
         fy_start:
           type: string
           format: date
@@ -13813,6 +13816,7 @@ components:
       - id
       - lead
       - name
+      - trade_name
     ClientProfile:
       type: object
       description: |-

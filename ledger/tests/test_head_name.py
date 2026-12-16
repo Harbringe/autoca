@@ -77,3 +77,10 @@ def test_no_sale_is_guessed_when_the_one_billed_is_the_client_or_nothing_was_wri
     assert suggest_kind(CLIENT, ours).get("kind") != "SALES"
     unsaid = reading_from_fields({"buyer_name": "Vimal Traders", "total": 10})
     assert suggest_kind(CLIENT, unsaid) == {}
+
+
+def test_the_client_record_the_form_loads_carries_the_trade_name():
+    # The form's "another name" warning reads it from here; the profile route is separate and audited.
+    from api.serializers.core import ClientSerializer
+
+    assert "trade_name" in ClientSerializer.Meta.fields and "trade_name" in ClientSerializer.Meta.read_only_fields

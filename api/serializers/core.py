@@ -33,10 +33,10 @@ class ClientSerializer(serializers.ModelSerializer):
     class Meta:
         model = Client
         fields = [
-            "id", "name", "fy_start", "business_profile", "created_at", "lead", "can_sign_off", "can_post",
+            "id", "name", "trade_name", "fy_start", "business_profile", "created_at", "lead", "can_sign_off", "can_post",
             "has_entries", "close_period",
         ]
-        read_only_fields = ["id", "created_at", "lead", "can_sign_off", "can_post", "has_entries"]
+        read_only_fields = ["id", "trade_name", "created_at", "lead", "can_sign_off", "can_post", "has_entries"]
         extra_kwargs = {
             "fy_start": {
                 "help_text": "First day of the client's financial year: always 1 April.",

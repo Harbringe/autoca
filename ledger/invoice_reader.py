@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 
 from core.identifiers import is_valid_gstin
 from core.money import MoneyError, to_paise
+from ledger.name_check import spelling_differs
 
 EARLIEST_INVOICE_DATE = datetime.date(2017, 7, 1)  # GST began
 
@@ -265,6 +266,7 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     if "taxable_from_lines_note" in reading.details:
         reading.checks.append(_TAXABLE_FROM_LINES)
         reading.checks.extend(_gst_amount_gaps(reading))
+    reading.checks.extend(_name_spelling(reading))
     return reading
 
 
@@ -315,6 +317,18 @@ def _taxable_from_the_lines(reading: Reading) -> None:
     reading.details["taxable_from_lines_note"] = "The bill writes no taxable value, so its lines were added up."
     if "taxable" not in reading.unsure:
         reading.unsure.append("taxable")
+
+
+def _name_spelling(reading: Reading) -> list[Check]:
+    """A check for each name whose English letters do not sound like what the page wrote; the field is marked unsure."""
+    said = []
+    for key, name in (("supplier_name", reading.supplier_name), ("buyer_name", reading.buyer_name)):
+        written = reading.details.get(f"{key}_original", "")
+        if spelling_differs(name, written):
+            said.append(f"“{name}” may not be how “{written}” is spelled. Check the name against the page.")
+            if key not in reading.unsure:
+                reading.unsure.append(key)
+    return [Check("name_spelling", False, " ".join(said))] if said else []
 
 
 def _written_rate(tax: int, taxable: int) -> float | None:

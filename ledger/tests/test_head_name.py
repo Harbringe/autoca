@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from ledger import invoice_vision
+from core.identifiers import gstin_check_character
+from ledger import invoice_intake, invoice_vision
 from ledger.invoice_intake import seat_the_head_name, suggest_kind
 from ledger.invoice_reader import reading_from_fields
 
@@ -84,3 +85,18 @@ def test_the_client_record_the_form_loads_carries_the_trade_name():
     from api.serializers.core import ClientSerializer
 
     assert "trade_name" in ClientSerializer.Meta.fields and "trade_name" in ClientSerializer.Meta.read_only_fields
+
+
+def test_a_moved_name_is_a_guess_so_the_reading_is_never_booked_on_its_own():
+    parsed = _read()
+
+    assert "seller_from_head" in [c.name for c in parsed.failed] and not parsed.proved
+
+
+def test_a_bill_carrying_the_clients_own_gstin_as_seller_keeps_its_customer(monkeypatch):
+    own = "27AABCR1234F1Z" + gstin_check_character("27AABCR1234F1Z")
+    monkeypatch.setattr(invoice_intake, "own_gstins", lambda client: {own})
+
+    parsed = _read(supplier_gstin=own)
+
+    assert (parsed.supplier_name, parsed.buyer_name) == ("", "Vimal Traders")

@@ -32,7 +32,7 @@ from integrations import debug_archive, files
 from integrations.pdf.base import PdfExtractionError, PdfPasswordIncorrect, PdfPasswordRequired
 from integrations.registry import get_llm, get_storage
 from ledger import invoice_vision
-from ledger.invoice_reader import read_invoice
+from ledger.invoice_reader import Check, read_invoice
 from ledger.models import Bill, BillKind, InvoiceReading, ReadingStatus
 
 PAYLOAD_PURPOSE = "ledger.invoice_reading"
@@ -149,6 +149,8 @@ def seat_the_head_name(client, parsed) -> None:
         return
     if parsed.details.get("document_type") == "tax_invoice" or is_the_client(client, parsed.buyer_name):
         return
+    if parsed.supplier_gstin and parsed.supplier_gstin in own_gstins(client):
+        return  # the client's own GSTIN says the client wrote it, so the name is the customer
     parsed.supplier_name, parsed.buyer_name = parsed.buyer_name, ""
     parsed.supplier_address, parsed.buyer_address = parsed.buyer_address or parsed.supplier_address, ""
     original = parsed.details.pop("buyer_name_original", "")
@@ -158,6 +160,7 @@ def seat_the_head_name(client, parsed) -> None:
     parsed.unsure = [k for k in parsed.unsure if k not in ("buyer_name", "supplier_name")] + ["supplier_name"]
     if parsed.client_role == "seller":
         parsed.client_role = ""  # the reader's guess that the client wrote it cannot stand beside another name at the head
+    parsed.checks.append(Check("seller_from_head", False, "The seller was taken from the name at the head of the bill. Confirm it before booking."))
 
 
 def suggest_kind(client, parsed) -> dict:

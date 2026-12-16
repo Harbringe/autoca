@@ -178,6 +178,14 @@ def suggest_kind(client, parsed) -> dict:
     if by_name and by_model and by_name != by_model:
         return {}  # the two disagree: leave it to the person
     kind = by_model or by_name
+    # Only a customer is named (the page addresses them "To" or "M/s") and it is not the client: the client wrote this bill.
+    only_customer = bool(parsed.buyer_label and parsed.buyer_name and not parsed.supplier_name) and not is_the_client(client, parsed.buyer_name)
+    if not kind and only_customer:
+        return {
+            "kind": BillKind.SALES,
+            "why": f"The bill names only a customer (“{parsed.buyer_label} {parsed.buyer_name}”), so it looks like a sale by {client.name}.",
+            "own_gstin_guess": parsed.supplier_gstin or "",
+        }
     if not kind:
         return {}
     printed = parsed.supplier_gstin if kind == BillKind.SALES else parsed.buyer_gstin

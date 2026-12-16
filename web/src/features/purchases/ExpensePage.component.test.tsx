@@ -190,7 +190,7 @@ describe('one purchase or sale on its own page', () => {
     const other = { ...READING, read: { ...READ, buyer_name: 'S.B.H Dryfruits' } } as unknown as InvoiceReading
     cleanup()
     renderIt({}, [other])
-    expect(await screen.findByText(/made out to “S.B.H Dryfruits”, not to Acme/)).toBeInTheDocument()
+    expect(await screen.findByText(/names “S.B.H Dryfruits” as the buyer, not Acme\. If Acme sold to them, this is a sale/)).toBeInTheDocument()
   })
 
   it('takes the client’s trade name as the client', async () => {

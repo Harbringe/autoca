@@ -610,7 +610,9 @@ export function VoucherForm({
       )}
       {ownFacts?.name && clientName && !ourNames.some((n) => sharesAWord(ownFacts.name, n)) && (
         <p role="status" className="rounded-sm bg-accent px-2 py-1 text-xs text-warning">
-          This invoice is made out to “{normaliseName(ownFacts.name)}”, not to {clientName}. Check it is the right client’s invoice.
+          This bill names “{normaliseName(ownFacts.name)}” as the {purchaseSide ? 'buyer' : 'seller'}, not {clientName}.{' '}
+          {purchaseSide ? `If ${clientName} sold to them, this is a sale.` : `If ${clientName} bought from them, this is a purchase.`} Otherwise check
+          it is the right client’s invoice.
         </p>
       )}
       <PrintedLines label="Printed on the invoice" party={ownFacts ? { ...ownFacts, name: '', gstin: '' } : undefined} />

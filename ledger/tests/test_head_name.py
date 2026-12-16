@@ -61,3 +61,19 @@ def test_the_trade_name_counts_as_the_client_when_saying_which_side_it_is_on():
     parsed = reading_from_fields({"buyer_name": "Namuna Holidays", "supplier_name": "Vimal Traders Depot", "total": 10})
 
     assert suggest_kind(CLIENT, parsed)["kind"] == "PURCHASE"
+
+
+def test_a_bill_naming_only_an_addressed_customer_is_suggested_as_a_sale():
+    parsed = reading_from_fields({"buyer_name": "Vimal Traders", "buyer_label": "M/s", "total": 10})
+    seat_the_head_name(CLIENT, parsed)
+
+    suggestion = suggest_kind(CLIENT, parsed)
+
+    assert suggestion["kind"] == "SALES" and "M/s Vimal Traders" in suggestion["why"]
+
+
+def test_no_sale_is_guessed_when_the_one_billed_is_the_client_or_nothing_was_written_before_the_name():
+    ours = reading_from_fields({"buyer_name": "Namuna Holidays", "buyer_label": "To", "total": 10})
+    assert suggest_kind(CLIENT, ours).get("kind") != "SALES"
+    unsaid = reading_from_fields({"buyer_name": "Vimal Traders", "total": 10})
+    assert suggest_kind(CLIENT, unsaid) == {}

@@ -17,8 +17,8 @@ success.
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
-from django.shortcuts import redirect
 
 from core.http import wants_json as _wants_json
 
@@ -65,6 +65,6 @@ class MFARequiredMiddleware:
                     status=403,
                 )
 
-            return redirect(f"{target}?next={request.get_full_path()}")
+            return redirect_to_login(request.get_full_path(), target)
 
         return self.get_response(request)

@@ -174,3 +174,18 @@ def test_a_signed_out_visit_goes_to_login_with_the_whole_address_kept_in_next(pa
     resp = HttpClient().get(f"{page}?a=1&b=2")
     assert resp.status_code == 302
     assert resp["Location"] == f"/auth/login/?next={page}%3Fa%3D1%26b%3D2"
+
+
+@pytest.mark.parametrize("enrolled", [False, True], ids=["not_enrolled", "enrolled"])
+def test_a_half_signed_in_visit_keeps_the_whole_address_in_next(member, enrolled):
+    """Password passed, second factor not: the browser is sent to set up or verify, and the address to come back to is one value."""
+    if enrolled:
+        TOTPDevice.objects.create(user=member, name="default", confirmed=True)
+    http = HttpClient()
+    _login(http)
+
+    resp = http.get("/api/docs/?a=1&b=2", HTTP_ACCEPT="text/html")
+
+    page = "/auth/mfa/verify/" if enrolled else "/auth/mfa/setup/"
+    assert resp.status_code == 302
+    assert resp["Location"] == f"{page}?next=/api/docs/%3Fa%3D1%26b%3D2"

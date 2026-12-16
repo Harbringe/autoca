@@ -247,12 +247,13 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     if currency and not reading.currency:
         reject("currency", currency, "is not a three-letter currency code")
     reading.items = _items(fields.get("items"))
-    _fill_gst_rates(reading)
     reading.tcs_paise = money("tcs") or 0
     reading.other_charges_paise = (money("freight") or 0) + (money("other_charges") or 0)
     reading.discount_paise = money("discount")
     reading.details = _details(fields, reject)
     _taxable_from_a_bare_total(reading)
+    _taxable_from_the_lines(reading)
+    _fill_gst_rates(reading)  # after the taxable value, which the rates are worked out from
     _absorb_paise_rounding(reading)
     reading.rejected = rejected
     role = str(fields.get("client_role") or "").strip().lower()
@@ -261,6 +262,9 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     reading.checks = _checks(reading, today)
     if "taxable_note" in reading.details:
         reading.checks.append(_TAXABLE_FROM_TOTAL)
+    if "taxable_from_lines_note" in reading.details:
+        reading.checks.append(_TAXABLE_FROM_LINES)
+        reading.checks.extend(_gst_amount_gaps(reading))
     return reading
 
 
@@ -275,8 +279,8 @@ def _taxable_from_a_bare_total(reading: Reading) -> None:
 
     Said so in the details and marked for checking, never quietly: the person confirming the bill sees where the figure came
     from, and the reading is never proved (``_TAXABLE_FROM_TOTAL``), so it is never booked by the system on its own. A bill that
-    shows tax but no taxable value, or a GST tax invoice (a GSTIN or the document says so), is a misread, not this: it is left
-    for a person to fill rather than shown as a zero-tax bill.
+    shows tax but no taxable value is handled by ``_taxable_from_the_lines``. A GST tax invoice (a GSTIN or the document says
+    so) with no tax read is a misread, not this: it is left for a person to fill rather than shown as a zero-tax bill.
     """
     if reading.taxable_paise is not None or reading.total_paise is None:
         return
@@ -288,6 +292,61 @@ def _taxable_from_a_bare_total(reading: Reading) -> None:
     reading.details["taxable_note"] = "The bill shows no tax, so the taxable value is taken from its total."
     if "taxable" not in reading.unsure:
         reading.unsure.append("taxable")
+
+
+#: A taxable value added up from the lines is a fill too: a person confirms it before it is booked.
+_TAXABLE_FROM_LINES = Check(
+    "taxable_from_lines", False, "The bill writes no taxable value, so the lines were added up. Confirm it before booking."
+)
+
+
+def _taxable_from_the_lines(reading: Reading) -> None:
+    """A bill that writes its lines and its CGST or SGST but no taxable line: the taxable value is what its lines add up to.
+
+    Only when every line has an amount, so a half-read list is never taken for the whole. Said so in the details, marked for
+    checking and never proved.
+    """
+    if reading.taxable_paise is not None or not (reading.cgst_paise or reading.sgst_paise):
+        return
+    amounts = [item.get("amount_paise") for item in reading.items]
+    if not amounts or any(a is None for a in amounts) or sum(amounts) <= 0:
+        return
+    reading.taxable_paise = sum(amounts)
+    reading.details["taxable_from_lines_note"] = "The bill writes no taxable value, so its lines were added up."
+    if "taxable" not in reading.unsure:
+        reading.unsure.append("taxable")
+
+
+def _written_rate(tax: int, taxable: int) -> float | None:
+    """The rate the written tax comes to: to the nearest half percent when it is that close, else the nearest slab."""
+    rate = tax * 100 / taxable
+    half = round(rate * 2) / 2
+    return half if half and abs(half - rate) <= 0.05 else _snap(rate)
+
+
+def _gst_amount_gaps(reading: Reading) -> list[Check]:
+    """Where the written CGST and SGST miss the rate they evidently mean by a rupee or more, or that rate is no usual one."""
+    tax = reading.cgst_paise + reading.sgst_paise + reading.igst_paise + reading.cess_paise
+    rate = _written_rate(tax, reading.taxable_paise)
+    if rate is None or reading.igst_paise or reading.cess_paise:
+        return []
+    expected = round(reading.taxable_paise * rate / 200)
+    gaps = [(name, paise - expected) for name, paise in (("CGST", reading.cgst_paise), ("SGST", reading.sgst_paise))]
+    gaps = [(name, gap) for name, gap in gaps if abs(gap) >= 100]
+    said = []
+    if len(gaps) == 2 and gaps[0][1] == gaps[1][1]:
+        gap = gaps[0][1]
+        said.append(
+            f"CGST and SGST are each {abs(gap) / 100:,.2f} {'more' if gap > 0 else 'less'} than {rate / 2:g}% of the taxable value."
+        )
+    else:
+        said += [
+            f"{name} is {abs(gap) / 100:,.2f} {'more' if gap > 0 else 'less'} than {rate / 2:g}% of the taxable value."
+            for name, gap in gaps
+        ]
+    if rate not in GST_SLABS:
+        said.append(f"The tax comes to {rate:g}%, which is not a usual GST rate. Check the rate on each line.")
+    return [Check("gst_amount", False, " ".join(said))] if said else []
 
 
 #: The most the printed figures may differ from the printed total, in paise, and be taken as the invoice's own rounding.
@@ -415,7 +474,9 @@ def _fill_gst_rates(reading: Reading) -> None:
     overall = None
     if reading.taxable_paise:
         tax = reading.cgst_paise + reading.sgst_paise + reading.igst_paise + reading.cess_paise
-        overall = _snap(tax * 100 / reading.taxable_paise) if tax else None
+        # Lines added up to make the taxable value are filled with the rate the bill's own tax comes to, usual or not.
+        rate_of = _written_rate if "taxable_from_lines_note" in reading.details else lambda t, v: _snap(t * 100 / v)
+        overall = rate_of(tax, reading.taxable_paise) if tax else None
     for item in reading.items:
         if item.get("gst_rate") is not None:
             item["gst_rate_derived"] = False

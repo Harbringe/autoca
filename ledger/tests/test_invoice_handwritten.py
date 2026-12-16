@@ -118,13 +118,47 @@ def test_a_total_only_bill_with_a_round_off_still_ties():
     assert "arithmetic" not in [c.name for c in reading.failed]
 
 
-def test_a_bill_with_tax_but_no_taxable_value_is_not_filled_in():
-    # Tax was read and the taxable value was missed: that is a misread, not a bill with no tax.
-    reading = reading_from_fields({"cgst": 900, "sgst": 900, "total": 11800})
+def _tax_without_taxable(**over):
+    """Lines and both tax rows written, no taxable line: tax at 5% a side short by 3 rupees, and a total 60 short again."""
+    fields = {
+        "supplier_gstin": GSTIN, "invoice_no": "8", "invoice_date": "2026-11-07",
+        "cgst": "14997", "sgst": "14997", "total": "329934",
+        "items": [{"description": "Sample item A", "amount": 100000}, {"description": "Sample item B", "amount": 200000}],
+    }
+    fields.update(over)
+    return reading_from_fields(fields, today=datetime.date(2026, 12, 15))
 
-    assert reading.taxable_paise is None
-    assert "taxable_note" not in reading.details
-    assert "amounts_found" in [c.name for c in reading.failed]
+
+def test_a_bill_with_tax_but_no_taxable_line_takes_the_lines_total_and_their_rate():
+    reading = _tax_without_taxable()
+
+    assert reading.taxable_paise == 3_00_000_00
+    assert [(i["gst_rate"], i["gst_rate_derived"]) for i in reading.items] == [(10.0, True), (10.0, True)]
+    assert "taxable" in reading.unsure and "lines" in reading.details["taxable_from_lines_note"]
+    assert "taxable_note" not in reading.details  # that one says the bill shows no tax
+
+
+def test_the_gaps_in_such_a_bill_are_flagged_not_hidden():
+    failed = {c.name: c.detail for c in _tax_without_taxable().failed}
+
+    assert "3.00 less" in failed["gst_amount"] and "each" in failed["gst_amount"]
+    assert "not a usual GST rate" in failed["gst_amount"]
+    assert "60.00 more than the total" in failed["arithmetic"]
+    assert "amounts_found" not in failed
+
+
+def test_a_taxable_value_taken_from_the_lines_is_never_proved_even_when_everything_ties():
+    reading = _tax_without_taxable(cgst="27000", sgst="27000", total="354000")
+
+    assert reading.taxable_paise == 3_00_000_00 and reading.items[0]["gst_rate"] == 18.0
+    assert [c.name for c in reading.failed] == ["taxable_from_lines"] and not reading.proved
+
+
+def test_tax_without_a_taxable_line_is_left_empty_when_the_lines_cannot_give_one():
+    for items in ([], [{"description": "A", "amount": 100}, {"description": "B"}]):
+        reading = reading_from_fields({"cgst": 900, "sgst": 900, "total": 11800, "items": items})
+
+        assert reading.taxable_paise is None and "amounts_found" in [c.name for c in reading.failed]
 
 
 def test_names_written_in_their_own_script_are_kept_beside_the_english_letters():

@@ -119,16 +119,17 @@ def test_a_line_that_does_not_say_which_oil_fits_both():
 
 
 @pytest.mark.parametrize(("dearer", "asked"), [(19000, False), (14300, True), (None, True)])
-def test_a_product_the_bill_does_not_name_goes_by_price_or_is_asked(dearer, asked):
+def test_a_product_the_bill_does_not_name_goes_by_price_or_is_asked(dearer, asked, monkeypatch):
     from ledger.invoice_intake import _settle_product
 
     groundnut, soyabean = ours = ["Namuna Gold Groundnut Oil 1 Ltr 12 Pack", "Namuna Gold Soyabean Oil 1 Ltr 12 Pack"]
     before = {soyabean: {"piece_paise": 14000, "per_box": 12}, **({groundnut: {"piece_paise": dearer, "per_box": 12}} if dearer else {})}
-    parsed = SimpleNamespace(unsure=[], checks=[], details={})
+    monkeypatch.setattr(invoice_fill, "known_lines", lambda client, around: before)
+    parsed = SimpleNamespace(unsure=[], checks=[], details={}, invoice_date=datetime.date(2026, 11, 7))
     line = {"description": groundnut, "as_written": "namuna gold 1 ltr x 25 box", "quantity": "25", "unit": "box", "amount_paise": 4190476}
 
     for _ in range(2):  # the same doubt is said once
-        _settle_product(parsed, line, ours, before, lambda name: None)
+        _settle_product(None, parsed, line, ours, lambda name: None)
 
     assert parsed.unsure == ["items"]
     assert [c.name for c in parsed.checks] == (["product_choice"] if asked else [])
@@ -149,10 +150,24 @@ def test_a_line_left_in_its_own_script_is_named_and_asked_about_like_any_other()
 
     ours = ["Namuna Gold Groundnut Oil 1 Ltr 12 Pack", "Namuna Gold Soyabean Oil 1 Ltr 12 Pack"]
     items = [{"description": "नमुना गोल्ड", "as_written": "नमुना गोल्ड ... 1 x 25 box", "pack_size": "1 litre", "quantity": "25", "unit": "box", "amount_paise": 4190476}]
-    parsed = SimpleNamespace(unsure=[], checks=[], details={})
+    parsed = SimpleNamespace(unsure=[], checks=[], details={}, invoice_date=None)
 
     assert invoice_fill.deals_in(items, ours)
     invoice_fill.use_known_names(items, ours)
     assert items[0]["description"] in ours
-    _settle_product(parsed, items[0], ours, {}, lambda name: None)
+    _settle_product(None, parsed, items[0], ours, lambda name: None)
     assert [c.name for c in parsed.checks] == ["product_choice"]
+
+
+@pytest.mark.parametrize(("bought_on", "used"), [("2026-11-27", True), ("2026-10-08", True), ("2026-09-30", False), ("2025-07-25", False), ("", False)])
+def test_only_a_purchase_of_about_the_same_time_gives_a_price(bought_on, used, monkeypatch):
+    from ledger import invoice_intake
+
+    line = {"description": "Namuna Gold Groundnut Oil 1 Ltr", "quantity": "10", "unit": "nos", "amount_paise": 140000}
+    monkeypatch.setattr(invoice_intake, "fields_of", lambda reading: {"invoice_date": bought_on, "items": [line]})
+    found = SimpleNamespace(exclude=lambda **kw: SimpleNamespace(order_by=lambda *a: [SimpleNamespace(kind="PURCHASE")]))
+    monkeypatch.setattr(invoice_fill, "InvoiceReading", SimpleNamespace(objects=SimpleNamespace(filter=lambda **kw: found)))
+    client = SimpleNamespace(firm_id=1)
+
+    assert bool(invoice_fill.known_lines(client, around=datetime.date(2026, 11, 7))) is used
+    assert invoice_fill.known_lines(client)

@@ -154,17 +154,33 @@ def as_listed(name: str, products) -> str:
     return name
 
 
-def known_lines(client) -> dict[str, dict]:
-    """What the client has bought before, by tidy name: the price of one piece and how many a box holds, from the newest bill of each."""
+#: How many days from a bill's date a purchase may be for its price to say which product was sold. Oil moves more than that in a season.
+PRICE_DAYS = 31
+
+
+def known_lines(client, around: datetime.date | None = None) -> dict[str, dict]:
+    """What the client has bought before, by tidy name: the price of one piece and how many a box holds, from the newest bill of each.
+
+    With ``around``, only from bills dated within ``PRICE_DAYS`` of it: an old price can be another product's price today.
+    """
     from ledger.invoice_intake import fields_of
 
     readings = InvoiceReading.objects.filter(firm_id=client.firm_id, client=client).exclude(kind=BillKind.SALES).order_by("-created_at")
     batches = []
     for reading in readings[:EARLIER_READINGS]:
         fields = fields_of(reading)
+        if around is not None and not _within(fields.get("invoice_date"), around):
+            continue
         if BillKind.PURCHASE in (reading.kind, fields.get("suggested_kind")):
             batches.append(fields.get("items", []))
     return line_counts.bought(batches)
+
+
+def _within(date, around: datetime.date) -> bool:
+    try:
+        return abs((datetime.date.fromisoformat(str(date or "")) - around).days) <= PRICE_DAYS
+    except ValueError:
+        return False
 
 
 def rates_from_amounts(items: list[dict]) -> None:

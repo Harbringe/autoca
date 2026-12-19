@@ -124,7 +124,7 @@ def _remembered_lines(client, parsed, kind: str) -> list[dict]:
             line["read_description"] = line.get("read_description") or line["description"]
             line["description"] = spelled
         if kind == BillKind.SALES:
-            _settle_product(parsed, line, ours, before, find)
+            _settle_product(client, parsed, line, ours, find)
         # A product on the client's list goes by its name there; any other gets the tidy one. What was printed stays beside it.
         if line.get("description") and not line.get("remembered"):
             known = find(line["description"])
@@ -145,8 +145,9 @@ def _remembered_lines(client, parsed, kind: str) -> list[dict]:
     return lines
 
 
-def _settle_product(parsed, line: dict, ours: list[str], before: dict, find) -> None:
-    """A handwritten line that fits two of the client's products alike goes to the one its price points to; failing that, it is asked."""
+def _settle_product(client, parsed, line: dict, ours: list[str], find) -> None:
+    """A handwritten line that fits two of the client's products alike goes to the one its price points to, by what they cost at the time;
+    failing that, it is asked."""
     from ledger.item_names import parts, tidy
 
     known = find(line.get("description", ""))
@@ -156,6 +157,7 @@ def _settle_product(parsed, line: dict, ours: list[str], before: dict, find) -> 
         return
     if "items" not in parsed.unsure:
         parsed.unsure.append("items")
+    before = invoice_fill.known_lines(client, around=parsed.invoice_date) if parsed.invoice_date else {}
     if right := line_counts.which_product(line, {name: before.get(tidy(name).name) for name in fits}):
         line["description"] = right
         said = f"{tidy(right).name} was chosen by its price: the bill does not say which product it is."

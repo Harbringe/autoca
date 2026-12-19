@@ -179,9 +179,13 @@ def rates_from_amounts(items: list[dict]) -> None:
 
 
 def deals_in(items: list[dict], products: list[str]) -> bool:
-    """Whether some line names a product the client deals in: two identifying words shared."""
+    """Whether some line names a product the client deals in: two identifying words shared, or said the same when it is left in its own script."""
     known = [key_words(p) for p in products]
-    return any(len(key_words(i.get("description", "")) & words) >= 2 for i in items for words in known)
+    if any(len(key_words(i.get("description", "")) & words) >= 2 for i in items for words in known):
+        return True
+    own_script = [i["description"] for i in items if _INDIC.search(i.get("description") or "")]
+    heard = [set(sounds_of(" ".join(words))) for words in known] if own_script else []
+    return any(len(set(sounds_of(name)) & words) >= 2 for name in own_script for words in heard)
 
 
 def _plain(name: str) -> str:

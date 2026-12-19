@@ -134,3 +134,25 @@ def test_a_product_the_bill_does_not_name_goes_by_price_or_is_asked(dearer, aske
     assert [c.name for c in parsed.checks] == (["product_choice"] if asked else [])
     assert line["description"] == (groundnut if asked else soyabean)
     assert parsed.details.get("line_note", "").count("chosen by its price") == (0 if asked else 1)
+
+
+@pytest.mark.parametrize(
+    ("line", "ours"),
+    [("नमुना गोल्ड", True), ("नमुना गोल्ड लिटर 1 x 25 बॉक्स", True), ("Namuna Gold", True), ("नमुना साबण", False), ("किराणा सामान", False), ("", False)],
+)
+def test_goods_left_in_their_own_script_are_still_the_clients_goods(line, ours):
+    assert invoice_fill.deals_in([{"description": line}], ["Namuna Gold Groundnut Oil 1 Ltr", "Namuna Lite Sunflower Oil 1 Ltr"]) is ours
+
+
+def test_a_line_left_in_its_own_script_is_named_and_asked_about_like_any_other():
+    from ledger.invoice_intake import _settle_product
+
+    ours = ["Namuna Gold Groundnut Oil 1 Ltr 12 Pack", "Namuna Gold Soyabean Oil 1 Ltr 12 Pack"]
+    items = [{"description": "नमुना गोल्ड", "as_written": "नमुना गोल्ड ... 1 x 25 box", "pack_size": "1 litre", "quantity": "25", "unit": "box", "amount_paise": 4190476}]
+    parsed = SimpleNamespace(unsure=[], checks=[], details={})
+
+    assert invoice_fill.deals_in(items, ours)
+    invoice_fill.use_known_names(items, ours)
+    assert items[0]["description"] in ours
+    _settle_product(parsed, items[0], ours, {}, lambda name: None)
+    assert [c.name for c in parsed.checks] == ["product_choice"]

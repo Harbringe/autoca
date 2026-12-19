@@ -319,6 +319,16 @@ describe('one purchase or sale on its own page', () => {
     expect(within(dialog).getByText(/not sure of: invoice date/)).toBeInTheDocument()
   })
 
+  it('says which product was chosen by its price, and that a product is to be chosen', async () => {
+    const note = 'Gold Palm Oil 1 Ltr was chosen by its price: the bill does not say which product it is.'
+    const ask = 'The bill does not say which product it is. It could be Gold Palm Oil or Gold Sunflower Oil. Choose the right one.'
+    renderIt({}, [{ ...READING, proved: false, checks: [{ name: 'product_choice', ok: false, detail: ask }], read: { ...READ, details: { line_note: note } } } as unknown as InvoiceReading])
+    await userEvent.click(await screen.findByRole('button', { name: /View alerts \(2\)/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Alerts' })
+    expect(within(dialog).getByText(note)).toBeInTheDocument()
+    expect(within(dialog).getByText(ask)).toBeInTheDocument()
+  })
+
   it('on a new one asks for the receipt, reads it, and moves to its page', async () => {
     vi.mocked(raw.post).mockResolvedValue({ ...READING, id: 'r7' })
     renderIt({ as: 'new', itemId: 'new', kind: 'SALES' }, [])

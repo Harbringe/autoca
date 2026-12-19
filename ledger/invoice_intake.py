@@ -118,10 +118,13 @@ def _remembered_lines(client, parsed, kind: str) -> list[dict]:
     lines = item_memory.apply(parsed.items, products)
     find = item_ledgers.Finder(client)
     listed, before = invoice_fill.known_products(client), invoice_fill.known_lines(client)
+    ours = list(dict.fromkeys(item.name if (item := find(name)) is not None else name for name in listed))
     for line in lines:
         if line.get("description") and (spelled := invoice_fill.as_listed(line["description"], listed)) != line["description"]:
             line["read_description"] = line.get("read_description") or line["description"]
             line["description"] = spelled
+        if kind == BillKind.SALES:
+            _settle_product(parsed, line, ours, before, find)
         # A product on the client's list goes by its name there; any other gets the tidy one. What was printed stays beside it.
         if line.get("description") and not line.get("remembered"):
             known = find(line["description"])
@@ -140,6 +143,31 @@ def _remembered_lines(client, parsed, kind: str) -> list[dict]:
         for wrong in dict.fromkeys(filter(None, (line_counts.size_by_price(line, before) for line in lines))):
             parsed.checks.append(Check("size_price", False, wrong))
     return lines
+
+
+def _settle_product(parsed, line: dict, ours: list[str], before: dict, find) -> None:
+    """A handwritten line that fits two of the client's products alike goes to the one its price points to; failing that, it is asked."""
+    from ledger.item_names import parts, tidy
+
+    known = find(line.get("description", ""))
+    chosen = known.name if known is not None else line.get("description", "")
+    fits = invoice_fill.alike_products(line.get("as_written", ""), chosen, ours) if chosen in ours else [chosen]
+    if len(fits) < 2:
+        return
+    if "items" not in parsed.unsure:
+        parsed.unsure.append("items")
+    if right := line_counts.which_product(line, {name: before.get(tidy(name).name) for name in fits}):
+        line["description"] = right
+        said = f"{tidy(right).name} was chosen by its price: the bill does not say which product it is."
+        if said not in (noted := parsed.details.get("line_note") or ""):
+            parsed.details["line_note"] = " ".join(filter(None, [noted, said]))
+        return
+    # The product without its size and packing, unless that leaves two of them the same.
+    short = [parts(name).product for name in fits]
+    names = short if len(set(short)) == len(short) else [tidy(name).name for name in fits]
+    said = f"{parts(fits[0]).size}: the bill does not say which product it is. It could be {', '.join(names[:-1])} or {names[-1]}. Choose the right one."
+    if all(check.detail != said for check in parsed.checks):
+        parsed.checks.append(Check("product_choice", False, said))
 
 
 def confirm_items(document, items: list[dict]) -> None:

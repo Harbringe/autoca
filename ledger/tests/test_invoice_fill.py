@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 from types import SimpleNamespace
 
+import pytest
+
 from ledger import invoice_fill
 from ledger.invoice_reader import reading_from_fields
 
@@ -104,3 +106,31 @@ def test_a_product_of_another_size_than_the_line_says_is_never_kept():
     # Nothing of that size is on the list: what the page says, not a wrong product.
     none = [{"description": products[0], "as_written": "नमुना गोल्ड 5 लिटर X 4", "unit": "", "pack_size": ""}]
     assert invoice_fill.use_known_names(none, products) and none[0]["description"] == "नमुना गोल्ड 5 लिटर X 4"
+
+
+def test_a_line_that_does_not_say_which_oil_fits_both():
+    products = ["Namuna Gold Groundnut Oil 1 Ltr Pp (12 Pack)", "Namuna Gold Soyabean Ref Oil 1 Ltr Pp (12 Pack)", "Namuna Gold Soyabean Ref Oil 15 Ltr Tin",
+                "Namuna Lite Sunflower Oil 1 Ltr Pp (12 Pack)"]
+    groundnut, soyabean = products[:2]
+
+    assert invoice_fill.alike_products("नमुना गोल्ड लिटर 1 x 25 बॉक्स", groundnut, products) == [groundnut, soyabean]
+    assert invoice_fill.alike_products("Namuna Gold Soyabean 1 ltr x 25 box", soyabean, products) == [soyabean]
+    assert invoice_fill.alike_products("", groundnut, products) == [groundnut]
+
+
+@pytest.mark.parametrize(("dearer", "asked"), [(19000, False), (14300, True), (None, True)])
+def test_a_product_the_bill_does_not_name_goes_by_price_or_is_asked(dearer, asked):
+    from ledger.invoice_intake import _settle_product
+
+    groundnut, soyabean = ours = ["Namuna Gold Groundnut Oil 1 Ltr 12 Pack", "Namuna Gold Soyabean Oil 1 Ltr 12 Pack"]
+    before = {soyabean: {"piece_paise": 14000, "per_box": 12}, **({groundnut: {"piece_paise": dearer, "per_box": 12}} if dearer else {})}
+    parsed = SimpleNamespace(unsure=[], checks=[], details={})
+    line = {"description": groundnut, "as_written": "namuna gold 1 ltr x 25 box", "quantity": "25", "unit": "box", "amount_paise": 4190476}
+
+    for _ in range(2):  # the same doubt is said once
+        _settle_product(parsed, line, ours, before, lambda name: None)
+
+    assert parsed.unsure == ["items"]
+    assert [c.name for c in parsed.checks] == (["product_choice"] if asked else [])
+    assert line["description"] == (groundnut if asked else soyabean)
+    assert parsed.details.get("line_note", "").count("chosen by its price") == (0 if asked else 1)

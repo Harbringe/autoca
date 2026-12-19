@@ -107,6 +107,32 @@ def unit_by_price(item: dict, known: dict | None) -> None:
 PRICE_OFF, PRICE_NEAR = 0.08, 0.05
 
 
+#: How far a price must be from every other product's, while within PRICE_NEAR of one, to say by itself which product a line is.
+PRICE_APART = 0.10
+
+
+def price_off(item: dict, known: dict | None) -> float | None:
+    """How far one of the line's goods is from what the client pays for a piece or a boxful of ``known``; None when either price is not known."""
+    count, amount = _number(item.get("quantity")), item.get("amount_paise")
+    if not count or not amount or not known or not known["piece_paise"]:
+        return None
+    each = float(amount / count)
+    return min(abs(each / price - 1) for price in (known["piece_paise"], known["piece_paise"] * (known["per_box"] or 1)))
+
+
+def which_product(item: dict, fits: dict[str, dict | None]) -> str:
+    """The one of several products a line fits equally well that its price points to, or blank when the price does not settle it.
+
+    ``fits`` is each product with what it was last bought for. Every one must have a price: a product never bought could be it.
+    """
+    off = {name: price_off(item, known) for name, known in fits.items()}
+    if any(distance is None for distance in off.values()):
+        return ""
+    near = min(off, key=lambda name: off[name])
+    others = [distance for name, distance in off.items() if name != near]
+    return near if off[near] <= PRICE_NEAR and all(distance >= PRICE_APART for distance in others) else ""
+
+
 def size_by_price(item: dict, before: dict[str, dict]) -> str:
     """A handwritten ``4 kg`` can be read as ``15 kg``, and the bill still adds up. What one costs says otherwise: too far from what the
     client pays for the size read, and close to what it pays for another size of the same product. Said in words; the size is not changed."""

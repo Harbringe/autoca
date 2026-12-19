@@ -160,6 +160,8 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const alertList: { text: string; show?: string; go?: 'gst' | 'documents' | 'statements' }[] = [
     /own GSTIN is not on record/.test(why) ? { text: why, go: 'gst' as const } : { text: why, show: 'gstin' },
     ...(read && reading && !reading.proved ? reading.checks.filter((c) => !c.ok).map((c) => ({ text: c.detail, show: c.name })) : []),
+    // What was settled about the lines without asking, such as a product told by its price.
+    { text: String(read?.details?.line_note ?? ''), show: 'items' },
     ...((read?.unsure ?? []).length ? [{ text: `The reader was not sure of: ${read!.unsure.map((f) => f.replaceAll('_', ' ')).join(', ')}. Check against the page.`, show: read!.unsure[0] }] : []),
     ...(bill && !bill.has_document ? [{ text: 'No invoice file is attached to this bill.', go: 'documents' as const }] : []),
     ...(reading?.payments ?? []).map((p) => ({

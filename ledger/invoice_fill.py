@@ -17,7 +17,7 @@ from core.names import normalise, tokens
 from ledger import line_counts
 from ledger.invoice_reader import Check
 from ledger.item_memory import key_words
-from ledger.item_names import tidy
+from ledger.item_names import size_of, tidy
 from ledger.models import BillKind, InvoiceReading, StockItem
 from ledger.name_check import sounds_of
 
@@ -116,6 +116,26 @@ def use_known_names(items: list[dict], products: list[str]) -> bool:
             if item.get("pack_size") and pack_of(item["pack_size"]) != seen:
                 item["pack_size"] = ""
     return wrong
+
+
+def alike_products(written: str, chosen: str, products) -> list[str]:
+    """The products a handwritten line fits as well as the one chosen for it, that one first; just that one when the line tells them apart.
+
+    "Gold 1 litre x 25 box" fits the groundnut oil and the soyabean oil of that brand and size alike. ``products`` are the names as the
+    client's list has them.
+    """
+    said, size = set(sounds_of(written)), size_of(chosen)
+    if not said or size is None:
+        return [chosen]
+    heard = set(sounds_of(tidy(chosen).name))
+    score = len(said & heard)
+    out, seen = [chosen], {frozenset(heard)}
+    for product in products:
+        words = frozenset(sounds_of(tidy(product).name))
+        if words not in seen and size_of(product) == size and score and len(said & words) >= score:
+            seen.add(words)
+            out.append(product)
+    return out
 
 
 def as_listed(name: str, products) -> str:

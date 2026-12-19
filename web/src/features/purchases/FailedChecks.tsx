@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 /** The part of the form each check is about. The form marks its parts with `data-bill-part`. */
 const PART: Record<string, string> = {
   invoice_no: 'number', invoice_date: 'date', gstin: 'party', name_spelling: 'party', seller_from_head: 'party', other_client: 'party',
-  size_price: 'items',
+  size_price: 'items', product_choice: 'items', items: 'items',
   amounts_found: 'totals', arithmetic: 'totals', tax_split: 'totals', repaired_figure: 'totals', gst_amount: 'totals',
   // What the reader says it was not sure of, by field.
   buyer_name: 'party', supplier_name: 'party', buyer_gstin: 'party', supplier_gstin: 'party',

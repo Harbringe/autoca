@@ -148,3 +148,21 @@ BEFORE = {
 def test_a_size_whose_price_is_that_of_another_size_is_doubted(name, amount, doubted):
     said = line_counts.size_by_price({"description": name, "quantity": "10", "amount_paise": amount}, BEFORE)
     assert said == ("Namuna Oil: the size was read as 15 Kg, but the price fits 4 Kg, 4 to a box. Check the size on the bill." if doubted else "")
+
+
+@pytest.mark.parametrize(
+    ("sunflower", "amount", "right"),
+    [
+        (19000, 1680000, "Gold Palm Oil 1 Ltr"),  # ten boxes of twelve at 140 each: the palm oil's price, far from the other's
+        (19000, 2300000, "Gold Sunflower Oil 1 Ltr"),
+        (19000, 2000000, ""),  # between the two
+        (14500, 1680000, ""),  # both cost about that
+        (None, 1680000, ""),  # one was never bought, so it could be that one
+    ],
+)
+def test_a_price_names_the_product_only_when_it_fits_one_alone(sunflower, amount, right):
+    fits = {
+        "Gold Palm Oil 1 Ltr": {"piece_paise": 14000, "per_box": 12},
+        "Gold Sunflower Oil 1 Ltr": {"piece_paise": sunflower, "per_box": 12} if sunflower else None,
+    }
+    assert line_counts.which_product({"quantity": "10", "amount_paise": amount}, fits) == right

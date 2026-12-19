@@ -16,7 +16,7 @@ import { Confirm } from '@/components/ca/Confirm'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDate, formatDateTime, plural } from '@/lib/format'
 import { useHotkey } from '@/lib/hotkeys'
@@ -70,7 +70,10 @@ export function TeamScreen() {
             )
           }
         />
-        <DataTable
+        <GridTable
+          id="people"
+          section="firm"
+          exportName="People in the firm"
           caption="People in the firm"
           columns={memberColumns(setEditing, setSwitching)}
           rows={rows}
@@ -95,11 +98,14 @@ export function TeamScreen() {
   )
 }
 
-function memberColumns(onEdit: (m: Member) => void, onSwitch: (m: Member) => void): Column<Member>[] {
+function memberColumns(onEdit: (m: Member) => void, onSwitch: (m: Member) => void): GridColumn<Member>[] {
   return [
     {
       key: 'person',
       header: 'Person',
+      optional: false,
+      value: (m) => m.name,
+      text: (m) => `${m.name} ${m.email}${m.is_active ? '' : ' Deactivated'}`,
       cell: (m) => (
         <div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -115,6 +121,7 @@ function memberColumns(onEdit: (m: Member) => void, onSwitch: (m: Member) => voi
     {
       key: 'role',
       header: 'Role',
+      value: (m) => m.role_display,
       cell: (m) => (
         <div className="whitespace-nowrap">
           {m.role_display}
@@ -122,17 +129,20 @@ function memberColumns(onEdit: (m: Member) => void, onSwitch: (m: Member) => voi
         </div>
       ),
     },
-    { key: 'manager', header: 'Reports to', priority: 2, cell: (m) => m.manager?.name ?? <span className="text-muted-foreground">—</span> },
+    { key: 'manager', header: 'Reports to', priority: 2, value: (m) => m.manager?.name, cell: (m) => m.manager?.name ?? <span className="text-muted-foreground">—</span> },
     { key: 'clients', header: 'Clients', priority: 3, cell: (m) => <ClientsCell m={m} /> },
     {
       key: 'login',
       header: 'Last signed in',
+      value: (m) => m.last_login,
+      text: (m) => (m.last_login ? formatDateTime(m.last_login) : 'Never'),
       priority: 3,
       cell: (m) => <span className="num whitespace-nowrap text-muted-foreground">{m.last_login ? formatDateTime(m.last_login) : 'Never'}</span>,
     },
     {
       key: 'actions',
-      header: <span className="sr-only">Actions</span>,
+      header: 'Actions',
+      optional: false,
       align: 'right',
       cell: (m) => (
         <div className="whitespace-nowrap">
@@ -245,7 +255,10 @@ function Invites() {
       ) : invites.data.results.length === 0 ? (
         <p className="text-sm text-muted-foreground">No invitations waiting. People who have not yet accepted appear here, and an expired invitation stays for a month so it can be sent again.</p>
       ) : (
-        <DataTable
+        <GridTable
+          id="invites"
+          section="firm"
+          exportName="Pending invitations"
           caption="Pending invitations"
           columns={inviteColumns({ onRevoke: setTarget, onNewLink: (i) => void newLink(i), onExtend: (i) => void moreTime(i), busy: regenerate.isPending || extend.isPending })}
           rows={invites.data.results}
@@ -301,11 +314,14 @@ function inviteColumns({
   onNewLink: (i: Invite) => void
   onExtend: (i: Invite) => void
   busy: boolean
-}): Column<Invite>[] {
+}): GridColumn<Invite>[] {
   return [
     {
       key: 'email',
       header: 'Email',
+      optional: false,
+      value: (i) => i.email,
+      text: (i) => `${i.email} ${i.full_name ?? ''}`.trim(),
       cell: (i) => (
         <div>
           <div className="font-medium text-heading">{i.email}</div>
@@ -313,21 +329,23 @@ function inviteColumns({
         </div>
       ),
     },
-    { key: 'role', header: 'Role', cell: (i) => i.role_display },
-    { key: 'manager', header: 'Team of', priority: 2, cell: (i) => i.manager?.name ?? <span className="text-muted-foreground">—</span> },
-    { key: 'by', header: 'Invited by', priority: 3, cell: (i) => <span className="text-muted-foreground">{i.created_by ?? '—'}</span> },
+    { key: 'role', header: 'Role', value: (i) => i.role_display },
+    { key: 'manager', header: 'Team of', priority: 2, value: (i) => i.manager?.name, cell: (i) => i.manager?.name ?? <span className="text-muted-foreground">—</span> },
+    { key: 'by', header: 'Invited by', priority: 3, value: (i) => i.created_by, cell: (i) => <span className="text-muted-foreground">{i.created_by ?? '—'}</span> },
     {
       key: 'status',
       header: 'Status',
+      value: (i) => (STATUS[i.status] ?? STATUS.pending!).label,
       cell: (i) => {
         const s = STATUS[i.status] ?? STATUS.pending!
         return <Badge tone={s.tone}>{s.label}</Badge>
       },
     },
-    { key: 'expires', header: 'Expires', priority: 2, cell: (i) => <span className="num">{formatDate(i.expires_at)}</span> },
+    { key: 'expires', header: 'Expires', priority: 2, value: (i) => i.expires_at, text: (i) => formatDate(i.expires_at), cell: (i) => <span className="num">{formatDate(i.expires_at)}</span> },
     {
       key: 'actions',
-      header: <span className="sr-only">Actions</span>,
+      header: 'Actions',
+      optional: false,
       align: 'right',
       cell: (i) => (
         <div className="flex justify-end gap-1">
@@ -346,11 +364,9 @@ function inviteColumns({
   ]
 }
 
-const HISTORY_STEP = 15
 
 function History() {
   const events = useQuery(teamEvents())
-  const [shown, setShown] = useState(HISTORY_STEP)
   const rows = events.data?.results ?? []
   return (
     <section aria-labelledby="team-history">
@@ -364,21 +380,18 @@ function History() {
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing has changed yet.</p>
       ) : (
-        <>
-          <ul className="divide-y rounded-lg border bg-card text-sm">
-            {rows.slice(0, shown).map((e) => (
-              <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
-                <span className="num w-36 shrink-0 text-[13px] text-muted-foreground">{formatDateTime(e.at)}</span>
-                <span>{describeEvent(e)}</span>
-              </li>
-            ))}
-          </ul>
-          {rows.length > shown && (
-            <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShown(shown + HISTORY_STEP)}>
-              Show more
-            </Button>
-          )}
-        </>
+        <GridTable
+          id="team-history"
+          section="firm"
+          caption="Recent changes to the team"
+          exportName="Team changes"
+          rows={rows}
+          rowKey={(e) => String(e.id)}
+          columns={[
+            { key: 'at', header: 'When', className: 'whitespace-nowrap', width: '11rem', value: (e) => e.at, text: (e) => formatDateTime(e.at) },
+            { key: 'what', header: 'What changed', optional: false, value: (e) => describeEvent(e) },
+          ]}
+        />
       )}
     </section>
   )

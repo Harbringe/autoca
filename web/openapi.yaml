@@ -2927,6 +2927,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClientSnapshot'
           description: ''
+  /api/v1/clients/{client_id}/duplicates/:
+    get:
+      operationId: clients_duplicates_list
+      description: Two records of one party, product or ledger, found and made one.
+      summary: Records that look like one thing kept twice
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - masters
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Duplicates'
+          description: ''
+  /api/v1/clients/{client_id}/duplicates/merge/:
+    post:
+      operationId: clients_duplicates_merge_create
+      description: Everything the others have (entries, bills, rules, cheques) moves
+        to the kept one, their names are remembered as its other names, and they are
+        removed. All of them or none. Refused for two different GSTINs, two different
+        groups, or entries inside signed-off books. Every entry moved is in the change
+        log as it was.
+      summary: Make records one
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - masters
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Merged'
+          description: ''
   /api/v1/clients/{client_id}/employees/:
     get:
       operationId: clients_employees_list
@@ -12378,7 +12442,13 @@ components:
           items:
             $ref: '#/components/schemas/ConfirmedLineRequest'
           description: The invoice's lines as the person left them. Kept with the
-            invoice, to fill the party's next invoice.
+            bill, and used to fill the party's next invoice.
+        details:
+          allOf:
+          - $ref: '#/components/schemas/BillDetailsRequest'
+          nullable: true
+          description: What else the bill prints. Left out, what was read from the
+            file (or, on a change, what the bill had) is kept.
       required:
       - bill_date
       - heads
@@ -12507,6 +12577,16 @@ components:
           items:
             $ref: '#/components/schemas/Allocation'
           readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillLine'
+          readOnly: true
+          description: The bill's own lines, as it prints them. `lines` are the journal's.
+        details:
+          allOf:
+          - $ref: '#/components/schemas/BillDetails'
+          readOnly: true
         taxable_display:
           type: string
           nullable: true
@@ -12561,6 +12641,7 @@ components:
       - cgst_display
       - cgst_paise
       - created_at
+      - details
       - direction
       - document
       - due_date
@@ -12572,6 +12653,7 @@ components:
       - igst_display
       - igst_paise
       - is_locked
+      - items
       - kind
       - kind_display
       - lines
@@ -12593,6 +12675,358 @@ components:
       - total_display
       - total_paise
       - voucher_type
+    BillDetails:
+      type: object
+      description: 'What else the bill prints: the parties as written, transport,
+        order, e-invoice, payment and the charges. All optional.'
+      properties:
+        document_type:
+          type: string
+          maxLength: 40
+        place_of_supply:
+          type: string
+          maxLength: 80
+        currency:
+          type: string
+          maxLength: 8
+        payment_mode:
+          type: string
+          maxLength: 20
+        payment_terms:
+          type: string
+          maxLength: 200
+        transport_name:
+          type: string
+          maxLength: 120
+        transport_mode:
+          type: string
+          maxLength: 40
+        vehicle_no:
+          type: string
+          maxLength: 40
+        lr_no:
+          type: string
+          maxLength: 60
+        do_no:
+          type: string
+          maxLength: 60
+        broker:
+          type: string
+          maxLength: 120
+        po_number:
+          type: string
+          maxLength: 60
+        po_date:
+          type: string
+          maxLength: 20
+        eway_bill_no:
+          type: string
+          maxLength: 40
+        irn:
+          type: string
+          maxLength: 80
+        ack_no:
+          type: string
+          maxLength: 40
+        ack_date:
+          type: string
+          maxLength: 20
+        amount_in_words:
+          type: string
+          maxLength: 300
+        notes:
+          type: string
+          maxLength: 500
+        supplier_name:
+          type: string
+          maxLength: 200
+        supplier_name_original:
+          type: string
+          maxLength: 200
+        supplier_gstin:
+          type: string
+          maxLength: 15
+        supplier_pan:
+          type: string
+          maxLength: 10
+        supplier_address:
+          type: string
+          maxLength: 500
+        supplier_state_code:
+          type: string
+          maxLength: 2
+        supplier_phone:
+          type: string
+          maxLength: 60
+        supplier_email:
+          type: string
+          maxLength: 120
+        supplier_fssai:
+          type: string
+          maxLength: 20
+        buyer_name:
+          type: string
+          maxLength: 200
+        buyer_name_original:
+          type: string
+          maxLength: 200
+        buyer_gstin:
+          type: string
+          maxLength: 15
+        buyer_pan:
+          type: string
+          maxLength: 10
+        buyer_address:
+          type: string
+          maxLength: 500
+        buyer_state_code:
+          type: string
+          maxLength: 2
+        buyer_fssai:
+          type: string
+          maxLength: 20
+        ship_to_name:
+          type: string
+          maxLength: 200
+        ship_to_address:
+          type: string
+          maxLength: 500
+        contact_person:
+          type: string
+          maxLength: 120
+        bank_name:
+          type: string
+          maxLength: 120
+        bank_account_no:
+          type: string
+          maxLength: 40
+        bank_ifsc:
+          type: string
+          maxLength: 11
+        discount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        freight_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        hamali_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        insurance_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        other_charges_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        tcs_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+    BillDetailsRequest:
+      type: object
+      description: 'What else the bill prints: the parties as written, transport,
+        order, e-invoice, payment and the charges. All optional.'
+      properties:
+        document_type:
+          type: string
+          maxLength: 40
+        place_of_supply:
+          type: string
+          maxLength: 80
+        currency:
+          type: string
+          maxLength: 8
+        payment_mode:
+          type: string
+          maxLength: 20
+        payment_terms:
+          type: string
+          maxLength: 200
+        transport_name:
+          type: string
+          maxLength: 120
+        transport_mode:
+          type: string
+          maxLength: 40
+        vehicle_no:
+          type: string
+          maxLength: 40
+        lr_no:
+          type: string
+          maxLength: 60
+        do_no:
+          type: string
+          maxLength: 60
+        broker:
+          type: string
+          maxLength: 120
+        po_number:
+          type: string
+          maxLength: 60
+        po_date:
+          type: string
+          maxLength: 20
+        eway_bill_no:
+          type: string
+          maxLength: 40
+        irn:
+          type: string
+          maxLength: 80
+        ack_no:
+          type: string
+          maxLength: 40
+        ack_date:
+          type: string
+          maxLength: 20
+        amount_in_words:
+          type: string
+          maxLength: 300
+        notes:
+          type: string
+          maxLength: 500
+        supplier_name:
+          type: string
+          maxLength: 200
+        supplier_name_original:
+          type: string
+          maxLength: 200
+        supplier_gstin:
+          type: string
+          maxLength: 15
+        supplier_pan:
+          type: string
+          maxLength: 10
+        supplier_address:
+          type: string
+          maxLength: 500
+        supplier_state_code:
+          type: string
+          maxLength: 2
+        supplier_phone:
+          type: string
+          maxLength: 60
+        supplier_email:
+          type: string
+          maxLength: 120
+        supplier_fssai:
+          type: string
+          maxLength: 20
+        buyer_name:
+          type: string
+          maxLength: 200
+        buyer_name_original:
+          type: string
+          maxLength: 200
+        buyer_gstin:
+          type: string
+          maxLength: 15
+        buyer_pan:
+          type: string
+          maxLength: 10
+        buyer_address:
+          type: string
+          maxLength: 500
+        buyer_state_code:
+          type: string
+          maxLength: 2
+        buyer_fssai:
+          type: string
+          maxLength: 20
+        ship_to_name:
+          type: string
+          maxLength: 200
+        ship_to_address:
+          type: string
+          maxLength: 500
+        contact_person:
+          type: string
+          maxLength: 120
+        bank_name:
+          type: string
+          maxLength: 120
+        bank_account_no:
+          type: string
+          maxLength: 40
+        bank_ifsc:
+          type: string
+          maxLength: 11
+        discount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        freight_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        hamali_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        insurance_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        other_charges_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        tcs_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: 0
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
     BillHint:
       type: object
       properties:
@@ -12607,6 +13041,146 @@ components:
       - id
       - party_name
       - reference
+    BillLine:
+      type: object
+      description: 'A line of the invoice as a person left it: kept with the bill,
+        and used to fill the party''s next invoice the same way.'
+      properties:
+        description:
+          type: string
+          maxLength: 200
+        read_description:
+          type: string
+          default: ''
+          description: What the bill prints, when the name was tidied or changed.
+          maxLength: 200
+        item_code:
+          type: string
+          default: ''
+          maxLength: 60
+        pack_size:
+          type: string
+          default: ''
+          maxLength: 60
+        packing:
+          type: string
+          default: ''
+          description: 'What one piece comes in: Tin, Jar.'
+          maxLength: 60
+        per_box:
+          type: string
+          default: ''
+          description: How many pieces one box holds.
+          maxLength: 20
+        batch_no:
+          type: string
+          default: ''
+          maxLength: 60
+        hsn_sac:
+          type: string
+          default: ''
+          maxLength: 8
+        boxes:
+          type: string
+          default: ''
+          maxLength: 20
+        pieces:
+          type: string
+          default: ''
+          maxLength: 20
+        weight:
+          type: string
+          default: ''
+          maxLength: 20
+        quantity:
+          type: string
+          default: ''
+          maxLength: 20
+        unit:
+          type: string
+          default: ''
+          maxLength: 16
+        rate_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        discount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        amount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Before tax.
+        gst_rate:
+          type: number
+          format: double
+          maximum: 100
+          minimum: 0
+          nullable: true
+        cgst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        sgst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        igst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        total_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        product:
+          type: string
+          readOnly: true
+          default: ''
+          description: The description without its size and packing.
+        stock_item:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The product on the client's list this line is.
+        stock_item_name:
+          type: string
+          readOnly: true
+          default: ''
+      required:
+      - description
+      - product
+      - stock_item
+      - stock_item_name
     BillStatus:
       type: object
       properties:
@@ -14231,8 +14805,8 @@ components:
       - party
     ConfirmedLineRequest:
       type: object
-      description: 'A line of the invoice as a person left it: kept so the next invoice
-        from this party can be filled in the same way.'
+      description: 'A line of the invoice as a person left it: kept with the bill,
+        and used to fill the party''s next invoice the same way.'
       properties:
         description:
           type: string
@@ -14241,11 +14815,46 @@ components:
         read_description:
           type: string
           default: ''
+          description: What the bill prints, when the name was tidied or changed.
           maxLength: 200
+        item_code:
+          type: string
+          default: ''
+          maxLength: 60
+        pack_size:
+          type: string
+          default: ''
+          maxLength: 60
+        packing:
+          type: string
+          default: ''
+          description: 'What one piece comes in: Tin, Jar.'
+          maxLength: 60
+        per_box:
+          type: string
+          default: ''
+          description: How many pieces one box holds.
+          maxLength: 20
+        batch_no:
+          type: string
+          default: ''
+          maxLength: 60
         hsn_sac:
           type: string
           default: ''
           maxLength: 8
+        boxes:
+          type: string
+          default: ''
+          maxLength: 20
+        pieces:
+          type: string
+          default: ''
+          maxLength: 20
+        weight:
+          type: string
+          default: ''
+          maxLength: 20
         quantity:
           type: string
           default: ''
@@ -14262,7 +14871,7 @@ components:
           nullable: true
           description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
             a decimal.
-        amount_paise:
+        discount_paise:
           type: integer
           maximum: 1000000000000000000
           minimum: -1000000000000000000
@@ -14270,12 +14879,51 @@ components:
           nullable: true
           description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
             a decimal.
+        amount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Before tax.
         gst_rate:
           type: number
           format: double
           maximum: 100
           minimum: 0
           nullable: true
+        cgst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        sgst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        igst_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        total_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          nullable: true
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
       required:
       - description
     ConstitutionEnum:
@@ -14680,6 +15328,42 @@ components:
         * `csv` - csv
         * `xml` - xml
         * `text` - text
+    Duplicate:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind460Enum'
+        keep:
+          allOf:
+          - $ref: '#/components/schemas/SameRecord'
+          description: The one that would be kept.
+        others:
+          type: array
+          items:
+            $ref: '#/components/schemas/SameRecord'
+          description: The ones that would be made one with it.
+        sure:
+          type: boolean
+          description: Certain enough for the system to do by itself when the next
+            bill is booked.
+        why:
+          type: string
+          description: What they have in common, in words.
+      required:
+      - keep
+      - kind
+      - others
+      - sure
+      - why
+    Duplicates:
+      type: object
+      properties:
+        duplicates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Duplicate'
+      required:
+      - duplicates
     EDocument:
       type: object
       properties:
@@ -15859,6 +16543,20 @@ components:
         * `on_track` - on_track
         * `at_risk` - at_risk
         * `overdue` - overdue
+    HowEnum:
+      enum:
+      - gstin
+      - exact
+      - sound
+      - reading
+      - alike
+      type: string
+      description: |-
+        * `gstin` - gstin
+        * `exact` - exact
+        * `sound` - sound
+        * `reading` - reading
+        * `alike` - alike
     Inventory:
       type: object
       properties:
@@ -16208,7 +16906,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/PartyHint'
           nullable: true
-          description: The client's party with the GSTIN that was read, if any.
+          description: The client's party this invoice is with, if it has one.
         matching_bill:
           allOf:
           - $ref: '#/components/schemas/BillHint'
@@ -16726,6 +17424,16 @@ components:
         * `REGISTER` - Purchase or sales register
         * `TALLY_EXPORT` - Tally export
         * `OTHER` - Other
+    Kind460Enum:
+      enum:
+      - party
+      - item
+      - ledger
+      type: string
+      description: |-
+        * `party` - party
+        * `item` - item
+        * `ledger` - ledger
     Kind487Enum:
       enum:
       - PURCHASE
@@ -17725,6 +18433,37 @@ components:
           description: An existing, in-use ledger of the same client.
       required:
       - into
+    MergeRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind460Enum'
+        keep:
+          type: string
+          format: uuid
+        others:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+      required:
+      - keep
+      - kind
+      - others
+    Merged:
+      type: object
+      properties:
+        merged:
+          type: integer
+          description: How many records were made one with the kept one.
+        entries:
+          type: integer
+          description: How many booked entries moved to the kept one.
+      required:
+      - entries
+      - merged
     MethodB54Enum:
       enum:
       - RULE
@@ -19991,7 +20730,23 @@ components:
           format: uuid
         name:
           type: string
+        how:
+          allOf:
+          - $ref: '#/components/schemas/HowEnum'
+          description: |-
+            How it was told: its GSTIN, its name or a confirmed spelling, a name said the same, another way the handwriting reads, or a name only close.
+
+            * `gstin` - gstin
+            * `exact` - exact
+            * `sound` - sound
+            * `reading` - reading
+            * `alike` - alike
+        gstin:
+          type: string
+          description: The GSTIN on the party's record, if it has one.
       required:
+      - gstin
+      - how
       - id
       - name
     PartyRef:
@@ -20486,6 +21241,14 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        size:
+          type: string
+          maxLength: 24
+        packs_per_unit:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
         unit:
           type: string
           maxLength: 16
@@ -21721,7 +22484,19 @@ components:
         pack_size:
           type: string
           default: ''
-          description: For example 12 x 1 LTR, as printed.
+          description: 'The size of one piece: 1 Ltr.'
+        product:
+          type: string
+          default: ''
+          description: The description without its size and packing.
+        packing:
+          type: string
+          default: ''
+          description: 'What one piece comes in: Tin, Jar.'
+        per_box:
+          type: string
+          default: ''
+          description: How many pieces one box holds.
         batch_no:
           type: string
           default: ''
@@ -23068,6 +23843,22 @@ components:
       - employee
       - gross_paise
       - tds_paise
+    SameRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        note:
+          type: string
+          description: 'What tells it from the others: a party''s role, a product''s
+            unit.'
+      required:
+      - id
+      - name
+      - note
     SayKindRequest:
       type: object
       properties:
@@ -24247,6 +25038,22 @@ components:
         name:
           type: string
           maxLength: 200
+        product:
+          type: string
+          readOnly: true
+          description: The name without its size and packing.
+        size:
+          type: string
+          maxLength: 24
+        packing:
+          type: string
+          readOnly: true
+          description: 'What one piece comes in: Tin, Jar.'
+        packs_per_unit:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
         unit:
           type: string
           maxLength: 16
@@ -24283,6 +25090,8 @@ components:
       required:
       - id
       - name
+      - packing
+      - product
       - purchase_ledger_name
       - sales_ledger_name
     StockItemRequest:
@@ -24294,6 +25103,14 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        size:
+          type: string
+          maxLength: 24
+        packs_per_unit:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
         unit:
           type: string
           maxLength: 16

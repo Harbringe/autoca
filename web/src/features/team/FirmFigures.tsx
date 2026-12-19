@@ -5,11 +5,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { teamClients, teamMembers } from '@/api/queries/team'
 import type { Role } from '@/api/types'
-import { PagedList } from '@/components/ca/Pager'
+import { GridTable } from '@/components/ca/GridTable'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { formatDate, plural } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { initialsOf } from '@/lib/useDebounced'
 
 export type Figure = 'people' | 'senior' | 'staff' | 'clients'
@@ -43,23 +43,33 @@ function People({ figure }: { figure: Exclude<Figure, 'clients'> }) {
   const rows = members.data.results.filter((m) => m.is_active && inFigure(figure, m.role))
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">Nobody here yet.</p>
   return (
-    <PagedList rows={rows} resetKey={figure} label="People" section="firm">
-      {(shown) => (
-        <ul className="divide-y rounded-lg border">
-          {shown.map((m) => (
-            <li key={m.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+    <GridTable
+      id="figure-people"
+      section="firm"
+      compact
+      caption="People"
+      resetKey={figure}
+      rows={rows}
+      rowKey={(m) => m.id}
+      columns={[
+        {
+          key: 'name',
+          header: 'Person',
+          value: (m) => m.name,
+          cell: (m) => (
+            <span className="flex items-center gap-3 py-1">
               <Tile name={m.name} />
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0">
                 <b className="block truncate font-medium text-heading">{m.name}</b>
                 <span className="block truncate text-[13px] text-muted-foreground">{m.email}</span>
               </span>
-              <Badge tone={m.is_owner ? 'info' : 'neutral'}>{m.is_owner ? 'Owner' : m.role_display}</Badge>
-              <span className="num hidden w-28 shrink-0 text-right text-[13px] text-muted-foreground sm:block">{m.last_login ? formatDate(m.last_login) : 'Not yet'}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </PagedList>
+            </span>
+          ),
+        },
+        { key: 'role', header: 'Role', value: (m) => (m.is_owner ? 'Owner' : m.role_display), cell: (m) => <Badge tone={m.is_owner ? 'info' : 'neutral'}>{m.is_owner ? 'Owner' : m.role_display}</Badge> },
+        { key: 'login', header: 'Last signed in', align: 'right', priority: 2, value: (m) => m.last_login, text: (m) => (m.last_login ? formatDate(m.last_login) : 'Not yet') },
+      ]}
+    />
   )
 }
 
@@ -75,22 +85,29 @@ function Clients() {
   const rows = clients.data.results
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">No clients yet.</p>
   return (
-    <PagedList rows={rows} resetKey="clients" label="Clients" section="firm">
-      {(shown) => (
-        <ul className="divide-y rounded-lg border">
-          {shown.map((c) => (
-            <li key={c.id}>
-              <Link to="/clients/$clientId" params={{ clientId: c.id }} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-hover">
-                <Tile name={c.name} />
-                <b className="min-w-0 flex-1 truncate font-medium text-heading">{c.name}</b>
-                <span className="text-[13px] text-muted-foreground">{c.lead ? `Lead: ${c.lead.name}` : 'No lead yet'}</span>
-                <span className="num hidden text-[13px] text-muted-foreground sm:block">{plural(c.unresolved, 'row')} to place</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </PagedList>
+    <GridTable
+      id="figure-clients"
+      section="firm"
+      compact
+      caption="Clients"
+      rows={rows}
+      rowKey={(c) => c.id}
+      columns={[
+        {
+          key: 'name',
+          header: 'Client',
+          value: (c) => c.name,
+          cell: (c) => (
+            <Link to="/clients/$clientId" params={{ clientId: c.id }} className="flex items-center gap-3 py-1 hover:underline">
+              <Tile name={c.name} />
+              <b className="min-w-0 flex-1 truncate font-medium text-heading">{c.name}</b>
+            </Link>
+          ),
+        },
+        { key: 'lead', header: 'Lead', value: (c) => c.lead?.name, text: (c) => c.lead?.name ?? 'No lead yet' },
+        { key: 'waiting', header: 'Rows to place', align: 'right', priority: 2, value: (c) => c.unresolved },
+      ]}
+    />
   )
 }
 

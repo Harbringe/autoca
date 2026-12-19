@@ -227,7 +227,7 @@ function Form({ clientId, fy, onClose, initial }: { clientId: string; fy: number
           <p className="text-sm text-muted-foreground">None yet. Add each partner (or the proprietor) to get the capital table. Remuneration and interest are what was credited to the partner; the share of profit is worked out from the share.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] text-sm">
+            <table className="report-grid w-full min-w-[56rem] text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   {['Name', 'Share %', 'Opening (₹)', 'Introduced', 'Remuneration', 'Interest', 'Withdrawals', ''].map((h) => (

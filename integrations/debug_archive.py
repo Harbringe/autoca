@@ -186,10 +186,10 @@ class ArchivingLLM(LLMAdapter):
         request = {"system": system, "shared": extra.get("shared"), "user": user, "max_tokens": max_tokens}
         return self._call(lambda: self._inner.complete_json(system, user, max_tokens=max_tokens, **extra), request)
 
-    def complete_json_with_images(self, system, user, images, *, max_tokens=4096, schema=None):
-        request = {"system": system, "user": user, "max_tokens": max_tokens, "page_images": len(images), "schema": schema}
+    def complete_json_with_images(self, system, user, images, *, max_tokens=4096, schema=None, effort=""):
+        request = {"system": system, "user": user, "max_tokens": max_tokens, "page_images": len(images), "schema": schema, "effort": effort}
         return self._call(
-            lambda: self._inner.complete_json_with_images(system, user, images, max_tokens=max_tokens, schema=schema), request
+            lambda: self._inner.complete_json_with_images(system, user, images, max_tokens=max_tokens, schema=schema, effort=effort), request
         )
 
     def _call(self, ask, request: dict) -> LLMResponse:

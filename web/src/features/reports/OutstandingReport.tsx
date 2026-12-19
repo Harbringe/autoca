@@ -98,7 +98,7 @@ export function OutstandingReport({ clientId, side, fy }: { clientId: string; si
           </div>
         </div>
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="report-grid w-full min-w-[40rem] text-sm">
             <caption className="sr-only">{words.title} as at {asOf ? formatDate(asOf) : ''}</caption>
             <thead className="border-b text-xs text-muted-foreground">
               <tr>

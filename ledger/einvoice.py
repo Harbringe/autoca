@@ -12,9 +12,9 @@ import datetime
 from decimal import Decimal
 
 from gst.models import GstRegistration
+from ledger.bill_records import details_of, lines_of
 from ledger.inventory import parse_quantity
-from ledger.invoice_intake import fields_of
-from ledger.models import Bill, BillKind, InvoiceReading
+from ledger.models import Bill, BillKind
 
 EWAY_THRESHOLD_PAISE = 50_000_00
 EINVOICE_TURNOVER_NOTE = (
@@ -40,8 +40,7 @@ def _rate(taxable: int, igst: int, cgst: int, sgst: int) -> float:
 
 def _items(client, bill: Bill) -> tuple[list[dict], bool]:
     """The invoice's lines with the bill's tax spread over them by value; ``True`` when they came from the invoice itself."""
-    reading = InvoiceReading.objects.filter(firm_id=client.firm_id, client=client, bill_id=bill.pk).first()
-    lines = [line for line in ((fields_of(reading).get("items") or []) if reading else []) if line.get("amount_paise")]
+    lines = [line for line in lines_of(bill) if line.get("amount_paise")]
     total = sum(line["amount_paise"] for line in lines)
     if not lines or not total:
         return [{"desc": "Goods or services as per the invoice", "hsn": "", "qty": None, "unit": "", "taxable": bill.taxable_paise}], False
@@ -80,7 +79,10 @@ def _seller(client, bill: Bill):
 
 def draft(client, bill: Bill, details: dict | None = None) -> dict:
     """``{"eligible", "note", "e_invoice": {"json", "missing"}, "eway_bill": {"json", "missing", "required"}}`` for one bill."""
-    details = details or {}
+    # The vehicle, the transporter and the buyer's address are on the bill already when it printed them; what is sent here wins.
+    kept = details_of(bill)
+    known = {"vehicle_no": kept.get("vehicle_no", "")[:15], "transporter_name": kept.get("transport_name", "")[:100], "buyer_address": kept.get("buyer_address", "")[:100]}
+    details = {**{k: v for k, v in known.items() if v}, **{k: v for k, v in (details or {}).items() if v not in ("", None)}}
     if bill.kind not in DOC_TYPES:
         return {"eligible": False, "note": "E-invoices and e-way bills are for sales invoices, credit notes and debit notes.", "e_invoice": None, "eway_bill": None}
     party = bill.party

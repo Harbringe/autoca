@@ -16,7 +16,7 @@ import { Select } from '@/components/ui/controls'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { maskProblem } from '@/lib/masks'
 import { usePageTitle } from '@/lib/title'
 import { useSession } from '@/session/session'
@@ -60,13 +60,14 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
 
   const open = (run: GstRun) => void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId } as never, search: { run: run.id } as never })
 
-  const regColumns: Column<GstRegistration>[] = [
-    { key: 'gstin', header: 'GSTIN', cell: (r) => <span className="num font-medium text-heading">{r.gstin}</span> },
-    { key: 'state', header: 'State code', priority: 2, cell: (r) => <span className="num">{r.state_code}</span> },
-    { key: 'type', header: 'Type', cell: (r) => TYPE_LABEL[r.registration_type] },
+  const regColumns: GridColumn<GstRegistration>[] = [
+    { key: 'gstin', header: 'GSTIN', value: (r) => r.gstin, cell: (r) => <span className="num font-medium text-heading">{r.gstin}</span> },
+    { key: 'state', header: 'State code', priority: 2, value: (r) => r.state_code, cell: (r) => <span className="num">{r.state_code}</span> },
+    { key: 'type', header: 'Type', value: (r) => TYPE_LABEL[r.registration_type] },
     {
       key: 'filing',
       header: 'Files',
+      value: (r) => FILING_LABEL[r.filing_frequency],
       cell: (r) =>
         canPrepare ? (
           <Select
@@ -99,7 +100,7 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
     },
     {
       key: 'remove',
-      header: <span className="sr-only">Remove</span>,
+      header: 'Actions',
       align: 'right',
       cell: (r) =>
         canPrepare ? (
@@ -109,17 +110,18 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
         ) : null,
     },
   ]
-  const runColumns: Column<GstRun>[] = [
-    { key: 'period', header: 'Return period', sortValue: (r) => r.period_start, cell: (r) => <span className="font-medium text-heading">{coverName(r.covers_from, r.covers_to)}</span> },
-    { key: 'gstin', header: 'GSTIN', sortValue: (r) => r.gstin, cell: (r) => <span className="num">{r.gstin}</span> },
+  const runColumns: GridColumn<GstRun>[] = [
+    { key: 'period', header: 'Return period', value: (r) => r.period_start, text: (r) => coverName(r.covers_from, r.covers_to), cell: (r) => <span className="font-medium text-heading">{coverName(r.covers_from, r.covers_to)}</span> },
+    { key: 'gstin', header: 'GSTIN', value: (r) => r.gstin, cell: (r) => <span className="num">{r.gstin}</span> },
     {
       key: 'status',
       header: 'Status',
+      value: (r) => (r.status === 'signed_off' ? 'Signed off' : 'Draft'),
       cell: (r) => (r.status === 'signed_off' ? <Badge tone="done">Signed off</Badge> : <Badge tone="neutral">Draft</Badge>),
     },
     {
       key: 'open',
-      header: <span className="sr-only">Open</span>,
+      header: 'Actions',
       align: 'right',
       cell: (r) => (
         <div className="flex justify-end gap-1">
@@ -168,13 +170,16 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
         {registrations.error ? (
           <ErrorState error={registrations.error} retry={() => void registrations.refetch()} />
         ) : (
-          <DataTable
+          <GridTable
+            id="gstins"
+            section="gst"
+            compact whole
             caption="This client’s GSTINs"
             columns={regColumns}
             rows={registrations.data}
             loading={registrations.isLoading}
             rowKey={(r) => r.id}
-            empty={
+            instead={
               <EmptyState
                 title="No GSTIN yet"
                 action={
@@ -239,15 +244,18 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
           {runs.error ? (
             <ErrorState error={runs.error} retry={() => void runs.refetch()} />
           ) : (
-            <DataTable
+            <GridTable
+              id="gst-runs"
+              section="gst"
+              exportName="GST runs"
               caption="GST reconciliation runs"
               columns={runColumns}
               rows={runs.data}
               loading={runs.isLoading}
               rowKey={(r) => r.id}
-              onRowClick={open}
+              onOpen={open}
               defaultSort={{ key: 'period', dir: 'desc' }}
-              empty={
+              instead={
                 <EmptyState
                   title="No reconciliation yet"
                   action={

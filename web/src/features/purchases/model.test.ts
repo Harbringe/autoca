@@ -1,3 +1,4 @@
+import { onSide, suggestable } from './model'
 import { describe, expect, it } from 'vitest'
 import type { Bill, InvoiceReading } from '@/api/types'
 import { buildItems, suggestLedger } from './model'
@@ -63,5 +64,19 @@ describe('suggesting a ledger from what the receipt says it was for', () => {
     expect(suggestLedger('Rent', ledgers)).toBe('l3')
     expect(suggestLedger('Laptop', ledgers)).toBeUndefined()
     expect(suggestLedger('', ledgers)).toBeUndefined()
+  })
+})
+
+describe('the ledgers a bill may be put on by itself', () => {
+  const ledgers = [
+    { id: 's', name: 'Sales - Namuna Oil 15 Ltr', group: 'SALES' as const },
+    { id: 'p', name: 'Purchases - Namuna Oil 15 Ltr', group: 'PURCHASE' as const },
+    { id: 'g', name: 'Oil purchases', group: 'PURCHASE' as const },
+    { id: 'i', name: 'Oil commission', group: 'INDIRECT_INCOME' as const },
+  ]
+  it('are never the other side’s, nor one kept for a single product', () => {
+    expect(suggestable(ledgers, true).map((l) => l.id)).toEqual(['g'])
+    expect(suggestable(ledgers, false).map((l) => l.id)).toEqual(['i'])
+    expect(onSide(ledgers[0]!, true)).toBe(false)
   })
 })

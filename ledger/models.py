@@ -581,6 +581,97 @@ class Bill(UUIDModel, FirmScopedModel):
         return f"{self.get_kind_display()} {self.reference} ({format_inr(self.total_paise)})"
 
 
+class BillLine(UUIDModel, FirmScopedModel):
+    """One line of a bill as the paper prints it: what, how many, at what rate, with what tax.
+
+    A record of the paper, not of the postings: the journal has its own lines. A bill is posted or removed, never edited, so its
+    lines go with it. Counts are kept as printed ("2,000 kg"); ``ledger.inventory.parse_quantity`` takes the number out.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="bill_lines")
+    bill = models.ForeignKey(Bill, on_delete=models.CASCADE, related_name="item_lines")
+    #: The product on the client's list this line is, when it is one.
+    stock_item = models.ForeignKey("StockItem", null=True, blank=True, on_delete=models.SET_NULL, related_name="bill_lines")
+    position = models.PositiveSmallIntegerField()
+    description = models.CharField(max_length=200)
+    #: What the bill itself says, when the name was tidied or a person changed it.
+    read_description = models.CharField(max_length=200, blank=True, default="")
+    item_code = models.CharField(max_length=60, blank=True, default="")
+    #: The size of one piece ("1 Ltr"), what it comes in ("Tin"), and how many pieces a box holds.
+    pack_size = models.CharField(max_length=60, blank=True, default="")
+    packing = models.CharField(max_length=60, blank=True, default="", db_default="")
+    per_box = models.CharField(max_length=20, blank=True, default="", db_default="")
+    batch_no = models.CharField(max_length=60, blank=True, default="")
+    hsn_sac = models.CharField(max_length=8, blank=True, default="")
+    boxes = models.CharField(max_length=20, blank=True, default="")
+    pieces = models.CharField(max_length=20, blank=True, default="")
+    weight = models.CharField(max_length=20, blank=True, default="")
+    quantity = models.CharField(max_length=20, blank=True, default="")
+    unit = models.CharField(max_length=16, blank=True, default="")
+    rate_paise = models.BigIntegerField(null=True, blank=True)
+    discount_paise = models.BigIntegerField(null=True, blank=True)
+    #: The line's value before tax.
+    amount_paise = models.BigIntegerField(null=True, blank=True)
+    gst_rate = models.DecimalField(max_digits=6, decimal_places=3, null=True, blank=True)
+    cgst_paise = models.BigIntegerField(null=True, blank=True)
+    sgst_paise = models.BigIntegerField(null=True, blank=True)
+    igst_paise = models.BigIntegerField(null=True, blank=True)
+    total_paise = models.BigIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ledger_bill_line"
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["bill", "position"], name="uniq_bill_line_position")]
+        indexes = [models.Index(fields=["firm", "client", "stock_item"], name="idx_bill_line_item")]
+
+    def __str__(self) -> str:
+        return self.description
+
+
+class BillDetail(UUIDModel, FirmScopedModel):
+    """What else a bill prints: how the goods travelled, the order, the e-invoice, how it is to be paid.
+
+    Kept beside ``Bill`` because none of it is posted. Addresses, phone numbers, PANs and bank accounts are personal, so they are
+    together in ``private_enc``, encrypted for the firm; ``ledger.bill_records`` reads and writes both halves as one.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="bill_details")
+    bill = models.OneToOneField(Bill, on_delete=models.CASCADE, related_name="detail")
+    document_type = models.CharField(max_length=40, blank=True, default="")
+    place_of_supply = models.CharField(max_length=80, blank=True, default="")
+    currency = models.CharField(max_length=8, blank=True, default="")
+    payment_mode = models.CharField(max_length=20, blank=True, default="")
+    payment_terms = models.CharField(max_length=200, blank=True, default="")
+    transport_name = models.CharField(max_length=120, blank=True, default="")
+    transport_mode = models.CharField(max_length=40, blank=True, default="")
+    vehicle_no = models.CharField(max_length=40, blank=True, default="")
+    lr_no = models.CharField(max_length=60, blank=True, default="")
+    do_no = models.CharField(max_length=60, blank=True, default="")
+    broker = models.CharField(max_length=120, blank=True, default="")
+    po_number = models.CharField(max_length=60, blank=True, default="")
+    po_date = models.CharField(max_length=20, blank=True, default="")
+    eway_bill_no = models.CharField(max_length=40, blank=True, default="")
+    irn = models.CharField(max_length=80, blank=True, default="")
+    ack_no = models.CharField(max_length=40, blank=True, default="")
+    ack_date = models.CharField(max_length=20, blank=True, default="")
+    amount_in_words = models.CharField(max_length=300, blank=True, default="")
+    notes = models.CharField(max_length=500, blank=True, default="")
+    #: The charges as the bill splits them. What is posted is their sum, in the voucher.
+    discount_paise = models.BigIntegerField(null=True, blank=True)
+    freight_paise = models.BigIntegerField(null=True, blank=True)
+    hamali_paise = models.BigIntegerField(null=True, blank=True)
+    insurance_paise = models.BigIntegerField(null=True, blank=True)
+    other_charges_paise = models.BigIntegerField(null=True, blank=True)
+    tcs_paise = models.BigIntegerField(null=True, blank=True)
+    private_enc = models.BinaryField(null=True, blank=True)
+
+    class Meta:
+        db_table = "ledger_bill_detail"
+
+    def __str__(self) -> str:
+        return f"Details of {self.bill_id}"
+
+
 class AllocationKind(models.TextChoices):
     AGAINST_BILL = "AGAINST_BILL", "Against a bill"
     #: Paid or received without naming a bill. A party balance waiting to be applied to one.
@@ -769,6 +860,9 @@ class StockItem(UUIDModel, FirmScopedModel):
     #: Other names this item goes by on invoices ("Mustard Oil 1 Ltr", a supplier's own spelling). An invoice line carrying one of
     #: them counts as this item in the stock register, however different it looks.
     aliases = models.JSONField(default=list, blank=True, db_default=[])
+    #: The size of one pack ("1 Ltr") and how many of them one unit holds (a box of 12), told from the name on the bill.
+    size = models.CharField(max_length=24, blank=True, default="", db_default="")
+    packs_per_unit = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         db_table = "ledger_stock_item"

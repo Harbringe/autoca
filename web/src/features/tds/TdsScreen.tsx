@@ -10,8 +10,10 @@ import { toast } from '@/lib/toast'
 import { raw } from '@/api/client'
 import { messageOf } from '@/api/errors'
 import { tdsSummary, useRecordChallan } from '@/api/queries/bills'
+import type { TdsSummary } from '@/api/types'
 import { TdsTieOutCard } from './TdsTieOutCard'
 import { clientDetail, V1 } from '@/api/queries/clients'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { Money } from '@/components/ca/Money'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
@@ -25,12 +27,42 @@ import { ColumnChart, ColumnSkeleton, EmptyPlot } from '@/components/charts/Colu
 import { GlideChips } from '@/components/ui/glide-chips'
 import { tdsByMonth } from '@/lib/reportSeries'
 import { Spinner } from '@/components/ui/spinner'
-import { formatDate, fyLabel, parseDate } from '@/lib/format'
+import { formatDate, formatPaise, fyLabel, parseDate } from '@/lib/format'
 import { saveFile } from '@/platform/download'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const money = (paise: number) => formatPaise(paise, { symbol: false })
+type TdsMonth = TdsSummary['months'][number]
+const amount = (key: 'deducted_paise' | 'deposited_paise' | 'unpaid_paise', header: string): GridColumn<TdsMonth> => ({
+  key,
+  header,
+  align: 'right',
+  value: (m) => m[key],
+  text: (m) => money(m[key]),
+  total: (rows) => money(rows.reduce((sum, m) => sum + m[key], 0)),
+})
+const COLUMNS: GridColumn<TdsMonth>[] = [
+  { key: 'section', header: 'Section', optional: false, value: (m) => (m.section === '?' ? 'Not stated' : m.section) },
+  { key: 'month', header: 'Month', value: (m) => m.year * 12 + m.month, text: (m) => `${MONTHS[m.month - 1]} ${m.year}` },
+  { key: 'quarter', header: 'Quarter', value: (m) => m.financial_year * 4 + m.quarter, text: (m) => `Q${m.quarter} FY ${fyLabel(m.financial_year)}` },
+  amount('deducted_paise', 'Deducted (₹)'),
+  amount('deposited_paise', 'Deposited (₹)'),
+  amount('unpaid_paise', 'Unpaid (₹)'),
+  {
+    key: 'due',
+    header: 'Due',
+    value: (m) => m.due,
+    text: (m) => formatDate(m.due),
+    cell: (m) => (
+      <>
+        {formatDate(m.due)} {m.overdue && <Badge tone="danger">Late</Badge>}
+      </>
+    ),
+  },
+]
 
 function currentFy() {
   const now = new Date()
@@ -188,37 +220,15 @@ export function TdsScreen({ clientId }: { clientId: string }) {
             />
           </div>
         )}
-        <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full min-w-[44rem] text-sm">
-            <caption className="sr-only">TDS by section and month</caption>
-            <thead className="border-b text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="p-2 text-left font-medium">Section</th>
-                <th scope="col" className="p-2 text-left font-medium">Month</th>
-                <th scope="col" className="p-2 text-right font-medium">Deducted (₹)</th>
-                <th scope="col" className="p-2 text-right font-medium">Deposited (₹)</th>
-                <th scope="col" className="p-2 text-right font-medium">Unpaid (₹)</th>
-                <th scope="col" className="p-2 text-left font-medium">Due</th>
-              </tr>
-            </thead>
-            <tbody>
-              {months.map((m, i) => (
-                <tr key={`${m.section}-${m.year}-${m.month}`} className="fade-in border-b transition-colors last:border-0 hover:bg-hover" style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
-                  <th scope="row" className="p-2 text-left font-medium">{m.section === '?' ? 'Not stated' : m.section}</th>
-                  <td className="p-2">
-                    {MONTHS[m.month - 1]} {m.year} <span className="text-xs text-muted-foreground">Q{m.quarter} FY {fyLabel(m.financial_year)}</span>
-                  </td>
-                  <td className="p-2 text-right"><Money display={m.deducted_display} symbol={false} /></td>
-                  <td className="p-2 text-right"><Money display={m.deposited_display} symbol={false} /></td>
-                  <td className="p-2 text-right"><Money display={m.unpaid_display} symbol={false} muted={m.unpaid_paise === 0} /></td>
-                  <td className="p-2">
-                    {formatDate(m.due)} {m.overdue && <Badge tone="danger">Late</Badge>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <GridTable
+          id="tds"
+          caption="TDS by section and month"
+          section="registers"
+          columns={COLUMNS}
+          rows={months}
+          rowKey={(m) => `${m.section}-${m.year}-${m.month}`}
+          exportName="TDS by section and month"
+        />
       </section>
 
       {recording && <ChallanDialog clientId={clientId} entry={recording} onClose={() => setRecording(null)} />}

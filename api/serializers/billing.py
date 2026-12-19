@@ -15,6 +15,7 @@ from api.fields import MoneySerializerMixin, PaiseField
 from api.serializers.ledger import JournalLineSerializer
 from classify.treatment import TdsSection
 from core.identifiers import is_valid_gstin
+from ledger import bill_records
 from ledger.models import Bill, BillAllocation, BillKind
 
 #: What a person can post. An opening balance is imported, never typed as a voucher.
@@ -79,16 +80,69 @@ class BillSerializer(MoneySerializerMixin, serializers.ModelSerializer):
         return through is not None and obj.booked_on <= through
 
 
+class ConfirmedLineSerializer(serializers.Serializer):
+    """A line of the invoice as a person left it: kept with the bill, and used to fill the party's next invoice the same way."""
+
+    description = serializers.CharField(max_length=200)
+    read_description = serializers.CharField(max_length=200, required=False, allow_blank=True, default="", help_text="What the bill prints, when the name was tidied or changed.")
+    item_code = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    pack_size = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    packing = serializers.CharField(max_length=60, required=False, allow_blank=True, default="", help_text="What one piece comes in: Tin, Jar.")
+    per_box = serializers.CharField(max_length=20, required=False, allow_blank=True, default="", help_text="How many pieces one box holds.")
+    batch_no = serializers.CharField(max_length=60, required=False, allow_blank=True, default="")
+    hsn_sac = serializers.CharField(max_length=8, required=False, allow_blank=True, default="")
+    boxes = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    pieces = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    weight = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    quantity = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
+    unit = serializers.CharField(max_length=16, required=False, allow_blank=True, default="")
+    rate_paise = PaiseField(required=False, allow_null=True, default=None)
+    discount_paise = PaiseField(required=False, allow_null=True, default=None)
+    amount_paise = PaiseField(required=False, allow_null=True, default=None, help_text="Before tax.")
+    gst_rate = serializers.FloatField(required=False, allow_null=True, default=None, min_value=0, max_value=100)
+    cgst_paise = PaiseField(required=False, allow_null=True, default=None)
+    sgst_paise = PaiseField(required=False, allow_null=True, default=None)
+    igst_paise = PaiseField(required=False, allow_null=True, default=None)
+    total_paise = PaiseField(required=False, allow_null=True, default=None)
+
+
+class BillLineSerializer(ConfirmedLineSerializer):
+    product = serializers.CharField(read_only=True, default="", help_text="The description without its size and packing.")
+    stock_item = serializers.UUIDField(read_only=True, allow_null=True, default=None, help_text="The product on the client's list this line is.")
+    stock_item_name = serializers.CharField(read_only=True, default="")
+
+
+class BillDetailsSerializer(serializers.Serializer):
+    """What else the bill prints: the parties as written, transport, order, e-invoice, payment and the charges. All optional."""
+
+    def get_fields(self):
+        fields = {
+            name: serializers.CharField(required=False, allow_blank=True, max_length=limit)
+            for name, limit in bill_records.text_limits().items()
+        }
+        return fields | {name: PaiseField(required=False, allow_null=True, min_value=0) for name in bill_records.DETAIL_MONEY}
+
+
 class BillDetailSerializer(BillSerializer):
     """The bill with the voucher it booked and everything that has settled it."""
 
     lines = JournalLineSerializer(source="entry.lines", many=True, read_only=True, default=[])
     allocations = AllocationSerializer(many=True, read_only=True)
     narration = serializers.CharField(source="entry.narration", read_only=True, default="")
+    items = serializers.SerializerMethodField(help_text="The bill's own lines, as it prints them. `lines` are the journal's.")
+    details = serializers.SerializerMethodField()
 
     class Meta(BillSerializer.Meta):
-        fields = [*BillSerializer.Meta.fields, "narration", "lines", "allocations"]
+        fields = [*BillSerializer.Meta.fields, "narration", "lines", "allocations", "items", "details"]
         read_only_fields = fields
+
+    @extend_schema_field(BillLineSerializer(many=True))
+    def get_items(self, obj):
+        return BillLineSerializer(bill_records.lines_of(obj), many=True).data
+
+    @extend_schema_field(BillDetailsSerializer)
+    def get_details(self, obj):
+        return BillDetailsSerializer(bill_records.details_of(obj)).data
 
 
 class HeadSerializer(serializers.Serializer):
@@ -118,19 +172,6 @@ class ItemLedgerSerializer(serializers.Serializer):
 
 class ItemLedgerResponseSerializer(serializers.Serializer):
     ledgers = ItemLedgerSerializer(many=True)
-
-
-class ConfirmedLineSerializer(serializers.Serializer):
-    """A line of the invoice as a person left it: kept so the next invoice from this party can be filled in the same way."""
-
-    description = serializers.CharField(max_length=200)
-    read_description = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
-    hsn_sac = serializers.CharField(max_length=8, required=False, allow_blank=True, default="")
-    quantity = serializers.CharField(max_length=20, required=False, allow_blank=True, default="")
-    unit = serializers.CharField(max_length=16, required=False, allow_blank=True, default="")
-    rate_paise = PaiseField(required=False, allow_null=True, default=None)
-    amount_paise = PaiseField(required=False, allow_null=True, default=None)
-    gst_rate = serializers.FloatField(required=False, allow_null=True, default=None, min_value=0, max_value=100)
 
 
 class BillCreateSerializer(serializers.Serializer):
@@ -189,7 +230,11 @@ class BillCreateSerializer(serializers.Serializer):
     )
     items = ConfirmedLineSerializer(
         many=True, required=False, default=list, max_length=100,
-        help_text="The invoice's lines as the person left them. Kept with the invoice, to fill the party's next invoice.",
+        help_text="The invoice's lines as the person left them. Kept with the bill, and used to fill the party's next invoice.",
+    )
+    details = BillDetailsSerializer(
+        required=False, allow_null=True, default=None,
+        help_text="What else the bill prints. Left out, what was read from the file (or, on a change, what the bill had) is kept.",
     )
 
     def validate_reference(self, value: str) -> str:

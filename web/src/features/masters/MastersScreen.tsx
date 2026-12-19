@@ -8,7 +8,7 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { raw } from '@/api/client'
 import { isApiError, messageOf } from '@/api/errors'
@@ -24,15 +24,15 @@ import { GlideChips } from '@/components/ui/glide-chips'
 import { Switch } from '@/components/ui/switch'
 import { Checkbox, Select } from '@/components/ui/controls'
 import { Money } from '@/components/ca/Money'
-import { PagedList } from '@/components/ca/Pager'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { GstinCheckPanel } from '@/features/gst/GstinCheck'
+import { SameCard } from '@/features/duplicates/SameCard'
 import { PartiesFound } from '@/features/statements/PartiesFound'
-import { DataTable } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { formatDate, fyLabel, plural } from '@/lib/format'
+import { formatDate, formatPaise, fyLabel, plural } from '@/lib/format'
 import { NCE_LINES } from '@/lib/nce'
 import { summariseRows } from '@/lib/ledgerRows'
 import { TidyNames, proposals } from './TidyNames'
@@ -88,8 +88,8 @@ export function MastersScreen({ clientId, tab, ledgerId }: { clientId: string; t
         </nav>
       )}
       <div key={tab} className={tab === 'ledgers' ? undefined : 'page-in'}>
-        {tab === 'ledgers' && <Ledgers clientId={clientId} openLedger={ledgerId} />}
-        {tab === 'parties' && <Parties clientId={clientId} />}
+        {tab === 'ledgers' && <div className="grid gap-4"><SameCard clientId={clientId} kind="ledger" /><Ledgers clientId={clientId} openLedger={ledgerId} /></div>}
+        {tab === 'parties' && <div className="grid gap-4"><SameCard clientId={clientId} kind="party" /><Parties clientId={clientId} /></div>}
         {tab === 'rules' && <Rules clientId={clientId} />}
       </div>
     </div>
@@ -119,14 +119,17 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
   // while the entries below are only what has been posted, in the year on screen.
   const placed = useQuery({ ...ledgerRows(clientId, detailId ?? ''), enabled: !!detailId && can('transaction.view') })
 
-  // Arriving from a report line: open that ledger and bring its entries into view.
+  // Arriving from a report line: open that ledger.
   useEffect(() => {
     if (openLedger) setSelectedLedger(openLedger)
   }, [openLedger])
-  const ready = !all.isPending && !entries.isPending
-  useEffect(() => {
-    if (openLedger && ready) document.getElementById('ledger-detail')?.scrollIntoView({ block: 'start' })
-  }, [openLedger, ready])
+  // Its entries are drawn once the list has turned to its page, so they are brought into view when they appear, and only that once.
+  const shownOnce = useRef<string | null>(null)
+  const showOnce = (el: HTMLDivElement | null) => {
+    if (!el || !openLedger || detailId !== openLedger || shownOnce.current === openLedger) return
+    shownOnce.current = openLedger
+    el.scrollIntoView?.({ block: 'start' })
+  }
 
   if (all.isPending || entries.isPending) return <Spinner />
   if (all.error) return <ErrorState error={all.error} retry={() => void all.refetch()} />
@@ -165,7 +168,60 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
     (r) => !q || r.narration.toLowerCase().includes(q) || r.book_narration.toLowerCase().includes(q) || r.counterparty.toLowerCase().includes(q),
   )
 
-  const headCell = 'whitespace-nowrap px-4 py-4 text-xs font-semibold text-muted-foreground'
+  const statsOf = (l: LedgerAccount) => entryStats.get(l.id) ?? { count: 0, debit: 0, credit: 0 }
+  const groupName = (l: LedgerAccount) => LEDGER_GROUP_LABEL.get(l.group ?? '') ?? l.group ?? 'Other'
+  const toggle = (id: string) => setSelectedLedger(selectedLedger === id ? null : id)
+  const figure = (paise: number) => (paise ? formatPaise(paise, { symbol: false }) : '')
+  const columns: GridColumn<LedgerAccount>[] = [
+    {
+      key: 'name',
+      header: 'Ledger',
+      optional: false,
+      className: 'w-full',
+      value: (l) => l.name,
+      cell: (l) => (
+        <>
+          <button type="button" onClick={() => toggle(l.id)} aria-expanded={selectedLedger === l.id} className="inline-flex items-center gap-2 rounded-sm text-left font-medium text-heading">
+            <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', selectedLedger === l.id && 'rotate-90')} />
+            {l.name}
+          </button>
+          {!l.is_active && <Badge className="ml-2">Inactive</Badge>}
+          <span className="block pl-[22px] text-xs text-muted-foreground sm:hidden">{groupName(l)}</span>
+        </>
+      ),
+    },
+    { key: 'group', header: 'Group', priority: 2, className: 'whitespace-nowrap text-muted-foreground', value: groupName },
+    { key: 'placed', header: 'Rows placed (all years)', align: 'right', priority: 2, value: (l) => l.row_count },
+    { key: 'entries', header: `FY ${fyLabel(fy)} entries`, align: 'right', value: (l) => statsOf(l).count },
+    { key: 'debit', header: `FY ${fyLabel(fy)} debit ₹`, align: 'right', priority: 3, value: (l) => statsOf(l).debit, text: (l) => figure(statsOf(l).debit) },
+    { key: 'credit', header: `FY ${fyLabel(fy)} credit ₹`, align: 'right', priority: 3, value: (l) => statsOf(l).credit, text: (l) => figure(statsOf(l).credit) },
+  ]
+  // Every ledger shows both buttons; the ones that cannot be used say why.
+  const ledgerActions = (l: LedgerAccount) => {
+    const isBank = l.group === 'BANK'
+    const editReason = isBank ? 'This is the bank account’s own ledger; it is changed from the bank account.' : undefined
+    const deleteReason = isBank
+      ? 'The bank account’s ledger cannot be deleted.'
+      : l.row_count > 0
+        ? `${plural(l.row_count, 'row')} placed here, so it cannot be deleted. Edit it and untick Active instead.`
+        : statsOf(l).count > 0
+          ? 'It has posted entries, so it cannot be deleted. Edit it and untick Active instead.'
+          : undefined
+    return (
+      <span className="inline-flex justify-end gap-1">
+        <span title={editReason}>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(l)} disabled={!!editReason} aria-label={`Edit ${l.name}`}>
+            Edit
+          </Button>
+        </span>
+        <span title={deleteReason}>
+          <Button size="sm" variant="ghost" onClick={() => void remove(l)} disabled={!!deleteReason} loading={removing.has(l.id)} aria-label={`Delete ${l.name}`}>
+            <Trash2 />
+          </Button>
+        </span>
+      </span>
+    )
+  }
 
   // Deleting waits for the server: the row dims and its button spins, then the row leaves. If the server refuses, the row simply
   // wakes up again with the reason shown.
@@ -205,83 +261,28 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
         </div>
       </div>
 
-      <div role="region" aria-label="Ledgers by Tally group" className="overflow-x-auto rounded-xl border border-border-strong bg-card">
-        {grouped.length === 0 ? (
-          <EmptyState title="No ledgers to show">Tick “Show inactive” or add a ledger.</EmptyState>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Ledgers by Tally group. Select a ledger to open its entries.</caption>
-            <thead className="border-b border-border-strong">
-              <tr>
-                <th scope="col" className={headCell}>Ledger</th>
-                <th scope="col" className={cn(headCell, 'text-right max-sm:hidden')}>Rows placed (all years)</th>
-                <th scope="col" className={cn(headCell, 'text-right')}>FY {fyLabel(fy)} entries</th>
-                <th scope="col" className={headCell}><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {grouped.map((l, index) => {
-                const groupLabel = LEDGER_GROUP_LABEL.get(l.group ?? '') ?? l.group ?? 'Other'
-                const newGroup = index === 0 || grouped[index - 1]!.group !== l.group
-                const isOpen = selectedLedger === l.id
-                const toggle = () => setSelectedLedger(isOpen ? null : l.id)
-                // Every ledger shows both buttons; the ones that cannot be used say why.
-                const isBank = l.group === 'BANK'
-                const editReason = isBank ? 'This is the bank account’s own ledger; it is changed from the bank account.' : undefined
-                const deleteReason = isBank
-                  ? 'The bank account’s ledger cannot be deleted.'
-                  : l.row_count > 0
-                    ? `${plural(l.row_count, 'row')} placed here, so it cannot be deleted. Edit it and untick Active instead.`
-                    : (entryStats.get(l.id)?.count ?? 0) > 0
-                      ? 'It has posted entries, so it cannot be deleted. Edit it and untick Active instead.'
-                      : undefined
-                return (
-                  <Fragment key={l.id}>
-                    {newGroup && (
-                      <tr className="border-b border-border-strong bg-surface-2">
-                        <th scope="rowgroup" colSpan={4} className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">
-                          {groupLabel}
-                        </th>
-                      </tr>
-                    )}
-                    <tr
-                      onClick={(ev) => {
-                        if ((ev.target as HTMLElement).closest('a, button, input, label')) return
-                        toggle()
-                      }}
-                      className={cn('cursor-pointer border-b border-border-strong transition-opacity hover:bg-hover', isOpen && 'bg-surface-2', removing.has(l.id) && 'pointer-events-none opacity-60')}
-                    >
-                      <td className="w-full px-4 py-4">
-                        <button type="button" onClick={toggle} aria-expanded={isOpen} className="inline-flex items-center gap-2 rounded-sm text-left font-medium text-heading">
-                          <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-90')} />
-                          {l.name}
-                        </button>
-                        {!l.is_active && <Badge className="ml-2">Inactive</Badge>}
-                      </td>
-                      <td className="num px-4 py-4 text-right max-sm:hidden">{l.row_count}</td>
-                      <td className="num px-4 py-4 text-right">{entryStats.get(l.id)?.count ?? 0}</td>
-                      <td className="whitespace-nowrap px-4 py-2 text-right">
-                        {manage && (
-                          <span className="inline-flex justify-end gap-1">
-                            <span title={editReason}>
-                              <Button size="sm" variant="ghost" onClick={() => setEditing(l)} disabled={!!editReason} aria-label={`Edit ${l.name}`}>
-                                Edit
-                              </Button>
-                            </span>
-                            <span title={deleteReason}>
-                              <Button size="sm" variant="ghost" onClick={() => void remove(l)} disabled={!!deleteReason} loading={removing.has(l.id)} aria-label={`Delete ${l.name}`}>
-                                <Trash2 />
-                              </Button>
-                            </span>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                    {selected && l.id === detailId && (
-                      <tr className="border-b border-border-strong bg-surface-2 last:border-b-0">
-                        <td colSpan={4} className="max-w-0 overflow-hidden p-0">
-                          <Collapse open={isOpen}>
-                            <div id="ledger-detail" aria-label={`${selected.name} ledger details`} className="grid gap-5 px-5 py-6 sm:pl-10 sm:pr-6 [&>*]:min-w-0">
+      {grouped.length === 0 ? (
+        <EmptyState title="No ledgers to show">Tick “Show inactive” or add a ledger.</EmptyState>
+      ) : (
+        <GridTable
+          id="ledgers"
+          section="ledgerList"
+          caption="Ledgers by Tally group"
+          exportName="Ledgers"
+          columns={columns}
+          rows={grouped}
+          rowKey={(l) => l.id}
+          onOpen={(l) => toggle(l.id)}
+          selectedKey={selectedLedger}
+          reveal={openLedger}
+          rowClassName={(l) => (removing.has(l.id) ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity')}
+          actions={manage ? ledgerActions : undefined}
+          detail={(l) => {
+            if (!selected || l.id !== detailId) return undefined
+            const isOpen = selectedLedger === l.id
+            return (
+              <Collapse open={isOpen}>
+                            <div id="ledger-detail" ref={showOnce} aria-label={`${selected.name} ledger details`} className="grid gap-5 px-5 py-6 sm:pl-10 sm:pr-6 [&>*]:min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-xs font-medium text-muted-foreground">Ledger detail, FY {fyLabel(fy)}</div>
@@ -323,11 +324,13 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
             // With nothing posted the tags on the placed rows say so; only a search that finds nothing needs words.
             q && hasEntries && <p className="py-5 text-center text-sm text-muted-foreground">No posted entries for this ledger in FY {fyLabel(fy)} match this search.</p>
           ) : (
-            <PagedList rows={selectedEntries} resetKey={`${selected.id}|${fy}|${q}`} label={`${selected.name} entries`} section="ledger">
-              {(items) => (
-                <DataTable
+            <GridTable
+                  id="ledger-rows"
+                  section="ledger"
+                  compact
+                  resetKey={`${selected.id}|${fy}|${q}`}
                   caption={`${selected.name}: posted entries`}
-                  rows={items}
+                  rows={selectedEntries}
                   rowKey={(entry) => entry.id}
                   columns={[
                     { key: 'date', header: 'Date', align: 'right', cell: (entry) => formatDate(entry.entry_date) },
@@ -337,8 +340,6 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
                     { key: 'cr', header: 'Credit', align: 'right', cell: (entry) => sideOf(entry, selected.id, 'CR') },
                   ]}
                 />
-              )}
-            </PagedList>
           )}
           {rowSummary && rowSummary.total > 0 && (
             <div className="grid gap-2">
@@ -346,11 +347,13 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
               {placedRows.length === 0 ? (
                 <p className="py-3 text-center text-sm text-muted-foreground">No placed rows match this search.</p>
               ) : (
-                <PagedList rows={placedRows} resetKey={`${selected.id}|${q}`} label={`${selected.name} placed rows`} section="ledger">
-                  {(items) => (
-                <DataTable
+                <GridTable
+                  id="ledger-rows"
+                  section="ledger"
+                  compact
+                  resetKey={`${selected.id}|${q}`}
                   caption={`${selected.name}: rows placed, all years`}
-                  rows={items}
+                  rows={placedRows}
                   rowKey={(r) => r.id}
                   columns={[
                     { key: 'date', header: 'Date', align: 'right', cell: (r) => formatDate(r.value_date) },
@@ -370,23 +373,15 @@ function Ledgers({ clientId, openLedger }: { clientId: string; openLedger?: stri
                     },
                   ]}
                 />
-                  )}
-                </PagedList>
               )}
             </div>
           )}
                             </div>
                           </Collapse>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+            )
+          }}
+        />
+      )}
 
       {editing && <LedgerForm clientId={clientId} ledger={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deciding && (
@@ -661,18 +656,12 @@ function Parties({ clientId }: { clientId: string }) {
   const rules = useQuery(rulesQuery(clientId))
   const [open, setOpen] = useState<string | null>(null)
   const closing = useClosing(open)
-  const body = useRef<HTMLTableSectionElement>(null)
   const [adding, setAdding] = useState(false)
   const [tidying, setTidying] = useState(false)
   const [text, setText] = useState('')
   const [role, setRole] = useState<RoleFilter>('all')
   const manage = can('party.manage')
   const q = text.trim().toLowerCase()
-  // A search or a filter changes what is listed; a short fade says so without remounting the rows.
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    body.current?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
-  }, [role, q])
 
   if (list.isPending) return <Spinner />
   if (list.error) return <ErrorState error={list.error} retry={() => void list.refetch()} />
@@ -683,6 +672,41 @@ function Parties({ clientId }: { clientId: string }) {
   )
   const rulesOf = (id: string) => (rules.data ?? []).filter((r) => r.party === id)
   const tidy = proposals(list.data).length
+  const toggle = (id: string) => {
+    setAdding(false)
+    setOpen(open === id ? null : id)
+  }
+  const taxOf = (p: Party) => [p.tds_section && `TDS ${p.tds_section}`, p.rcm_default && 'RCM', p.msme && 'MSME'].filter((x): x is string => !!x)
+  const columns: GridColumn<Party>[] = [
+    {
+      key: 'name',
+      header: 'Party',
+      optional: false,
+      className: 'w-full',
+      value: (p) => p.canonical_name,
+      cell: (p) => (
+        <span className="flex items-center gap-3">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border bg-muted text-xs font-semibold text-muted-foreground max-sm:hidden">
+            {initials(p.canonical_name)}
+          </span>
+          <span className="min-w-0">
+            <span className="font-medium text-heading">{p.canonical_name}</span>
+            {p.is_active === false && <Badge className="ml-2">Inactive</Badge>}
+          </span>
+        </span>
+      ),
+    },
+    { key: 'gstin', header: 'GSTIN', priority: 2, value: (p) => p.gstin, text: (p) => p.gstin || 'No GSTIN', cell: (p) => <span className={cn('num whitespace-nowrap', !p.gstin && 'text-muted-foreground')}>{p.gstin || 'No GSTIN'}</span> },
+    { key: 'role', header: 'Role', priority: 2, value: (p) => p.role_display },
+    {
+      key: 'tax',
+      header: 'Tax defaults',
+      priority: 3,
+      text: (p) => taxOf(p).join(', '),
+      cell: (p) => (taxOf(p).length ? <span className="flex flex-wrap gap-1.5">{taxOf(p).map((t) => <Badge key={t}>{t}</Badge>)}</span> : <span className="text-faint">—</span>),
+    },
+    { key: 'rules', header: 'Rules', align: 'right', priority: 2, value: (p) => (rules.isPending ? null : rulesOf(p.id).length), text: (p) => (rules.isPending ? '…' : String(rulesOf(p.id).length)) },
+  ]
 
   return (
     <div className="grid gap-3">
@@ -722,72 +746,32 @@ function Parties({ clientId }: { clientId: string }) {
       ) : shown.length === 0 ? (
         <EmptyState title="No party matches">Clear the search box or the filter to see them all.</EmptyState>
       ) : (
-        <PagedList rows={shown} resetKey={`${role}|${q}`} label="parties" section="partyList">
-          {(items) => (
-        <div role="region" aria-label="Parties" className="overflow-x-auto rounded-xl border border-border-strong bg-card">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Parties. Select a party to open its details and rules.</caption>
-            <thead className="border-b border-border-strong text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-4 font-semibold">Party</th>
-                <th scope="col" className="px-4 py-4 font-semibold max-sm:hidden">Role</th>
-                <th scope="col" className="px-4 py-4 font-semibold max-md:hidden">Tax defaults</th>
-                <th scope="col" className="px-4 py-4 text-right font-semibold max-sm:hidden">Rules</th>
-                <th scope="col" className="px-4 py-4"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody ref={body}>
-              {items.map((p) => {
-                const isOpen = open === p.id
-                const detailShown = isOpen || closing === p.id
-                const mine = rulesOf(p.id)
-                const toggle = () => {
-                  setAdding(false)
-                  setOpen(isOpen ? null : p.id)
-                }
-                return (
-                  <Fragment key={p.id}>
-                    <tr
-                      onClick={(ev) => {
-                        if (!manage || (ev.target as HTMLElement).closest('a, button, input, label')) return
-                        toggle()
-                      }}
-                      className={cn('border-b border-border-strong', manage && 'cursor-pointer', isOpen ? 'bg-surface-2' : 'hover:bg-hover', !detailShown && 'last:border-b-0')}
-                    >
-                      <td className="px-4 py-4">
-                        <span className="flex items-center gap-3">
-                          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border bg-muted text-xs font-semibold text-muted-foreground">
-                            {initials(p.canonical_name)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="font-medium text-heading">{p.canonical_name}</span>
-                            {p.is_active === false && <Badge className="ml-2">Inactive</Badge>}
-                            <span className="num block text-xs text-muted-foreground">{p.gstin || 'No GSTIN'}</span>
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-4 py-4 max-sm:hidden">{p.role_display}</td>
-                      <td className="px-4 py-4 max-md:hidden">
-                        <span className="flex flex-wrap gap-1.5">
-                          {p.tds_section && <Badge>TDS {p.tds_section}</Badge>}
-                          {p.rcm_default && <Badge>RCM</Badge>}
-                          {p.msme && <Badge>MSME</Badge>}
-                          {!p.tds_section && !p.rcm_default && !p.msme && <span className="text-faint">—</span>}
-                        </span>
-                      </td>
-                      <td className="num px-4 py-4 text-right max-sm:hidden">{rules.isPending ? '…' : mine.length}</td>
-                      <td className="px-4 py-3 text-right">
-                        {manage && (
-                          <Button size="sm" variant="outline" aria-expanded={isOpen} aria-label={`${isOpen ? 'Close' : 'Edit'} ${p.canonical_name}`} onClick={toggle}>
-                            {isOpen ? 'Close' : 'Edit'}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                    {detailShown && (
-                      <tr className="border-b border-border-strong bg-surface-2 last:border-b-0">
-                        <td colSpan={5} className="max-w-0 overflow-hidden p-0">
-                          <Collapse open={isOpen}>
+        <GridTable
+          id="parties"
+          section="partyList"
+          caption="Parties"
+          exportName="Parties"
+          columns={columns}
+          rows={shown}
+          resetKey={`${role}|${q}`}
+          rowKey={(p) => p.id}
+          selectedKey={open}
+          onOpen={manage ? (p) => toggle(p.id) : undefined}
+          actions={
+            manage
+              ? (p) => (
+                  <Button size="sm" variant="outline" aria-expanded={open === p.id} aria-label={`${open === p.id ? 'Close' : 'Edit'} ${p.canonical_name}`} onClick={() => toggle(p.id)}>
+                    {open === p.id ? 'Close' : 'Edit'}
+                  </Button>
+                )
+              : undefined
+          }
+          detail={(p) => {
+            const isOpen = open === p.id
+            if (!isOpen && closing !== p.id) return undefined
+            const mine = rulesOf(p.id)
+            return (
+              <Collapse open={isOpen}>
                             <div className="grid gap-6 px-5 py-6 sm:pl-[3.75rem] sm:pr-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12 [&>*]:min-w-0">
                               <PartyEditor clientId={clientId} party={p} onClose={() => setOpen(null)} />
                               <div className="grid content-start gap-2">
@@ -807,17 +791,9 @@ function Parties({ clientId }: { clientId: string }) {
                               </div>
                             </div>
                           </Collapse>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-          )}
-        </PagedList>
+            )
+          }}
+        />
       )}
     </div>
   )
@@ -946,7 +922,6 @@ function Rules({ clientId }: { clientId: string }) {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [checking, setChecking] = useState<Rule | null>(null)
-  const listRef = useRef<HTMLUListElement>(null)
   const [chosen, setChosen] = useState<Record<string, boolean>>({})
   const queue = useRef<Record<string, Promise<void>>>({})
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
@@ -1000,6 +975,27 @@ function Rules({ clientId }: { clientId: string }) {
     }
   }
 
+  const wordsOf = (r: Rule) => `${MATCH_LABEL[r.match_type ?? ''] ?? r.match_type} ${r.pattern}, ${DIRECTION_LABEL[r.direction ?? 'ANY']}, to ${r.ledger_name}`
+  const columns: GridColumn<Rule>[] = [
+    {
+      key: 'when',
+      header: 'When',
+      optional: false,
+      value: (r) => r.pattern,
+      text: (r) => `${MATCH_LABEL[r.match_type ?? ''] ?? r.match_type} ${r.pattern}`,
+      cell: (r) => (
+        <>
+          {MATCH_LABEL[r.match_type ?? ''] ?? r.match_type} <strong className="font-semibold text-heading">{r.pattern}</strong>
+        </>
+      ),
+    },
+    { key: 'money', header: 'Money', priority: 2, className: 'whitespace-nowrap', value: (r) => DIRECTION_WORDS[r.direction ?? 'ANY'] },
+    { key: 'ledger', header: 'Place in', optional: false, value: (r) => r.ledger_name, cell: (r) => <span className="font-medium text-heading">{r.ledger_name}</span> },
+    { key: 'source', header: 'Where it came from', priority: 3, className: 'whitespace-nowrap', value: (r) => SOURCE_LABEL[r.source] ?? r.source },
+    { key: 'sure', header: 'Sure', align: 'right', priority: 3, value: (r) => Math.round((r.confidence ?? 0) * 100), text: (r) => `${Math.round((r.confidence ?? 0) * 100)}%` },
+    { key: 'used', header: 'Used', align: 'right', priority: 2, value: (r) => r.hit_count },
+    { key: 'last', header: 'Last used', priority: 3, className: 'whitespace-nowrap', value: (r) => r.last_hit_at, text: (r) => (r.last_hit_at ? formatDate(r.last_hit_at.slice(0, 10)) : '') },
+  ]
   const sorted = [...list.data].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || b.hit_count - a.hit_count)
   return (
     <div className="grid gap-3">
@@ -1017,41 +1013,34 @@ function Rules({ clientId }: { clientId: string }) {
       {sorted.length === 0 ? (
         <EmptyState title="No rules yet">Rules appear here as you place rows in Review with “Remember this” ticked.</EmptyState>
       ) : (
-        <PagedList rows={sorted} resetKey="rules" label="rules" section="rules">
-          {(items) => (
-        <ul ref={listRef} aria-label="Rules" className="divide-y divide-border-strong overflow-hidden rounded-xl border border-border-strong bg-card">
-          {items.map((r) => {
-            const words = `${MATCH_LABEL[r.match_type ?? ''] ?? r.match_type} ${r.pattern}, ${DIRECTION_LABEL[r.direction ?? 'ANY']}, to ${r.ledger_name}`
+        <GridTable
+          id="rules"
+          section="rules"
+          caption="Rules"
+          exportName="Rules"
+          columns={columns}
+          rows={sorted}
+          rowKey={(r) => r.id}
+          rowClassName={(r) => cn('transition-opacity', removing.has(r.id) && 'pointer-events-none opacity-60', !isOn(r) && 'text-muted-foreground')}
+          actions={(r) => {
+            const words = wordsOf(r)
             return (
-              <li key={r.id} className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-4 transition-[colors,opacity] hover:bg-hover', removing.has(r.id) && 'pointer-events-none opacity-60')}>
-                <div className={cn('min-w-0 flex-1 basis-80 transition-opacity duration-200', !isOn(r) && 'opacity-60')}>
-                  <p className="text-[15px]">
-                    <RuleSentence rule={r} />
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {SOURCE_LABEL[r.source] ?? r.source} · sure <span className="num">{Math.round((r.confidence ?? 0) * 100)}%</span> · used <span className="num">{r.hit_count}</span>
-                    {r.last_hit_at ? ` · last ${formatDate(r.last_hit_at.slice(0, 10))}` : ''}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  {r.source !== 'SEED' && (
-                    <Button size="sm" variant="ghost" onClick={() => setChecking(r)} aria-label={`Check rule: ${words}`}>
-                      Check
-                    </Button>
-                  )}
-                  {manage && r.source !== 'SEED' && (
-                    <Button size="sm" variant="ghost" onClick={() => void remove(r)} loading={removing.has(r.id)} aria-label={`Delete rule: ${words}`}>
-                      <Trash2 /> Delete
-                    </Button>
-                  )}
-                  <Switch checked={isOn(r)} pending={r.id in chosen} disabled={!manage} label={`Active: ${words}`} onChange={() => toggle(r)} />
-                </div>
-              </li>
+              <span className="inline-flex items-center gap-1">
+                {r.source !== 'SEED' && (
+                  <Button size="sm" variant="ghost" onClick={() => setChecking(r)} aria-label={`Check rule: ${words}`}>
+                    Check
+                  </Button>
+                )}
+                {manage && r.source !== 'SEED' && (
+                  <Button size="sm" variant="ghost" onClick={() => void remove(r)} loading={removing.has(r.id)} aria-label={`Delete rule: ${words}`}>
+                    <Trash2 />
+                  </Button>
+                )}
+                <Switch checked={isOn(r)} pending={r.id in chosen} disabled={!manage} label={`Active: ${words}`} onChange={() => toggle(r)} />
+              </span>
             )
-          })}
-        </ul>
-          )}
-        </PagedList>
+          }}
+        />
       )}
       {checking && (
         <RuleCheck

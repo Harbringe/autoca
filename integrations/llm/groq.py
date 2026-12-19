@@ -118,7 +118,7 @@ class GroqLLMAdapter(LLMAdapter):
     #: What the provider is called in errors.
     LABEL = "Groq"
 
-    def _request(self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None) -> dict:
+    def _request(self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None, effort: str = "") -> dict:
         """The chat-completions body. ``user`` is text, or a list of content parts (text and images)."""
         return {
             "model": self.model,
@@ -137,9 +137,9 @@ class GroqLLMAdapter(LLMAdapter):
         return self._complete(system, user, max_tokens, shared, schema)
 
     def _complete(
-        self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None
+        self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None, effort: str = ""
     ) -> LLMResponse:
-        body = json.dumps(self._request(system, user, max_tokens, shared, schema)).encode()
+        body = json.dumps(self._request(system, user, max_tokens, shared, schema, effort)).encode()
 
         payload = self._post(body)
 

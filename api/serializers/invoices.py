@@ -10,6 +10,7 @@ from integrations import files
 from integrations.pdf.base import PdfExtractionError
 from integrations.registry import get_pdf
 from ledger.invoice_intake import MAX_INVOICE_BYTES, MAX_INVOICE_PAGES
+from ledger.item_names import parts
 from ledger.models import BillKind, InvoiceReading
 
 
@@ -92,7 +93,10 @@ class CheckSerializer(serializers.Serializer):
 class ReadItemSerializer(serializers.Serializer):
     description = serializers.CharField()
     item_code = serializers.CharField(allow_blank=True, default="", help_text="The supplier's item or sauda code, as printed.")
-    pack_size = serializers.CharField(allow_blank=True, default="", help_text="For example 12 x 1 LTR, as printed.")
+    pack_size = serializers.CharField(allow_blank=True, default="", help_text="The size of one piece: 1 Ltr.")
+    product = serializers.CharField(allow_blank=True, default="", help_text="The description without its size and packing.")
+    packing = serializers.CharField(allow_blank=True, default="", help_text="What one piece comes in: Tin, Jar.")
+    per_box = serializers.CharField(allow_blank=True, default="", help_text="How many pieces one box holds.")
     batch_no = serializers.CharField(allow_blank=True, default="")
     boxes = serializers.CharField(allow_blank=True, default="", help_text="The boxes or cartons on the line, when printed. `quantity` is the count the rate is charged on.")
     pieces = serializers.CharField(allow_blank=True, default="", help_text="The pieces (nos) on the line, when printed.")
@@ -177,6 +181,11 @@ class ReadFieldsSerializer(serializers.Serializer):
 class PartyHintSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     name = serializers.CharField()
+    how = serializers.ChoiceField(
+        choices=["gstin", "exact", "sound", "reading", "alike"],
+        help_text="How it was told: its GSTIN, its name or a confirmed spelling, a name said the same, another way the handwriting reads, or a name only close.",
+    )
+    gstin = serializers.CharField(allow_blank=True, help_text="The GSTIN on the party's record, if it has one.")
 
 
 class BillHintSerializer(serializers.Serializer):
@@ -209,7 +218,7 @@ class InvoiceReadingSerializer(serializers.Serializer):
     checks = CheckSerializer(many=True)
     created_at = serializers.DateTimeField()
     read = ReadFieldsSerializer(allow_null=True, help_text="What was read; null when nothing could be.")
-    suggested_party = PartyHintSerializer(allow_null=True, help_text="The client's party with the GSTIN that was read, if any.")
+    suggested_party = PartyHintSerializer(allow_null=True, help_text="The client's party this invoice is with, if it has one.")
     matching_bill = BillHintSerializer(
         allow_null=True, help_text="A bill already booked from this very invoice that has no file yet."
     )
@@ -225,7 +234,7 @@ class InvoiceReadingSerializer(serializers.Serializer):
     )
 
 
-def reading_payload(reading: InvoiceReading, fields: dict, party, matching, payments=()) -> dict:
+def reading_payload(reading: InvoiceReading, fields: dict, party, matching, payments=(), how: str = "") -> dict:
     total = fields.get("total_paise")
     return {
         "id": reading.pk,
@@ -265,7 +274,7 @@ def reading_payload(reading: InvoiceReading, fields: dict, party, matching, paym
                 "payment_terms": fields.get("payment_terms", ""),
                 "currency": fields.get("currency", ""),
                 "expense_hint": fields.get("expense_hint", ""),
-                "items": fields.get("items", []),
+                "items": [{**i, "product": parts(i.get("description", "")).product} for i in fields.get("items", [])],
                 "tcs_paise": fields.get("tcs_paise", 0),
                 "other_charges_paise": fields.get("other_charges_paise", 0),
                 "discount_paise": fields.get("discount_paise"),
@@ -280,7 +289,7 @@ def reading_payload(reading: InvoiceReading, fields: dict, party, matching, paym
             if fields
             else None
         ),
-        "suggested_party": {"id": party.pk, "name": party.canonical_name} if party else None,
+        "suggested_party": {"id": party.pk, "name": party.canonical_name, "how": how or "gstin", "gstin": party.gstin} if party else None,
         "matching_bill": (
             {"id": matching.pk, "reference": matching.reference, "party_name": matching.party.canonical_name}
             if matching

@@ -28,7 +28,7 @@ function LedgerMonths({ clientId, fy, ledgerId, onBack }: { clientId: string; fy
           {d.ledger.name} <span className="text-muted-foreground">({d.ledger.group_label})</span>
         </h3>
       </div>
-      <table className="w-full" aria-label={`${d.ledger.name} by month`}>
+      <table className="report-grid w-full" aria-label={`${d.ledger.name} by month`}>
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
             <th className="py-1 font-medium">Month</th>
@@ -75,7 +75,7 @@ export function GroupSummaryReport({ clientId, fy }: { clientId: string; fy: num
   if (d.groups.length === 0) return <p className="text-sm text-muted-foreground">Nothing is booked for this year yet.</p>
 
   return (
-    <table className="w-full text-sm" aria-label="Group summary">
+    <table className="report-grid w-full text-sm" aria-label="Group summary">
       <thead>
         <tr className="text-left text-xs text-muted-foreground">
           <th className="py-1 font-medium">Group</th>

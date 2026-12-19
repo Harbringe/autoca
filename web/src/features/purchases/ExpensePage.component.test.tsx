@@ -8,6 +8,7 @@ import { ledgers as ledgersQuery, parties as partiesQuery } from '@/api/queries/
 import { clientDetail } from '@/api/queries/clients'
 import type { Bill, BillDetail, Client, InvoiceReading, LedgerAccount, Party } from '@/api/types'
 import { ExpensePage } from './ExpensePage'
+import { prefillOfBill } from './prefill'
 
 vi.mock('@/api/client', () => ({ raw: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ me: { permissions: [] }, can: () => true }) }))
@@ -104,14 +105,12 @@ describe('one purchase or sale on its own page', () => {
     expect(screen.getByDisplayValue('80154/26/O4160')).toBeInTheDocument()
     expect(screen.getByDisplayValue('27-09-2026')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Supplier' })).toHaveValue('p1')
-    const facts = screen.getByRole('region', { name: 'Read from the receipt' })
-    expect(within(facts).getByText('Card')).toBeInTheDocument()
-    // The two sides of the invoice read From, To: the supplier's printed details and the client's own GSTIN, filled in.
-    const sides = screen.getByRole('region', { name: 'From and to' })
-    expect(within(sides).getByText('Silver Stone, Handewadi, Pune')).toBeInTheDocument()
-    expect(within(sides).getByText('From · seller')).toBeInTheDocument()
-    expect(within(sides).getByText('To · buyer')).toBeInTheDocument()
-    expect(within(sides).getByLabelText('Client’s GSTIN on this invoice')).toHaveValue('27AAACB2230M1ZT')
+    // What else the bill prints, a page at a time: the party, how it was paid, and where it is booked.
+    expect(screen.getByLabelText('Address')).toHaveValue('Silver Stone, Handewadi, Pune')
+    await userEvent.click(screen.getByRole('tab', { name: 'Payment' }))
+    expect(screen.getByLabelText('Paid by')).toHaveValue('card')
+    await userEvent.click(screen.getByRole('tab', { name: 'Books' }))
+    expect(screen.getByLabelText('Client’s GSTIN on this bill')).toHaveValue('27AAACB2230M1ZT')
     // The narration is worked out from the lines, the party and the invoice number.
     expect(screen.getByLabelText('Narration')).toHaveValue('Being purchase of Biryani, Thali from Jubilant FoodWorks Limited vide invoice 80154/26/O4160')
     expect(await screen.findByAltText('Page 1 of 1 of the uploaded file')).toBeInTheDocument()
@@ -120,13 +119,13 @@ describe('one purchase or sale on its own page', () => {
 
   it('points the taxable value at the ledger the receipt says it was for', async () => {
     renderIt()
+    await userEvent.click(await screen.findByRole('tab', { name: 'Books' }))
     expect(await screen.findByPlaceholderText('Food & Beverages Expenses')).toBeInTheDocument()
   })
 
   it('lists the printed lines and offers one ledger line per item when they add up', async () => {
     renderIt()
-    await userEvent.click(await screen.findByRole('tab', { name: 'Itemizations (2)' }))
-    const lines = screen.getByRole('list', { name: 'Lines as printed on the invoice' })
+    const lines = await screen.findByRole('table', { name: 'Lines on the bill' })
     expect(within(lines).getByDisplayValue('Biryani')).toBeInTheDocument()
     expect(within(lines).getAllByDisplayValue('9963')).toHaveLength(2)
 
@@ -137,7 +136,8 @@ describe('one purchase or sale on its own page', () => {
         { description: 'Biryani', ledger: 'l1', ledger_name: 'Purchases - Biryani', created: false },
       ],
     } as never)
-    await userEvent.click(screen.getByRole('button', { name: 'Use one line per item' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Books' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Use one ledger per item' }))
 
     expect(await screen.findAllByRole('textbox', { name: 'Amount (₹)' })).toHaveLength(2)
     expect(screen.getByText('Biryani')).toBeInTheDocument()
@@ -149,28 +149,28 @@ describe('one purchase or sale on its own page', () => {
       read: { ...READ, items: READ.items.map((i, n) => (n === 0 ? { ...i, quantity: '6', usual_quantity: '60', remembered: true, read_description: 'FPPUS 120 Bags' } : i)) },
     } as unknown as InvoiceReading
     renderIt({}, [withUsual])
-    await userEvent.click(await screen.findByRole('tab', { name: /Itemizations/ }))
-    const description = screen.getByLabelText('Description of line 1')
+    const description = await screen.findByLabelText('Item of line 1')
     await userEvent.clear(description)
     await userEvent.type(description, 'Cement PPC')
     expect(description).toHaveValue('Cement PPC')
-    expect(screen.getByLabelText('Quantity of line 1')).toHaveValue('6')
+    expect(screen.getByLabelText('Qty of line 1')).toHaveValue('6')
+    await userEvent.click(screen.getByRole('button', { name: 'The rest of line 1' }))
+    expect(screen.getByText('Read from the bill as: FPPUS 120 Bags')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Usually 60' }))
-    expect(screen.getByLabelText('Quantity of line 1')).toHaveValue('60')
+    expect(screen.getByLabelText('Qty of line 1')).toHaveValue('60')
   })
 
   it('offers to read the lines again when none were read, and asks the server to', async () => {
     const empty = { ...READING, read: { ...READ, items: [] } } as unknown as InvoiceReading
     renderIt({}, [empty])
-    await userEvent.click(await screen.findByRole('tab', { name: /Itemizations/ }))
-    expect(screen.getByText(/No lines were read from this invoice/)).toBeInTheDocument()
+    expect(await screen.findByText(/No lines were read from this invoice/)).toBeInTheDocument()
     // The server's answer has the lines now, and the list of readings is read again after it.
     vi.mocked(raw.post).mockResolvedValue(READING)
     vi.mocked(raw.get).mockImplementation(async (path: string) => (path.includes('/invoices/') ? { results: [READING], next: null } : { pages: 1, filename: 'lunch.jpeg' }))
     await userEvent.click(screen.getByRole('button', { name: 'Read the lines again' }))
     expect(raw.post).toHaveBeenCalledWith(expect.stringContaining('/reread/'), {})
     // The form shows the new lines, not the empty ones it started with.
-    expect(await screen.findByLabelText('Description of line 1')).toHaveValue('Biryani')
+    expect(await screen.findByLabelText('Item of line 1')).toHaveValue('Biryani')
     expect(screen.queryByText(/No lines were read from this invoice/)).not.toBeInTheDocument()
   })
 
@@ -185,8 +185,8 @@ describe('one purchase or sale on its own page', () => {
   it('warns when the invoice is made out to someone other than the client', async () => {
     renderIt()
     // The client is Acme; the invoice says Acme Traders, which is the same business, so no warning.
-    await screen.findByRole('region', { name: 'From and to' })
-    expect(screen.queryByText(/Check it is the right client/)).not.toBeInTheDocument()
+    await screen.findByRole('combobox', { name: 'Supplier' })
+    expect(screen.queryByText(/as the buyer, not/)).not.toBeInTheDocument()
     const other = { ...READING, read: { ...READ, buyer_name: 'S.B.H Dryfruits' } } as unknown as InvoiceReading
     cleanup()
     renderIt({}, [other])
@@ -196,8 +196,8 @@ describe('one purchase or sale on its own page', () => {
   it('takes the client’s trade name as the client', async () => {
     const other = { ...READING, read: { ...READ, buyer_name: 'Namuna Holidays' } } as unknown as InvoiceReading
     renderIt({}, [other], [], undefined, { trade_name: 'Namuna Holidays' })
-    await screen.findByRole('region', { name: 'From and to' })
-    expect(screen.queryByText(/Check it is the right client|made out to/)).not.toBeInTheDocument()
+    await screen.findByRole('combobox', { name: 'Supplier' })
+    expect(screen.queryByText(/as the buyer, not/)).not.toBeInTheDocument()
   })
 
   it('says only Save while the type is not known, and fills the party from the invoice once it is chosen', async () => {
@@ -212,45 +212,103 @@ describe('one purchase or sale on its own page', () => {
     expect(screen.getByRole('combobox', { name: 'Voucher type' })).toHaveValue('')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voucher type' }), 'PURCHASE')
     // Not on file, so the new-supplier panel opens with what the invoice printed.
-    expect(await screen.findByDisplayValue('Brand New Supplier')).toBeInTheDocument()
-    expect(screen.getByDisplayValue('27AAAAA0000A1Z5')).toBeInTheDocument()
+    const added = within(await screen.findByRole('group', { name: 'New supplier' }))
+    expect(added.getByDisplayValue('Brand New Supplier')).toBeInTheDocument()
+    expect(added.getByDisplayValue('27AAAAA0000A1Z5')).toBeInTheDocument()
   })
 
   it('does not call it a purchase, or pick the Purchases ledger, while the type is not known', async () => {
     const unsure = { ...READING, kind: '', suggested_party: null, read: { ...READ, suggested_kind: '', expense_hint: '' } } as unknown as InvoiceReading
     renderIt({}, [unsure])
     expect(await screen.findByRole('heading', { name: /^Invoice/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Books' }))
     expect(screen.queryByRole('heading', { name: /Purchase invoice/ })).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText('Purchases')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voucher type' }), 'SALES')
     expect(await screen.findByPlaceholderText('Sales')).toBeInTheDocument()
   })
 
-  it('shows the document in words and keeps boilerplate behind the first few facts', async () => {
+  it('shows the document in words, and offers only pages of details the bill has something on', async () => {
     const wordy = {
       ...READING,
       read: { ...READ, details: { document_type: 'tax_invoice', notes: 'Goods once sold will not be taken back.', po_number: 'PO-9' } },
     } as unknown as InvoiceReading
     renderIt({}, [wordy])
-    const facts = await screen.findByRole('region', { name: 'Read from the receipt' })
-    expect(within(facts).getByText('Tax invoice')).toBeInTheDocument()
-    expect(within(facts).queryByText('tax_invoice')).not.toBeInTheDocument()
+    const tabs = await screen.findByRole('tablist', { name: 'Pages of details' })
+    expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Party', 'Order and e-invoice', 'Payment', 'This client, as printed', 'Books'])
+    await userEvent.click(within(tabs).getByRole('tab', { name: 'Order and e-invoice' }))
+    expect(screen.getByLabelText('Document type')).toHaveDisplayValue('Tax invoice')
+    expect(screen.getByLabelText('PO no.')).toHaveValue('PO-9')
+    // A detail the bill does not have is added by searching for it, and its page opens.
+    await userEvent.click(screen.getByRole('button', { name: 'Add detail' }))
+    await userEvent.type(await screen.findByLabelText('Find a field'), 'vehicle{Enter}')
+    expect(await screen.findByLabelText('Vehicle no.')).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Transport' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('reads To, From the other way round on a sale', async () => {
+  it('shows the buyer as the party on a sale', async () => {
     const sale = { ...READING, kind: 'SALES', suggested_party: null, read: { ...READ, supplier_name: 'Acme Traders', buyer_name: 'New Customer Stores' } } as unknown as InvoiceReading
     renderIt({}, [sale])
-    const sides = await screen.findByRole('region', { name: 'From and to' })
-    expect(within(sides).getByText('From · seller')).toBeInTheDocument()
-    expect(within(sides).getByRole('combobox', { name: 'Customer' })).toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Customer' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Name on the bill')).toHaveValue('New Customer Stores')
   })
 
   it('hides and shows the receipt viewer', async () => {
     renderIt()
-    await userEvent.click(await screen.findByRole('button', { name: /Hide receipt viewer/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Hide the bill' }))
     expect(screen.queryByRole('complementary', { name: 'Receipt' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Show receipt viewer' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show the bill' }))
     expect(screen.getByRole('complementary', { name: 'Receipt' })).toBeInTheDocument()
+  })
+
+  it('keeps every line and detail when it is saved, and goes on to the next file', async () => {
+    const full = {
+      ...READING,
+      read: { ...READ, taxable_paise: 100000, total_paise: 100000, details: { vehicle_no: 'MH12AB1234', po_date: '2026-09-20' }, items: READ.items.map((i, n) => (n === 0 ? { ...i, boxes: '3', batch_no: 'B7', cgst_paise: 1500 } : i)) },
+    } as unknown as InvoiceReading
+    const next = { ...READING, id: 'r2', filename: 'dinner.jpeg' } as unknown as InvoiceReading
+    renderIt({}, [full, next])
+    vi.mocked(raw.post).mockResolvedValue({ voucher_type: 'Purchase', entry_no: 4, reference: '80154' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save & next' }))
+
+    await waitFor(() => expect(raw.post).toHaveBeenCalled())
+    const body = vi.mocked(raw.post).mock.calls[0]![1] as Record<string, unknown>
+    expect(body.items).toEqual([
+      expect.objectContaining({ description: 'Biryani', boxes: '3', batch_no: 'B7', cgst_paise: 1500, gst_rate: 5 }),
+      expect.objectContaining({ description: 'Thali', amount_paise: 40000 }),
+    ])
+    expect(body.details).toMatchObject({ vehicle_no: 'MH12AB1234', po_date: '2026-09-20', supplier_address: 'Silver Stone, Handewadi, Pune', buyer_gstin: '27AAACB2230M1ZT' })
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { clientId: 'c1', itemId: 'r2' } })))
+  })
+
+  it('says when the figures do not add up to the total on the bill', async () => {
+    renderIt()
+    expect(await screen.findByRole('status', { name: 'Check against the bill' })).toHaveTextContent('₹83.00 less than the bill’s total of ₹1,083.00')
+  })
+
+  it('carries a changed line into the value, the tax and the total', async () => {
+    const taxed = { ...READING, read: { ...READ, cgst_paise: 2500, sgst_paise: 2500, total_paise: 105000 } } as unknown as InvoiceReading
+    renderIt({}, [taxed])
+    const status = await screen.findByRole('status', { name: 'Check against the bill' })
+    expect(status).toHaveTextContent('Adds up to the total on the bill')
+    const qty = screen.getByLabelText('Qty of line 1')
+    await userEvent.clear(qty)
+    await userEvent.type(qty, '4')
+    expect(screen.getByLabelText('Amount of line 1')).toHaveValue('1200.00')
+    const totals = screen.getByRole('region', { name: 'What this comes to' })
+    expect(totals).toHaveTextContent('Before GST₹1,600.00')
+    expect(screen.getByLabelText('CGST')).toHaveValue('40.00')
+    expect(totals).toHaveTextContent('Total₹1,680.00')
+    expect(status).toHaveTextContent('₹630.00 more than the bill’s total')
+  })
+
+  it('turns the lines ten at a time, and shows a line just added', async () => {
+    const many = { ...READING, read: { ...READ, items: Array.from({ length: 20 }, (_, n) => ({ ...READ.items[1], description: `Item ${n + 1}`, amount_paise: 5000 })) } } as unknown as InvoiceReading
+    renderIt({}, [many])
+    expect(await screen.findByLabelText('Item of line 10')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Item of line 11')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByLabelText('Item of line 21')).toBeInTheDocument()
   })
 
   it('says what to look at before saving', async () => {
@@ -258,7 +316,7 @@ describe('one purchase or sale on its own page', () => {
     await userEvent.click(await screen.findByRole('button', { name: /View alerts \(2\)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Alerts' })
     expect(within(dialog).getByText('Taxable value plus tax does not equal the total.')).toBeInTheDocument()
-    expect(within(dialog).getByText(/not sure of: invoice_date/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/not sure of: invoice date/)).toBeInTheDocument()
   })
 
   it('on a new one asks for the receipt, reads it, and moves to its page', async () => {
@@ -287,5 +345,31 @@ describe('one purchase or sale on its own page', () => {
     const books = screen.getByRole('region', { name: 'On the books' })
     expect(within(books).getByText('Nothing yet. A payment from the bank statement will settle it.')).toBeInTheDocument()
     expect(screen.getByText('Purchase No. 7')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['posted item by item', ['Purchases - Biryani', 'Purchases - Thali'], [{ ledger: 'l1', amount_paise: 100000 }], true],
+    ['split over two ledgers', ['Purchases', 'Food & Beverages Expenses'], [{ ledger: 'i1', amount_paise: 60000 }, { ledger: 'i2', amount_paise: 40000 }], false],
+  ])('changes a bill that was %s without asking for its ledgers again', async (_how, names, heads, itemwise) => {
+    const lines = names.map((ledger_name, n) => ({ id: `n${n}`, ledger_account: `i${n + 1}`, ledger_name, ledger_group: 'PURCHASE', direction: 'DR', amount_paise: n ? 40000 : 60000, party: null, tds_section: '' }))
+    lines.push({ ...lines[0]!, id: 'tax', ledger_account: 't1', ledger_name: 'Input IGST', ledger_group: 'DUTIES_TAXES', amount_paise: 5000 })
+    const bill = {
+      id: 'b1', kind: 'PURCHASE', party: 'p1', party_name: 'Jubilant FoodWorks Limited', reference: '80154', bill_date: '2026-09-27', due_date: null, narration: 'Lunch',
+      taxable_paise: 100000, cgst_paise: 0, sgst_paise: 0, igst_paise: 5000, cess_paise: 0, round_off_paise: 0, tds_paise: 0, rcm: false,
+      total_paise: 105000, total_display: '', open_paise: 100000, open_display: '', document: null, has_document: false, is_locked: false,
+      voucher_type: 'Purchase', entry_no: 7, lines, allocations: [], items: READ.items, details: { vehicle_no: 'MH12' },
+    } as unknown as BillDetail
+    LEDGERS.push(ledger('i1', names[0]!, 'PURCHASE'), ledger('i2', names[1]!, 'PURCHASE'))
+    renderIt({ as: 'bill', itemId: 'b1' }, [], [bill as unknown as Bill], bill)
+    LEDGERS.splice(-2)
+    vi.mocked(raw.post).mockResolvedValue({ voucher_type: 'Purchase', entry_no: 7, reference: '80154' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(raw.post).toHaveBeenCalled())
+    expect(vi.mocked(raw.post).mock.calls[0]![1]).toMatchObject({ heads, itemwise, narration: 'Lunch', details: { vehicle_no: 'MH12' } })
+  })
+
+  it('starts a credit note from the sales ledger it was posted to', () => {
+    const note = { id: 'n1', kind: 'CREDIT_NOTE', taxable_paise: 5000, lines: [{ ledger_account: 's1', ledger_name: 'Sales', ledger_group: 'SALES', party: null, direction: 'DR', amount_paise: 5000 }] }
+    expect(prefillOfBill(note as unknown as BillDetail, undefined).headLedger).toBe('s1')
   })
 })

@@ -5,7 +5,7 @@
 // Keys: J and K for the next and the previous alert, O to open the one selected, and the arrows once the list has focus.
 
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Alert, AlertModule } from '@/api/types'
 import { Money } from '@/components/ca/Money'
@@ -232,6 +232,17 @@ export function AlertsInbox({ alerts, filter, onFilter }: { alerts: Alert[]; fil
                             <span className={cn('block text-[15px] font-medium leading-snug text-heading', (by !== 'severity' || many) && 'mt-2')}>{alert.title}</span>
                           </span>
                           {alert.amount_display && <Money display={alert.amount_display} className="num shrink-0 text-[13px] font-semibold" />}
+                          {/* The arrow keys move along the rows and O opens one, so this is not a second stop for the Tab key. */}
+                          <Link
+                            to={alert.to as never}
+                            search={alert.search as never}
+                            tabIndex={-1}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[13px] font-medium text-link underline-offset-2 hover:underline"
+                          >
+                            {actionLabel(alert)}
+                            <ChevronRight className="size-4" aria-hidden />
+                          </Link>
                         </li>
                       )
                     })}

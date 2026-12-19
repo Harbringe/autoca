@@ -16,7 +16,7 @@ import type { FirmMetrics, MetricsTurnaround } from '@/api/types'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { KpiCard } from '@/components/ca/KpiCard'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDate, plural } from '@/lib/format'
 import { attentionClients, daysText, estimateNote, minutesText, NOT_ENOUGH_DATA, percentText, turnaroundByName } from '@/lib/metrics'
 import { rangeFor, type PeriodKey, type Range } from '@/lib/period'
@@ -141,20 +141,24 @@ function Loaded({ data }: { data: FirmMetrics }) {
 }
 
 function Turnaround({ rows }: { rows: MetricsTurnaround[] }) {
-  const columns: Column<MetricsTurnaround>[] = [
-    { key: 'person', header: 'Person', cell: (t) => <span className="font-medium text-heading">{t.member.name}</span> },
-    { key: 'done', header: 'Statements completed', align: 'right', priority: 2, cell: (t) => (t.statements_completed ? t.statements_completed : nil) },
-    { key: 'posted', header: 'Median days, upload to posted', align: 'right', cell: (t) => <Days n={t.median_days_upload_to_posted} /> },
-    { key: 'signed', header: 'Books signed off', align: 'right', priority: 2, cell: (t) => (t.books_signed_off ? t.books_signed_off : nil) },
-    { key: 'review', header: 'Median days, request to sign-off', align: 'right', priority: 3, cell: (t) => <Days n={t.median_days_request_to_sign_off} /> },
+  const columns: GridColumn<MetricsTurnaround>[] = [
+    { key: 'person', header: 'Person', optional: false, value: (t) => t.member.name, cell: (t) => <span className="font-medium text-heading">{t.member.name}</span> },
+    { key: 'done', header: 'Statements completed', align: 'right', priority: 2, value: (t) => t.statements_completed, cell: (t) => (t.statements_completed ? t.statements_completed : nil) },
+    { key: 'posted', header: 'Median days, upload to posted', align: 'right', value: (t) => t.median_days_upload_to_posted, cell: (t) => <Days n={t.median_days_upload_to_posted} /> },
+    { key: 'signed', header: 'Books signed off', align: 'right', priority: 2, value: (t) => t.books_signed_off, cell: (t) => (t.books_signed_off ? t.books_signed_off : nil) },
+    { key: 'review', header: 'Median days, request to sign-off', align: 'right', priority: 3, value: (t) => t.median_days_request_to_sign_off, cell: (t) => <Days n={t.median_days_request_to_sign_off} /> },
   ]
   return (
-    <DataTable
+    <GridTable
+      id="turnaround"
+      section="work"
+      unsorted
+      exportName="Turnaround"
       caption="Turnaround per person in the period"
       columns={columns}
       rows={rows}
       rowKey={(t) => t.member.id}
-      empty={<EmptyState title="Nothing finished in this period">No statement was completed and no books were signed off by anyone.</EmptyState>}
+      instead={<EmptyState title="Nothing finished in this period">No statement was completed and no books were signed off by anyone.</EmptyState>}
     />
   )
 }

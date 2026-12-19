@@ -2,16 +2,15 @@
 // by side, the suppliers, and the credit notes. The same lines, in the same words, as the Excel.
 
 import { Pencil } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { messageOf } from '@/api/errors'
-import { PagedList } from '@/components/ca/Pager'
 import type { GstLine, GstReport } from '@/api/types'
 import { Money } from '@/components/ca/Money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { DataTable, type Column } from '@/components/ui/table'
-import { formatDate } from '@/lib/format'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
+import { formatDate, formatPaise } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DECISION_BADGE } from './logic'
 import { bySource, byStatus, bySupplier, sumOf, toneOf, type Group, type SupplierTotals, type Tone } from './lines'
@@ -21,6 +20,7 @@ type Tab = (typeof TABS)[number]
 
 const TONE: Record<Tone, string> = { good: 'text-success', warn: 'text-warning', bad: 'text-destructive', plain: 'text-heading' }
 
+const figure = (paise: number | null) => (paise === null ? '' : formatPaise(paise, { symbol: false }))
 const money = (paise: number | null) => <Money paise={paise} symbol={false} dash />
 
 export function ReconLines({
@@ -46,9 +46,7 @@ export function ReconLines({
     lines.length === 0 ? (
       <Empty>Nothing with this status.</Empty>
     ) : (
-      <PagedList rows={lines} resetKey={`${label}|${status}`} label={label} section="gst">
-        {(page) => <LineTable lines={page} label={label} noun={noun} canPrepare={canPrepare} onOpen={onOpen} onRemark={onRemark} />}
-      </PagedList>
+      <LineTable lines={lines} resetKey={status} label={label} noun={noun} canPrepare={canPrepare} onOpen={onOpen} onRemark={onRemark} />
     )
 
   return (
@@ -75,7 +73,7 @@ export function ReconLines({
         <>
           <GroupTable
             caption="Invoices by status"
-            first="Invoices"
+            first="Heads"
             rows={byStatus(invoices)}
             total={{ label: 'Total', ...sumOf(invoices) }}
             tone={(label) => TONE[toneOf(label)]}
@@ -142,7 +140,7 @@ function GroupTable({
   tone?: (label: string) => string
   onShow?: (label: string) => void
 }) {
-  const columns: Column<Group>[] = [
+  const columns: GridColumn<Group>[] = [
     {
       key: 'label',
       header: first,
@@ -169,7 +167,7 @@ function GroupTable({
       ))}
     </tr>
   )
-  return <DataTable caption={caption} columns={columns} rows={rows} rowKey={(g) => g.label} footer={foot} />
+  return <GridTable id="gst-groups" section="gst" compact whole caption={caption} columns={columns} rows={rows} rowKey={(g) => g.label} footer={foot} />
 }
 
 function Credit({ report }: { report: GstReport }) {
@@ -182,7 +180,10 @@ function Credit({ report }: { report: GstReport }) {
     { label: 'In GSTR-2B, not in the books', paise: s.unclaimed_in_2b_paise },
   ]
   return (
-    <DataTable
+    <GridTable
+      id="gst-credit"
+      section="gst"
+      compact whole
       caption="Input tax credit"
       columns={[
         { key: 'label', header: 'Input tax credit', cell: (r) => r.label },
@@ -195,18 +196,17 @@ function Credit({ report }: { report: GstReport }) {
 }
 
 function Suppliers({ lines }: { lines: GstLine[] }) {
-  const columns: Column<SupplierTotals>[] = [
-    { key: 'supplier', header: 'Supplier', sticky: true, cell: (r) => <span className="font-medium text-heading">{r.supplier}</span> },
-    { key: 'portalInvoices', header: 'Portal invoices', align: 'right', priority: 2, cell: (r) => <span className="num">{r.portalInvoices}</span> },
-    { key: 'booksInvoices', header: 'Books invoices', align: 'right', priority: 2, cell: (r) => <span className="num">{r.booksInvoices}</span> },
-    { key: 'portalTax', header: 'Portal GST ₹', align: 'right', cell: (r) => money(r.portalTax) },
-    { key: 'booksTax', header: 'Books GST ₹', align: 'right', cell: (r) => money(r.booksTax) },
-    { key: 'difference', header: 'Difference ₹', align: 'right', cell: (r) => <span className={cn(Math.abs(r.difference) > 100 && 'font-semibold text-warning')}>{money(r.difference)}</span> },
+  const rows = useMemo(() => bySupplier(lines), [lines])
+  const columns: GridColumn<SupplierTotals>[] = [
+    { key: 'supplier', header: 'Supplier', sticky: true, optional: false, value: (r) => r.supplier, cell: (r) => <span className="font-medium text-heading">{r.supplier}</span> },
+    { key: 'portalInvoices', header: 'Portal invoices', align: 'right', priority: 2, value: (r) => r.portalInvoices },
+    { key: 'booksInvoices', header: 'Books invoices', align: 'right', priority: 2, value: (r) => r.booksInvoices },
+    { key: 'portalTax', header: 'Portal GST ₹', align: 'right', value: (r) => r.portalTax, text: (r) => figure(r.portalTax), cell: (r) => money(r.portalTax) },
+    { key: 'booksTax', header: 'Books GST ₹', align: 'right', value: (r) => r.booksTax, text: (r) => figure(r.booksTax), cell: (r) => money(r.booksTax) },
+    { key: 'difference', header: 'Difference ₹', align: 'right', value: (r) => r.difference, text: (r) => figure(r.difference), cell: (r) => <span className={cn(Math.abs(r.difference) > 100 && 'font-semibold text-warning')}>{money(r.difference)}</span> },
   ]
   return (
-    <PagedList rows={bySupplier(lines)} resetKey="suppliers" label="Suppliers" section="gst">
-      {(page) => <DataTable caption="Suppliers, portal GST minus books GST" columns={columns} rows={page} rowKey={(r) => r.supplier} />}
-    </PagedList>
+    <GridTable id="gst-suppliers" section="gst" exportName="GST by supplier" caption="Suppliers, portal GST minus books GST" columns={columns} rows={rows} rowKey={(r) => r.supplier} />
   )
 }
 
@@ -224,6 +224,7 @@ function Side({ tax, taxable }: { tax: number | null; taxable: number | null }) 
 
 function LineTable({
   lines,
+  resetKey,
   label,
   noun,
   canPrepare,
@@ -231,6 +232,7 @@ function LineTable({
   onRemark,
 }: {
   lines: GstLine[]
+  resetKey: string
   label: string
   noun: string
   canPrepare: boolean
@@ -242,10 +244,12 @@ function LineTable({
     const one = l.portal_date ?? l.books_date
     return one ? formatDate(one) : ''
   }
-  const columns: Column<GstLine>[] = [
+  const columns: GridColumn<GstLine>[] = [
     {
       key: 'status',
       header: 'Status',
+      value: (l) => l.status,
+      text: (l) => [l.status, l.needs_decision ? 'Needs a decision' : l.decision ? DECISION_BADGE[l.decision as keyof typeof DECISION_BADGE] : ''].filter(Boolean).join(' '),
       cell: (l) => (
         <span className="grid w-[9.5rem] justify-items-start gap-1 whitespace-normal py-1">
           <span className={cn('font-semibold', TONE[toneOf(l.status)])}>{l.status}</span>
@@ -272,6 +276,9 @@ function LineTable({
     {
       key: 'supplier',
       header: `Supplier and ${noun.toLowerCase()}`,
+      optional: false,
+      value: (l) => l.supplier,
+      text: (l) => [l.supplier, l.gstin, l.number, dates(l), l.source].filter(Boolean).join(' '),
       cell: (l) => (
         <span className="block w-[11.5rem]">
           <span className="block truncate font-medium text-heading" title={`${l.supplier}${l.gstin ? ` · ${l.gstin}` : ''}`}>
@@ -283,12 +290,12 @@ function LineTable({
       ),
     },
     // Each side in one column, the tax with its taxable value under it, so the remarks stay on screen.
-    { key: 'portal', header: 'Portal GST ₹', align: 'right', cell: (l) => <Side tax={l.portal_tax_paise} taxable={l.portal_taxable_paise} /> },
-    { key: 'books', header: 'Books GST ₹', align: 'right', cell: (l) => <Side tax={l.books_tax_paise} taxable={l.books_taxable_paise} /> },
-    { key: 'diff', header: 'GST difference ₹', align: 'right', priority: 2, cell: (l) => money((l.portal_tax_paise ?? 0) - (l.books_tax_paise ?? 0)) },
+    { key: 'portal', header: 'Portal GST ₹', align: 'right', value: (l) => l.portal_tax_paise, text: (l) => [figure(l.portal_tax_paise), figure(l.portal_taxable_paise)].join(' '), cell: (l) => <Side tax={l.portal_tax_paise} taxable={l.portal_taxable_paise} /> },
+    { key: 'books', header: 'Books GST ₹', align: 'right', value: (l) => l.books_tax_paise, text: (l) => [figure(l.books_tax_paise), figure(l.books_taxable_paise)].join(' '), cell: (l) => <Side tax={l.books_tax_paise} taxable={l.books_taxable_paise} /> },
+    { key: 'diff', header: 'GST difference ₹', align: 'right', priority: 2, value: (l) => (l.portal_tax_paise ?? 0) - (l.books_tax_paise ?? 0), text: (l) => figure((l.portal_tax_paise ?? 0) - (l.books_tax_paise ?? 0)), cell: (l) => money((l.portal_tax_paise ?? 0) - (l.books_tax_paise ?? 0)) },
     { key: 'remarks', header: 'Remarks', cell: (l) => <Remark line={l} canEdit={canPrepare} onSave={onRemark} /> },
   ]
-  return <DataTable caption={label} columns={columns} rows={lines} rowKey={(l) => l.match} onRowClick={(l) => onOpen(l.match)} />
+  return <GridTable id="gst-lines" section="gst" caption={label} columns={columns} rows={lines} resetKey={resetKey} rowKey={(l) => l.match} onOpen={(l) => onOpen(l.match)} />
 }
 
 /** What the paper says about a line, which a person may replace. A saved remark is a permanent note on the invoice. */

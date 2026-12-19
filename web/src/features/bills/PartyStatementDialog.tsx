@@ -65,7 +65,7 @@ export function PartyStatementDialog({
           <ErrorState error={statement.error} retry={() => void statement.refetch()} />
         ) : (
           data && (
-            <table className="w-full text-sm">
+            <table className="report-grid w-full text-sm">
               <caption className="sr-only">
                 Statement of account of {partyName}, {formatDate(data.date_from)} to {formatDate(data.date_to)}
               </caption>

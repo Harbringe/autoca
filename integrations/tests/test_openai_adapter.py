@@ -117,3 +117,14 @@ def test_groq_is_unchanged_by_the_shared_request_builder():
 def test_a_provider_without_image_support_says_so():
     with pytest.raises(LLMUnavailable):
         StubLLMAdapter().complete_json_with_images("s", "u", [b"x"])
+
+
+def test_how_long_to_think_is_sent_only_when_asked_for():
+    adapter = OpenAILLMAdapter(api_key="k", model="m")
+    with mock.patch("urllib.request.urlopen", side_effect=[_ok({"a": 1}), _ok({"a": 1})]) as opened:
+        adapter.complete_json_with_images("sys", "read", [b"p"], effort="low")
+        with_it = _sent(opened)[1]
+        adapter.complete_json_with_images("sys", "read", [b"p"])
+        without = _sent(opened)[1]
+
+    assert with_it["reasoning_effort"] == "low" and "reasoning_effort" not in without

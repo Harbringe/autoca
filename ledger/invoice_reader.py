@@ -47,6 +47,8 @@ class Reading:
     #: Who issued it and who is billed, when the page says which GSTIN is which; blank when only one is printed.
     supplier_gstin: str = ""
     buyer_gstin: str = ""
+    #: Other ways a handwritten name could be read (``ledger.bill_names``), to look for among the client's parties.
+    name_readings: list[str] = field(default_factory=list)
     #: Fields the reader said it could not read clearly (a scan only), for a person to check against the page.
     unsure: list[str] = field(default_factory=list)
     invoice_no: str = ""
@@ -254,8 +256,14 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     reading.other_charges_paise = (money("freight") or 0) + (money("other_charges") or 0)
     reading.discount_paise = money("discount")
     reading.details = _details(fields, reject)
+    if money("freight"):
+        # Counted in the other charges above; said apart so the bill can show it as freight.
+        reading.details["freight_paise"] = str(money("freight"))
     _taxable_from_a_bare_total(reading)
     _taxable_from_the_lines(reading)
+    _repair_one_line(reading)
+    _repair_from_tax(reading)
+    _repair_the_tax(reading)
     _fill_gst_rates(reading)  # after the taxable value, which the rates are worked out from
     _absorb_paise_rounding(reading)
     reading.rejected = rejected
@@ -267,8 +275,12 @@ def reading_from_fields(fields: dict, *, today: datetime.date | None = None) -> 
     reading.checks = _checks(reading, today)
     if "taxable_note" in reading.details:
         reading.checks.append(_TAXABLE_FROM_TOTAL)
+    if "repair_note" in reading.details:
+        reading.checks.append(Check("repaired_figure", False, reading.details["repair_note"]))
     if "taxable_from_lines_note" in reading.details:
         reading.checks.append(_TAXABLE_FROM_LINES)
+        reading.checks.extend(_gst_amount_gaps(reading))
+    elif len(reading.items) == 1:  # one line is one rate, so a tax that is no rate of it means a figure was misread or miswritten
         reading.checks.extend(_gst_amount_gaps(reading))
     reading.checks.extend(_name_spelling(reading))
     return reading
@@ -367,6 +379,126 @@ def _gst_amount_gaps(reading: Reading) -> list[Check]:
     return [Check("gst_amount", False, " ".join(said))] if said else []
 
 
+def _slab_of(tax: int, taxable: int) -> bool:
+    """Whether ``tax`` is exactly a usual GST rate on ``taxable``, to the paise each half is rounded by."""
+    return taxable > 0 and any(slab and abs(taxable * slab / 100 - tax) <= 2 for slab in GST_SLABS)
+
+
+def _repair_from_tax(reading: Reading) -> None:
+    """A misread taxable value put right from the total and the tax, when the GST rate bears it out.
+
+    A handwritten 4 read as 5 in the taxable value leaves total less tax as the only figure the tax is a GST rate of. Only the
+    taxable value is ever replaced: the total is what was paid, and is never changed. Said so, and never proved.
+    """
+    if reading.total_paise is None:
+        return
+    tax = reading.cgst_paise + reading.sgst_paise + reading.igst_paise + reading.cess_paise
+    if not tax or (not reading.igst_paise and reading.cgst_paise != reading.sgst_paise):
+        return
+    rest = reading.round_off_paise + reading.tcs_paise + reading.other_charges_paise
+    implied = reading.total_paise - tax - rest
+    old = reading.taxable_paise
+    if old is not None and abs(old + tax + rest - reading.total_paise) <= PAISE_ROUNDING:
+        return
+    # A taxable value the tax already fits is not the misread one, and a miss of under a rupee is rounding, said as such.
+    if old is None or _slab_of(tax, old) or abs(old - implied) < 100:
+        return
+    if not _slab_of(tax, implied):
+        return
+    reading.taxable_paise = implied
+    reading.details["repair_note"] = f"The value before tax was read as {old / 100:,.2f}; the total less GST is {implied / 100:,.2f}."
+    for item in reading.items:
+        if len(reading.items) == 1 and item.get("amount_paise") in (old, None):
+            item["amount_paise"] = implied
+
+
+def _repair_the_tax(reading: Reading) -> None:
+    """GST that was misread, or read for one half only, put right when the value and the total leave exactly a usual GST rate.
+
+    The value before tax and the total are both kept. What is between them is the tax only when it is a GST rate of that value to the
+    paisa, which a misread value or total is not. Said so, and never proved. A bill on which no tax was read is filled only when it is
+    plainly a GST bill (a GSTIN, or it says tax invoice): on any other the difference could be anything.
+    """
+    if not reading.taxable_paise or reading.total_paise is None or reading.cess_paise:
+        return
+    tax = reading.cgst_paise + reading.sgst_paise + reading.igst_paise
+    needed = reading.total_paise - reading.taxable_paise - reading.round_off_paise - reading.tcs_paise - reading.other_charges_paise
+    even = reading.igst_paise == 0 and reading.cgst_paise == reading.sgst_paise
+    one_kind = even or not (reading.cgst_paise or reading.sgst_paise)
+    if needed <= 0 or (abs(needed - tax) < 100 and one_kind) or not _slab_of(needed, reading.taxable_paise):
+        return
+    if not tax and not (reading.gstins or reading.details.get("document_type") == "tax_invoice"):
+        return
+    states = {g[:2] for g in (reading.supplier_gstin, reading.buyer_gstin) if g}
+    if reading.igst_paise and (reading.cgst_paise or reading.sgst_paise) and len(states) != 2 and not (reading.supplier_gstin and reading.buyer_gstin):
+        return  # both kinds were read and nothing says which the bill charges
+    igst = len(states) == 2 if reading.supplier_gstin and reading.buyer_gstin else bool(reading.igst_paise)
+    was = f"CGST {reading.cgst_paise / 100:,.2f}, SGST {reading.sgst_paise / 100:,.2f}, IGST {reading.igst_paise / 100:,.2f}" if tax else "nothing"
+    half = needed // 2
+    reading.cgst_paise, reading.sgst_paise, reading.igst_paise = (0, 0, needed) if igst else (half, half, 0)
+    if not igst and needed % 2:
+        reading.round_off_paise += 1
+    now = f"IGST {needed / 100:,.2f}" if igst else f"CGST and SGST {half / 100:,.2f} each"
+    reading.details["repair_note"] = f"The GST was read as {was}; the total less the value before tax is {now}."
+
+
+def _repair_one_line(reading: Reading) -> None:
+    """One line's amount that was misread, when its own quantity and rate give the amount that makes the lines add up."""
+    amounts = [i.get("amount_paise") for i in reading.items]
+    if reading.taxable_paise is None or not amounts:
+        return
+    if amounts == [None]:
+        reading.items[0]["amount_paise"] = reading.taxable_paise
+        return
+    if any(a is None for a in amounts):
+        return
+    gap = sum(amounts) - reading.taxable_paise
+    if abs(gap) < 100:
+        return
+    fixes = []
+    for item in reading.items:
+        count, rate = _quantity(item.get("quantity")), item.get("rate_paise")
+        if not count or not rate:
+            continue
+        made, near = count * rate, count * 0.5 + 1  # a printed rate is rounded to the paisa, so the product is only near
+        meant = item["amount_paise"] - gap
+        if meant > 0 and abs(made - meant) <= near and abs(made - item["amount_paise"]) > near:
+            fixes.append((item, meant))
+    if len(fixes) == 1:
+        item, meant = fixes[0]
+        reading.details["line_note"] = (
+            f"The amount of “{item['description'][:40]}” was read as {item['amount_paise'] / 100:,.2f}; its quantity and rate make {meant / 100:,.2f}."
+        )
+        item["amount_paise"] = meant
+        if "items" not in reading.unsure:
+            reading.unsure.append("items")
+
+
+def doubts(reading: Reading) -> dict[str, str]:
+    """What does not add up in a reading, by kind and in words: worth asking the page again about."""
+    said = {
+        c.name: c.detail
+        for c in _checks(reading, datetime.date.today())
+        if not c.ok and c.name in ("amounts_found", "arithmetic", "tax_split")
+    }
+    for rejected in reading.rejected:
+        if str(rejected.get("field", "")).endswith("gstin"):
+            said[rejected["field"]] = f"The GSTIN was read as {rejected['value']}, which is not a valid one."
+    if len(reading.items) == 1 and reading.taxable_paise:
+        said |= {c.name: c.detail for c in _gst_amount_gaps(reading)}
+    amounts = [i.get("amount_paise") for i in reading.items]
+    if not amounts and reading.total_paise:
+        said["lines"] = "No line of the bill was read."
+    elif amounts and reading.taxable_paise is not None:
+        # Lines may be written with the tax in them, and then add up to the total.
+        fits = (reading.taxable_paise, reading.total_paise or 0, reading.taxable_paise + (reading.discount_paise or 0))
+        if any(a is None for a in amounts):
+            said["lines"] = "A line has no amount."
+        elif all(abs(sum(amounts) - f) >= 100 for f in fits):
+            said["lines"] = f"The lines add up to {sum(amounts) / 100:,.2f}, and the value before tax was read as {reading.taxable_paise / 100:,.2f}."
+    return said
+
+
 #: The most the printed figures may differ from the printed total, in paise, and be taken as the invoice's own rounding.
 PAISE_ROUNDING = 5
 
@@ -388,6 +520,13 @@ def _absorb_paise_rounding(reading: Reading) -> None:
         reading.details["rounding_note"] = (
             f"The printed figures miss the total by {abs(gap)} paisa{'' if abs(gap) == 1 else 's'}; it is entered as round-off."
         )
+    elif gap and abs(gap) < 100 and reading.total_paise % 100 == 0 and not reading.round_off_paise:
+        # A total written in whole rupees, over a tax that is exactly a GST rate of the value: the paise were simply dropped.
+        tax = reading.cgst_paise + reading.sgst_paise + reading.igst_paise + reading.cess_paise
+        if tax and _slab_of(tax, reading.taxable_paise):
+            reading.round_off_paise = -gap
+            # Filled in, but said: a misread paisa in the value looks the same, so a person sees it before it is booked.
+            reading.details.setdefault("repair_note", f"The total is written in whole rupees; {abs(gap)} paise are entered as round-off.")
 
 
 PAYMENT_MODES = ("cash", "card", "upi", "bank_transfer", "cheque", "credit")
@@ -495,6 +634,11 @@ def _fill_gst_rates(reading: Reading) -> None:
         # Lines added up to make the taxable value are filled with the rate the bill's own tax comes to, usual or not.
         rate_of = _written_rate if "taxable_from_lines_note" in reading.details else lambda t, v: _snap(t * 100 / v)
         overall = rate_of(tax, reading.taxable_paise) if tax else None
+    if overall and printed == {overall / 2} and reading.cgst_paise and reading.cgst_paise == reading.sgst_paise:
+        # "CGST 2.5%" was taken for the whole rate; the tax charged is twice that.
+        for item in reading.items:
+            item["gst_rate"] = None
+        printed = set()
     for item in reading.items:
         if item.get("gst_rate") is not None:
             item["gst_rate_derived"] = False
@@ -539,7 +683,7 @@ def _items(raw) -> list[dict]:
         if not isinstance(entry, dict):
             continue
         description = " ".join(str(entry.get("description") or "").split())[:200]
-        if not description:
+        if not description and (_money_value(entry.get("amount")) is None or _quantity(entry.get("quantity")) is None):
             continue
         quantity = _quantity(entry.get("quantity"))
         rate_pct = entry.get("gst_rate")
@@ -548,6 +692,7 @@ def _items(raw) -> list[dict]:
         out.append(
             {
                 "description": description,
+                "as_written": " ".join(str(entry.get("as_written") or "").split())[:200],
                 "item_code": " ".join(str(entry.get("item_code") or "").split())[:30],
                 "pack_size": " ".join(str(entry.get("pack_size") or "").split())[:30],
                 "batch_no": " ".join(str(entry.get("batch_no") or "").split())[:30],

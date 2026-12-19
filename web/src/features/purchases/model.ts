@@ -158,6 +158,15 @@ const words = (text: string) =>
  * The ledger an invoice's own description points to: the one sharing the most words with "Food and beverages" or "Office
  * rent". Only a suggestion for the form; undefined when no ledger shares a word, so the form falls back to the standard one.
  */
+const SALE_GROUPS = new Set(['SALES', 'DIRECT_INCOME', 'INDIRECT_INCOME'])
+
+/** Whether a bill of this side can be for this ledger: a purchase is never put on a sales or income ledger by itself, nor a sale on a cost. */
+export const onSide = (ledger: Pick<LedgerAccount, 'group'>, purchase: boolean): boolean => SALE_GROUPS.has(ledger.group ?? '') !== purchase
+
+/** The ledgers one may be suggested from: its own side's, without those kept for one product each ("Purchases - Oil 1 Ltr"). */
+export const suggestable = <L extends Pick<LedgerAccount, 'name' | 'group'>>(ledgers: L[], purchase: boolean): L[] =>
+  ledgers.filter((l) => onSide(l, purchase) && !/^(Purchases|Sales) - /.test(l.name))
+
 export function suggestLedger(hint: string, ledgers: Pick<LedgerAccount, 'id' | 'name'>[]): string | undefined {
   const wanted = new Set(words(hint))
   if (wanted.size === 0) return undefined

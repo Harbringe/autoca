@@ -100,3 +100,41 @@ def test_a_bill_carrying_the_clients_own_gstin_as_seller_keeps_its_customer(monk
     parsed = _read(supplier_gstin=own)
 
     assert (parsed.supplier_name, parsed.buyer_name) == ("", "Vimal Traders")
+
+
+def test_a_bill_between_two_other_businesses_is_said_to_be_so(monkeypatch):
+    monkeypatch.setattr(invoice_intake, "own_gstins", lambda client: set())
+
+    def whose(supplier, buyer, client=CLIENT):
+        parsed = reading_from_fields({"supplier_name": supplier, "buyer_name": buyer, "client_role": "buyer", "total": 10})
+        invoice_intake.check_whose(client, parsed)
+        return [c.detail for c in parsed.checks if c.name == "other_client"], suggest_kind(client, parsed).get("kind")
+
+    said, kind = whose("Vimal Oil Mills", "Sunil Agency")
+    assert said == ["This bill is from Vimal Oil Mills to Sunil Agency, and neither is Asha Deshpande. Check it belongs to this client."] and not kind
+    for buyer in ("ASHA DESHPANDE", "Namuna Holiday", "नमुना हॉटेल", ""):
+        assert whose("Vimal Oil Mills", buyer) == ([], "PURCHASE")
+    # A client whose name says nothing telling cannot be told apart by it.
+    assert whose("Vimal Oil Mills", "Sunil Agency", SimpleNamespace(name="Kirana Stores", trade_name=""))[0] == []
+
+
+def test_half_the_rate_printed_on_the_line_is_put_right():
+    line = {"description": "Oil", "quantity": 25, "amount": 41904.76, "gst_rate": 2.5}
+    parsed = reading_from_fields({"taxable": 41904.76, "cgst": 1047.62, "sgst": 1047.62, "total": 44000, "items": [line]})
+    assert parsed.items[0]["gst_rate"] == 5
+
+
+def test_the_client_is_known_by_its_one_telling_word():
+    client = SimpleNamespace(name="Namuna Agencies", trade_name="")
+    parsed = reading_from_fields({"supplier_name": "Vimal Oil Mills", "buyer_name": "NAMUNA AGENCY", "total": 10})
+    assert suggest_kind(client, parsed)["kind"] == "PURCHASE"
+
+
+def test_a_tax_that_is_no_rate_of_the_one_line_is_asked_about_again():
+    from ledger.invoice_reader import doubts
+
+    line = {"description": "Oil", "quantity": 10, "amount": 21990.48}
+    wrong = reading_from_fields({"taxable": 21990.48, "cgst": 529.76, "sgst": 529.76, "total": 23050, "items": [line]})
+    assert "gst_amount" in doubts(wrong) and any(c.name == "gst_amount" and not c.ok for c in wrong.checks)
+    right = reading_from_fields({"taxable": 21190.48, "cgst": 529.76, "sgst": 529.76, "total": 22250, "items": [{**line, "amount": 21190.48}]})
+    assert "gst_amount" not in doubts(right)

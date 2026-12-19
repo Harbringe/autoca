@@ -13,7 +13,7 @@ import type { MemberWithWork, MemberWork, MetricKey } from '@/api/types'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { Spinner } from '@/components/ui/spinner'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDate, plural } from '@/lib/format'
 import { rangeFor, type PeriodKey, type Range } from '@/lib/period'
 import { usePageTitle } from '@/lib/title'
@@ -101,10 +101,13 @@ function People({ range, selected, onSelect, title }: { range: Range; selected?:
   const people = [...results].sort((a, b) => a.name.localeCompare(b.name))
   const total = (k: MetricKey) => people.reduce((sum, p) => sum + p.work[k], 0)
   const active = people.filter((person) => person.is_active).length
-  const columns: Column<MemberWithWork>[] = [
+  const columns: GridColumn<MemberWithWork>[] = [
     {
       key: 'person',
       header: 'Person',
+      optional: false,
+      value: (p) => p.name,
+      text: (p) => `${p.name}, ${p.role_display}`,
       cell: (p) => (
         <div>
           <button
@@ -124,12 +127,14 @@ function People({ range, selected, onSelect, title }: { range: Range; selected?:
         </div>
       ),
     },
-    ...metrics.map<Column<MemberWithWork>>((m, i) => ({
+    ...metrics.map<GridColumn<MemberWithWork>>((m, i) => ({
       key: m.key,
       header: m.label,
       align: 'right',
       priority: i < 2 ? 1 : 3,
+      value: (p) => p.work[m.key],
       cell: (p) => count(p.work[m.key]),
+      total: (shown) => shown.reduce((sum, p) => sum + p.work[m.key], 0),
     })),
   ]
   return (
@@ -143,24 +148,16 @@ function People({ range, selected, onSelect, title }: { range: Range; selected?:
           <StatCard key={metric.key} label={metric.label} value={total(metric.key)} />
         ))}
       </StatGrid>
-      <DataTable
+      <GridTable
+        id="people-work"
+        section="work"
+        unsorted
+        exportName="Work by person"
         caption="Work done by each person in the period"
         columns={columns}
         rows={people}
         rowKey={(p) => p.id}
-        selectedKey={selected}
-        footer={
-          people.length > 1 ? (
-            <tr>
-              <th scope="row" className="px-3 py-2 text-left">All shown</th>
-              {metrics.map((m, i) => (
-                <td key={m.key} className={cn('num px-3 py-2 text-right', i >= 2 && 'max-lg:hidden')}>
-                  {total(m.key)}
-                </td>
-              ))}
-            </tr>
-          ) : undefined
-        }
+        selectedKey={selected ?? null}
       />
     </section>
   )
@@ -178,10 +175,12 @@ function PersonWork({ memberId, range, heading }: { memberId: string; range: Ran
   const activeDays = w.by_day.filter((d) => d.count > 0).length
   const waiting = w.open_work.filter((c) => c.unresolved > 0 || c.pending_approval > 0)
 
-  const byClient: Column<ByClient>[] = [
+  const byClient: GridColumn<ByClient>[] = [
     {
       key: 'client',
       header: 'Client',
+      optional: false,
+      value: (c) => c.name,
       cell: (c) =>
         c.id ? (
           <Link to="/clients/$clientId" params={{ clientId: c.id }} className="font-medium text-heading hover:underline">
@@ -191,19 +190,21 @@ function PersonWork({ memberId, range, heading }: { memberId: string; range: Ran
           c.name
         ),
     },
-    ...shownMetrics.map<Column<ByClient>>((m, i) => ({
+    ...shownMetrics.map<GridColumn<ByClient>>((m, i) => ({
       key: m.key,
       header: m.label,
       align: 'right',
       priority: i < 2 ? 1 : 3,
+      value: (c) => c[m.key],
       cell: (c) => count(c[m.key]),
     })),
   ]
-  const waitingCols: Column<OpenWork>[] = [
-    { key: 'client', header: 'Client', cell: (c) => <span className="font-medium text-heading">{c.name}</span> },
+  const waitingCols: GridColumn<OpenWork>[] = [
+    { key: 'client', header: 'Client', optional: false, value: (c) => c.name, cell: (c) => <span className="font-medium text-heading">{c.name}</span> },
     {
       key: 'unresolved',
       header: 'Rows to place',
+      value: (c) => c.unresolved,
       align: 'right',
       cell: (c) =>
         c.unresolved ? (
@@ -217,6 +218,7 @@ function PersonWork({ memberId, range, heading }: { memberId: string; range: Ran
     {
       key: 'pending',
       header: 'Ready to approve',
+      value: (c) => c.pending_approval,
       align: 'right',
       cell: (c) =>
         c.pending_approval ? (
@@ -258,7 +260,7 @@ function PersonWork({ memberId, range, heading }: { memberId: string; range: Ran
         {shownMetrics.length === 0 ? (
           <p className="text-sm text-muted-foreground">No recorded work in this period.</p>
         ) : (
-          <DataTable caption="Work by client in the period" columns={byClient} rows={w.by_client} rowKey={(c) => c.id ?? 'deleted'} />
+          <GridTable id="work-by-client" section="work" exportName="Work by client" caption="Work by client in the period" columns={byClient} rows={w.by_client} rowKey={(c) => c.id ?? 'deleted'} />
         )}
       </section>
 
@@ -269,7 +271,7 @@ function PersonWork({ memberId, range, heading }: { memberId: string; range: Ran
         {!waiting.length ? (
           <p className="text-sm text-muted-foreground">Nothing is waiting on the clients this person can open.</p>
         ) : (
-          <DataTable caption="Open work on this person’s clients" columns={waitingCols} rows={waiting} rowKey={(c) => c.id} />
+          <GridTable id="open-work" section="work" exportName="Open work" caption="Open work on this person’s clients" columns={waitingCols} rows={waiting} rowKey={(c) => c.id} />
         )}
         <p className="text-[13px] text-muted-foreground">
           “Rows to place” have no ledger yet. “Ready to approve” have a ledger and wait for a Senior CA.
@@ -300,7 +302,7 @@ function DailyActivity({ days, activeDays }: { days: MemberWork['by_day']; activ
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-[13px] text-link underline">Show as a table</summary>
         <div className="relative mt-2 max-h-64 overflow-auto rounded-md border">
-          <table className="w-full text-left text-sm">
+          <table className="report-grid w-full text-left text-sm">
             <caption className="sr-only">Recorded actions by day</caption>
             <thead className="sticky top-0 bg-surface-2 text-xs text-muted-foreground">
               <tr>

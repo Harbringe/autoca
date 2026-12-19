@@ -164,4 +164,4 @@ def test_when_the_figures_are_a_few_paise_out_it_says_by_how_much_and_suggests_r
     reading = reading_from_fields(fields)
 
     assert not reading.proved
-    assert "0.16 more than the total" in reading.failed[0].detail and "Round off" in reading.failed[0].detail
+    assert reading.round_off_paise == -16 and "16 paise are entered as round-off" in reading.failed[0].detail

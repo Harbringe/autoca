@@ -10,6 +10,7 @@ import type { Alert, AlertModule } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
+import { actionLabel } from './alertAdvice'
 import { sortAlerts } from './alertView'
 
 export const SEVERITY_LABEL: Record<Alert['severity'], string> = { critical: 'Urgent', high: 'Important', medium: 'To do' }
@@ -62,7 +63,10 @@ export function AlertRow({ alert, showClient = true, onNavigate, className }: { 
           <span className="mt-0.5 block font-medium text-heading">{alert.title}</span>
           <span className="line-clamp-2 text-[13px] text-muted-foreground">{alert.detail}</span>
         </span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden />
+        <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[13px] font-medium text-link group-hover:underline">
+          {actionLabel(alert)}
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
+        </span>
       </Link>
     </li>
   )

@@ -24,6 +24,12 @@ export function adviceFor(alert: Alert): string {
       return 'Look at what changed after approval, then approve it again or put it back.'
     case 'tds':
       return 'Deposit the challan and record it, or note the late fee.'
+    case 'client_gstin_missing':
+      return 'Add the client’s GSTIN, and each file is told to be a purchase or a sale by itself.'
+    case 'invoice_unbooked':
+      return 'Open the file, check what was read, and save it.'
+    case 'bill_without_document':
+      return 'Open the bill and attach its file.'
     case 'tds_due':
       return 'Prepare the challan before the due date.'
     default:
@@ -31,7 +37,21 @@ export function adviceFor(alert: Alert): string {
   }
 }
 
-/** The name of the screen the alert opens, for its button ("Open TDS"). */
+/** Alerts whose fix is one plain act: the link says the act, not the screen. */
+const ACT: Record<string, string> = {
+  client_gstin_missing: 'Add the GSTIN',
+  invoice_unbooked: 'Book the invoice',
+  bill_without_document: 'Open the bill',
+  fixed_asset_unregistered: 'Open Assets',
+  statements: 'Upload statements',
+}
+
+/** What the alert's link says: the act, else the name of the screen it opens ("Open TDS"). */
 export function actionLabel(alert: Alert): string {
+  const several = (alert.count ?? 1) > 1
+  if (several && alert.kind === 'invoice_unbooked') return 'Book the invoices'
+  if (several && alert.kind === 'bill_without_document') return 'See the bills'
+  if (ACT[alert.kind]) return ACT[alert.kind]!
+  if (alert.to.endsWith('/open-items')) return 'Open To fix'
   return `Open ${clientScreenName(alert.to) ?? 'it'}`
 }

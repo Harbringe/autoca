@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { People } from '@/features/clients/ClientTeamScreen'
 import { TabNav } from '@/components/ui/tabs'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDate, plural } from '@/lib/format'
 import { nextTarget, STAGES, STAGE_HINT, STAGE_LABEL, STAGE_TONE } from '@/lib/overview'
 import { usePageTitle } from '@/lib/title'
@@ -124,11 +124,12 @@ function Allocation() {
   if (clients.error) return <ErrorState error={clients.error} retry={() => void clients.refetch()} />
   const rows = clients.data?.results
   const canSet = clients.data?.can.set_lead ?? false
-  const columns: Column<TeamClient>[] = [
+  const columns: GridColumn<TeamClient>[] = [
     {
       key: 'client',
       header: 'Client',
-      sortValue: (c) => c.name,
+      optional: false,
+      value: (c) => c.name,
       cell: (c) => (
         <Link to="/clients/$clientId" params={{ clientId: c.id }} className="block max-w-[28ch] truncate font-medium text-heading hover:underline" title={c.name}>
           {c.name}
@@ -138,12 +139,15 @@ function Allocation() {
     {
       key: 'lead',
       header: 'Senior CA',
-      sortValue: (c) => c.lead?.name ?? '',
+      value: (c) => c.lead?.name,
+      text: (c) => c.lead?.name ?? 'Not assigned',
       cell: (c) => (c.lead ? c.lead.name : <Badge tone="attention">Not assigned</Badge>),
     },
     {
       key: 'team',
       header: 'Team',
+      value: (c) => c.team.map((p) => p.name).join(', '),
+      text: (c) => c.team.map((p) => p.name).join(', ') || 'Nobody assigned',
       priority: 3,
       cell: (c) => <span className="block max-w-[32ch] truncate text-muted-foreground" title={c.team.map((p) => p.name).join(', ')}>{c.team.map((p) => p.name).join(', ') || 'Nobody assigned'}</span>,
     },
@@ -152,7 +156,8 @@ function Allocation() {
       header: 'Waiting',
       align: 'right',
       priority: 2,
-      sortValue: (c) => c.unresolved * 100_000 + c.pending_approval,
+      value: (c) => c.unresolved * 100_000 + c.pending_approval,
+      text: (c) => (c.unresolved || c.pending_approval ? `${c.unresolved} to place, ${c.pending_approval} ready` : 'Nothing'),
       cell: (c) =>
         c.unresolved || c.pending_approval ? (
           <span className="num">
@@ -166,7 +171,8 @@ function Allocation() {
     },
     {
       key: 'assign',
-      header: <span className="sr-only">Assign</span>,
+      header: 'Actions',
+      optional: false,
       align: 'right',
       cell: (c) => (
         <Button variant="ghost" size="sm" onClick={() => setOpen(c)} aria-label={`${canSet ? 'Assign people to' : 'See the team of'} ${c.name}`}>
@@ -179,14 +185,17 @@ function Allocation() {
   return (
     <div className="grid gap-3">
       {rows && without > 0 && <p className="text-sm text-muted-foreground">{plural(without, 'client')} without a Senior CA. They sign off the books, so assign one first.</p>}
-      <DataTable
+      <GridTable
+        id="allocation"
+        section="work"
+        exportName="Allocation"
         caption="Allocation: who is in charge of each client"
         columns={columns}
         rows={rows}
         loading={clients.isLoading}
         rowKey={(c) => c.id}
         defaultSort={{ key: 'client', dir: 'asc' }}
-        empty={<EmptyState title="No clients yet">Add a client from Clients, then choose who is in charge.</EmptyState>}
+        instead={<EmptyState title="No clients yet">Add a client from Clients, then choose who is in charge.</EmptyState>}
       />
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent aria-describedby={undefined}>

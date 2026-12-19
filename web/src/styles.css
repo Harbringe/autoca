@@ -21,6 +21,9 @@
   --popover: #ffffff;
   --popover-foreground: #1f1f23;
   --surface-2: #fbfaf7;
+  /* The solid heading row of a grid. */
+  --table-head: #265a50;
+  --table-head-foreground: #ffffff;
   --primary: #265a50;
   --primary-hover: #1f4840;
   --primary-foreground: #ffffff;
@@ -77,6 +80,8 @@
   --popover: #1a1f22;
   --popover-foreground: #e6eae8;
   --surface-2: #161a1c;
+  --table-head: #1f5f52;
+  --table-head-foreground: #ffffff;
   --primary: #4fb3a0;
   --primary-hover: #86d2c1;
   --primary-foreground: #06201b;
@@ -128,6 +133,8 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-surface-2: var(--surface-2);
+  --color-table-head: var(--table-head);
+  --color-table-head-foreground: var(--table-head-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
@@ -578,5 +585,28 @@ html {
     width: 100%;
     border: 0;
     border-radius: 0;
+  }
+}
+
+/* A report or statement, whose order is fixed: the working table's heading and cell lines, with nothing to search or sort. On paper it
+   stays as plain as it was. The padding is in a layer so that a row's own indent still wins. */
+@layer components {
+  .report-grid > thead > tr > *,
+  .report-grid > tbody > tr > *,
+  .report-grid > tfoot > tr > * {
+    padding-inline: 0.5rem;
+  }
+}
+@media screen {
+  .report-grid > thead > tr {
+    background: var(--table-head);
+  }
+  .report-grid > thead > tr > th {
+    color: var(--table-head-foreground);
+    padding-block: 0.5rem;
+  }
+  .report-grid > tbody > tr > :not(:last-child),
+  .report-grid > thead > tr > :not(:last-child) {
+    border-right: 1px solid var(--border);
   }
 }

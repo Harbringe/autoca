@@ -23,8 +23,8 @@ import {
   type AccountProposal,
   type Discovery,
 } from '@/api/queries/tallyImport'
-import { LEDGER_GROUPS } from '@/api/types'
-import { PagedList } from '@/components/ca/Pager'
+import { GROUP_LABEL, LEDGER_GROUPS } from '@/api/types'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox, Select } from '@/components/ui/controls'
@@ -268,12 +268,21 @@ export function SetupStep({ clientId }: { clientId: string }) {
           {found.ledgers.length > 0 && (
             <div className="grid gap-1">
               <h3 className="text-sm font-medium">Ledgers</h3>
-              <PagedList rows={found.ledgers} resetKey={`${found.ledgers.length}`} label="ledgers" section="proposals">
-                {(items) => (
-                  <ul className="grid gap-1 text-sm">
-                    {items.map((p) => (
-                      <li key={p.name} className="flex flex-wrap items-center gap-2 rounded border p-2">
-                        <Checkbox
+              <GridTable
+                id="tally-setup-ledgers"
+                section="proposals"
+                caption="Ledgers in the file"
+                rows={found.ledgers}
+                resetKey={`${found.ledgers.length}`}
+                rowKey={(p) => p.name}
+                columns={[
+                  {
+                    key: 'name',
+                    header: 'Ledger',
+                    optional: false,
+                    value: (p) => p.name,
+                    cell: (p) => (
+                      <Checkbox
                           label={p.name}
                           checked={!skipped.has(p.name)}
                           onChange={(e) =>
@@ -285,7 +294,15 @@ export function SetupStep({ clientId }: { clientId: string }) {
                             })
                           }
                         />
-                        <Select
+                    ),
+                  },
+                  {
+                    key: 'group',
+                    header: 'Group',
+                    optional: false,
+                    value: (p) => GROUP_LABEL[groups[p.name] ?? p.group] ?? p.group,
+                    cell: (p) => (
+                      <Select
                           aria-label={`Group for ${p.name}`}
                           className="w-56"
                           value={groups[p.name] ?? p.group}
@@ -297,15 +314,21 @@ export function SetupStep({ clientId }: { clientId: string }) {
                             </option>
                           ))}
                         </Select>
-                        <span className={p.unsure ? 'text-warning' : 'text-muted-foreground'}>
-                          {p.unsure ? 'Check this one: ' : ''}
-                          {p.reason}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PagedList>
+                    ),
+                  },
+                  {
+                    key: 'why',
+                    header: 'Why',
+                    value: (p) => `${p.unsure ? 'Check this one: ' : ''}${p.reason}`,
+                    cell: (p) => (
+                      <span className={p.unsure ? 'text-warning' : 'text-muted-foreground'}>
+                        {p.unsure ? 'Check this one: ' : ''}
+                        {p.reason}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
             </div>
           )}
 

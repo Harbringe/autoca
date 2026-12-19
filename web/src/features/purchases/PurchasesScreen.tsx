@@ -2,7 +2,7 @@
 //
 // A file dropped here is read (its supplier, number, date, amounts, tax, address, lines) and, when everything proves, booked at
 // once as an ordinary bill; anything unsure waits as a row with an alert saying why. Click a row and it opens on a page of
-// its own: the form on the left, the document on the right. Bills keyed in by hand are rows in the same list.
+// its own: the document on the left, the form beside it. Bills keyed in by hand are rows in the same list.
 
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -13,6 +13,7 @@ import { isApiError, messageOf } from '@/api/errors'
 import { bills as billsQuery, invoiceReadings, useDeleteInvoice, useRemoveBill, useUploadInvoice } from '@/api/queries/bills'
 import { clientDetail, V1 } from '@/api/queries/clients'
 import { Confirm } from '@/components/ca/Confirm'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { Money } from '@/components/ca/Money'
 import { ErrorState } from '@/components/ca/Page'
 import { isLockedCode, PasswordDialog } from '@/components/ca/PasswordPrompt'
@@ -32,6 +33,58 @@ import { useSession } from '@/session/session'
 import { buildItems, type ListItem } from './model'
 
 type Side = 'ALL' | 'PURCHASE' | 'SALES'
+
+const kindOf = (i: ListItem) => (i.kind ? (KIND_LABEL[i.kind] ?? i.kind) : 'Not known')
+
+const COLUMNS: GridColumn<ListItem>[] = [
+  {
+    key: 'alerts',
+    header: 'Alerts',
+    align: 'center',
+    cell: (i) =>
+      i.alerts.length > 0 && (
+        <span title={i.alerts.join(' ')} role="img" aria-label={`Alert: ${i.alerts.join(' ')}`} className="inline-block align-middle">
+          <TriangleAlert className="size-4 text-warning" />
+        </span>
+      ),
+  },
+  { key: 'date', header: 'Date', value: (i) => i.date, text: (i) => (i.date ? formatDate(i.date) : ''), className: 'num whitespace-nowrap' },
+  {
+    key: 'file',
+    header: 'Bill',
+    align: 'center',
+    cell: (i) =>
+      i.documentId ? (
+        <img src={`${V1}/documents/${i.documentId}/preview/1/`} alt="" loading="lazy" className="inline-block h-8 w-6 rounded-sm border bg-white object-cover object-top" />
+      ) : (
+        <FileText className="inline-block size-5 text-muted-foreground" aria-label="No file" />
+      ),
+  },
+  { key: 'kind', header: 'Type', value: kindOf },
+  {
+    key: 'party',
+    header: 'Party',
+    optional: false,
+    value: (i) => i.party,
+    cell: (i) => (
+      <>
+        <div className="font-medium">{i.party}</div>
+        {i.detail && <div className="max-w-xs truncate text-xs text-muted-foreground" title={i.detail}>{i.detail}</div>}
+      </>
+    ),
+  },
+  { key: 'reference', header: 'Bill no.', value: (i) => i.reference },
+  { key: 'filename', header: 'File name', value: (i) => i.filename, hidden: true },
+  { key: 'status', header: 'Status', value: (i) => i.status, cell: (i) => <Badge tone={i.tone}>{i.status}</Badge> },
+  {
+    key: 'amount',
+    header: 'Amount (₹)',
+    align: 'right',
+    value: (i) => i.paise,
+    text: (i) => (i.paise != null ? formatPaise(i.paise, { symbol: false }) : ''),
+    total: (rows) => formatPaise(rows.reduce((sum, i) => sum + (i.paise ?? 0), 0), { symbol: false }),
+  },
+]
 
 const sideOf = (kind: string): Side => (kind ? (isPurchaseSide(kind as VoucherKind) ? 'PURCHASE' : 'SALES') : 'ALL')
 
@@ -129,11 +182,58 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
 
   const empty = live.length === 0 && processing.length === 0
   const pickedItems = shown.filter((i) => selected.has(i.id))
-  const toggle = (id: string) => setSelected((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set(s).add(id)))
-  const allSelected = shown.length > 0 && pickedItems.length === shown.length
 
   const fileInput = (
     <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Choose receipts" onChange={(e) => void pick(e.target.files)} />
+  )
+
+  const tabs = (
+    <div role="tablist" aria-label="Which vouchers" className="flex gap-1 rounded-md border bg-card p-0.5">
+      {(
+        [
+          ['ALL', 'All'],
+          ['PURCHASE', 'Purchases'],
+          ['SALES', 'Sales'],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={side === id}
+          onClick={() => setSide(id)}
+          className={cn('rounded px-3 py-1 text-sm font-medium', side === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover')}
+        >
+          {label} <span className="opacity-70">{counts[id]}</span>
+        </button>
+      ))}
+    </div>
+  )
+  const tools = (
+    <>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input aria-label="Search" placeholder="Party, invoice number or file" className="w-60 pl-8" value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button disabled={!mayUpload && !mayPost}>
+            <CirclePlus /> Add
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem disabled={!mayUpload} onSelect={() => input.current?.click()}>
+            <Upload /> Upload receipts
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!mayPost} onSelect={() => void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: 'new' }, search: { as: 'new', kind: 'PURCHASE' } })}>
+            <FilePenLine /> Create a purchase
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!mayPost} onSelect={() => void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: 'new' }, search: { as: 'new', kind: 'SALES' } })}>
+            <FilePenLine /> Create a sale
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 
   return (
@@ -196,53 +296,6 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
         </section>
       ) : (
         <>
-          <div className="no-print flex flex-wrap items-center justify-between gap-3">
-            <div role="tablist" aria-label="Which vouchers" className="flex gap-1 rounded-md border bg-card p-0.5">
-              {(
-                [
-                  ['ALL', 'All'],
-                  ['PURCHASE', 'Purchases'],
-                  ['SALES', 'Sales'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={side === id}
-                  onClick={() => setSide(id)}
-                  className={cn('rounded px-3 py-1 text-sm font-medium', side === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-hover')}
-                >
-                  {label} <span className="opacity-70">{counts[id]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input aria-label="Search" placeholder="Party, invoice number or file" className="w-60 pl-8" value={text} onChange={(e) => setText(e.target.value)} />
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button disabled={!mayUpload && !mayPost}>
-                    <CirclePlus /> Add
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem disabled={!mayUpload} onSelect={() => input.current?.click()}>
-                    <Upload /> Upload receipts
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={!mayPost} onSelect={() => void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: 'new' }, search: { as: 'new', kind: 'PURCHASE' } })}>
-                    <FilePenLine /> Create a purchase
-                  </DropdownMenuItem>
-                  <DropdownMenuItem disabled={!mayPost} onSelect={() => void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: 'new' }, search: { as: 'new', kind: 'SALES' } })}>
-                    <FilePenLine /> Create a sale
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
           {pickedItems.length > 0 && (
             <div role="region" aria-label="Selected rows" className="no-print flex flex-wrap items-center gap-2 rounded-md border border-accent-edge bg-accent px-3 py-1.5 text-sm">
               <span className="font-medium">{pickedItems.length} selected</span>
@@ -259,6 +312,9 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
           )}
 
           {phone ? (
+            <>
+            <div className="flex flex-wrap items-center gap-2">{tools}</div>
+            {tabs}
             <ul aria-label="Purchases and sales" className="grid gap-2">
               {processing.map((name) => (
                 <li key={`p-${name}`} aria-busy="true" className="rounded-lg border bg-card p-3 text-center text-sm text-muted-foreground">
@@ -293,36 +349,27 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
                 </li>
               ))}
             </ul>
+            </>
           ) : (
-          <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className="w-full min-w-[56rem] text-sm">
-              <caption className="sr-only">Purchases and sales, FY {fyLabel(fy)}</caption>
-              <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="w-10 px-3 py-2">
-                    <input
-                      type="checkbox"
-                      aria-label="Select all"
-                      className="size-4"
-                      checked={allSelected}
-                      onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((i) => i.id)))}
-                    />
-                  </th>
-                  <th scope="col" className="w-12 px-2 py-2 font-medium">Alerts</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Date</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Receipt</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Type</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Party details</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Invoice no.</th>
-                  <th scope="col" className="px-2 py-2 font-medium">Status</th>
-                  <th scope="col" className="px-2 py-2 text-right font-medium">Amount</th>
-                  <th scope="col" className="w-12 px-2 py-2 text-center font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {processing.map((name) => (
+            <GridTable
+              id="purchases"
+              caption={`Purchases and sales, FY ${fyLabel(fy)}`}
+              section="purchases"
+              columns={COLUMNS}
+              rows={shown}
+              rowKey={(i) => i.id}
+              rowName={(i) => i.party}
+              resetKey={`${side}|${text}|${fy}|${showAside}`}
+              exportName={`Purchases and sales ${fyLabel(fy)}`}
+              onOpen={open}
+              selected={selected}
+              onSelect={setSelected}
+              toolbar={tools}
+              tabs={tabs}
+              before={(span) =>
+                processing.map((name) => (
                   <tr key={`p-${name}`} className="border-b" aria-busy="true">
-                    <td colSpan={10} className="px-3 py-3 text-center text-muted-foreground">
+                    <td colSpan={span} className="px-3 py-3 text-center text-muted-foreground">
                       <span className="mr-2 inline-flex gap-0.5" aria-hidden>
                         <i className="size-1.5 animate-pulse rounded-full bg-primary" />
                         <i className="size-1.5 animate-pulse rounded-full bg-primary [animation-delay:150ms]" />
@@ -331,79 +378,30 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
                       Processing {name}
                     </td>
                   </tr>
-                ))}
-                {shown.map((item) => (
-                  <tr key={item.id} className={cn('cursor-pointer border-b hover:bg-hover', selected.has(item.id) && 'bg-hover')} onClick={() => open(item)}>
-                    <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                      <input type="checkbox" className="size-4" aria-label={`Select ${item.party}`} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
-                    </td>
-                    <td className="px-2 text-center">
-                      {item.alerts.length > 0 && (
-                        <span title={item.alerts.join(' ')} role="img" aria-label={`Alert: ${item.alerts.join(' ')}`}>
-                          <TriangleAlert className="size-4 text-warning" />
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 tabular-nums">{item.date ? formatDate(item.date) : '—'}</td>
-                    <td className="px-2">
-                      {item.documentId ? (
-                        <img
-                          src={`${V1}/documents/${item.documentId}/preview/1/`}
-                          alt=""
-                          loading="lazy"
-                          className="h-10 w-8 rounded-sm border bg-white object-cover object-top"
-                        />
-                      ) : (
-                        <FileText className="size-5 text-muted-foreground" aria-label="No file" />
-                      )}
-                    </td>
-                    <td className="px-2">{item.kind ? (KIND_LABEL[item.kind] ?? item.kind) : <span className="text-muted-foreground">Not known</span>}</td>
-                    <td className="px-2 py-2">
-                      <div className="font-medium">{item.party}</div>
-                      {item.detail && <div className="max-w-xs truncate text-xs text-muted-foreground">{item.detail}</div>}
-                    </td>
-                    <td className="px-2">{item.reference || '—'}</td>
-                    <td className="px-2">
-                      <Badge tone={item.tone}>{item.status}</Badge>
-                    </td>
-                    <td className="num px-2 text-right">{item.paise != null ? formatPaise(item.paise) : '—'}</td>
-                    <td className="px-2 text-center" onClick={(e) => e.stopPropagation()}>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="icon" variant="ghost" aria-label={`Actions for ${item.party}`}>
-                            <MoreHorizontal />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => open(item)}>Open</DropdownMenuItem>
-                          <DropdownMenuItem disabled={!mayPost} onSelect={() => setDeleting([item])}>
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </td>
-                  </tr>
-                ))}
-                {shown.length === 0 && processing.length === 0 && (
-                  <tr>
-                    <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
-                      Nothing matches.{' '}
-                      <button type="button" className="underline" onClick={() => { setText(''); setSide('ALL') }}>Clear the filters</button>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-              {shown.length > 0 && (
-                <tfoot>
-                  <tr className="font-semibold">
-                    <td colSpan={8} className="px-3 py-2">Total ({plural(shown.length, 'row')})</td>
-                    <td className="num px-2 py-2 text-right">{formatPaise(shown.reduce((sum, i) => sum + (i.paise ?? 0), 0))}</td>
-                    <td />
-                  </tr>
-                </tfoot>
+                ))
+              }
+              empty={
+                <>
+                  Nothing matches.{' '}
+                  <button type="button" className="underline" onClick={() => { setText(''); setSide('ALL') }}>Clear the filters</button>
+                </>
+              }
+              actions={(item) => (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="ghost" className="size-8" aria-label={`Actions for ${item.party}`}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => open(item)}>Open</DropdownMenuItem>
+                    <DropdownMenuItem disabled={!mayPost} onSelect={() => setDeleting([item])}>
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
-            </table>
-          </div>
+            />
           )}
           {aside.length > 0 && (
             <button type="button" className="no-print w-fit text-sm text-muted-foreground underline" onClick={() => setShowAside((v) => !v)}>

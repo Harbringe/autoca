@@ -9,7 +9,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Check, ChevronRight, Lock, Search, Undo2 } from 'lucide-react'
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { raw } from '@/api/client'
 import { messageOf } from '@/api/errors'
@@ -18,14 +18,13 @@ import { bankAccounts, clientDetail, clientKeys, useInvalidateClient, V1 } from 
 import type { JournalEntry } from '@/api/types'
 import { Confirm } from '@/components/ca/Confirm'
 import { Money } from '@/components/ca/Money'
-import { Pager, useFadeOnChange, usePaged } from '@/components/ca/Pager'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapse, useClosing } from '@/components/ui/collapse'
 import { GlideChips } from '@/components/ui/glide-chips'
 import { Checkbox, Textarea } from '@/components/ui/controls'
-import { DataTable } from '@/components/ui/table'
 import { DateInput } from '@/components/ui/date-input'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -33,7 +32,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { LedgerPicker, usableLedgers } from '@/features/review/LedgerPicker'
 import { formatDate, formatDateTime, formatPaise, fyLabel, parseRupees, plural } from '@/lib/format'
 import { useFy } from '@/features/shell/useFy'
-import { usePageSize } from '@/lib/pageSizes'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { entryMatches } from './entryMatches'
@@ -54,12 +52,23 @@ function particulars(entry: JournalEntry, bankNames: Set<string>) {
   return line
 }
 
+interface DayRow {
+  e: JournalEntry
+  /** The line shown as Particulars, and which side it is on. */
+  line: JournalEntry['lines'][number]
+  isDr: boolean
+}
+
+const amountOf = (r: DayRow) => formatPaise(r.line.amount_paise, { symbol: false })
+const sumOf = (rows: DayRow[], dr: boolean) => rows.reduce((sum, r) => sum + (r.isDr === dr ? r.line.amount_paise : 0), 0)
+
 export function DayBookScreen({ clientId }: { clientId: string }) {
   const { fy } = useFy()
   const { can } = useSession()
   const client = useQuery(clientDetail(clientId))
   const unpostMany = useUnpostMany(clientId)
-  const [bulk, setBulk] = useState(false)
+  // What "Unpost" was pressed for: the entries, and whether they were ticked one by one.
+  const [bulk, setBulk] = useState<{ list: JournalEntry[]; ticked: boolean } | null>(null)
   const entries = useQuery(journalYear(clientId, fy))
   const accounts = useQuery(bankAccounts(clientId))
   const [type, setType] = useState<string>('')
@@ -84,40 +93,21 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
       .sort((a, b) => a.entry_date.localeCompare(b.entry_date) || a.voucher_type.localeCompare(b.voucher_type) || a.entry_no - b.entry_no)
   }, [inYear, type, text, onlyAi])
 
-  let debit = 0
-  let credit = 0
-  const rows = shown.map((e) => {
-    const line = particulars(e, bankNames)!
-    const isDr = line.direction === 'DR'
-    if (isDr) debit += line.amount_paise
-    else credit += line.amount_paise
-    return { e, line, isDr }
-  })
-
-  // A long year is shown a page of vouchers at a time; the totals below still cover all of them.
-  const pager = usePaged(rows, `${fy}|${type}|${text}|${onlyAi}`, usePageSize('daybook'))
-  const bodyRef = useRef<HTMLTableSectionElement>(null)
-  useFadeOnChange(bodyRef, pager.page)
+  const rows = useMemo<DayRow[]>(
+    () =>
+      shown.map((e) => {
+        const line = particulars(e, bankNames)!
+        return { e, line, isDr: line.direction === 'DR' }
+      }),
+    [shown, bankNames],
+  )
 
   if (entries.error) return <ErrorState error={entries.error} retry={() => void entries.refetch()} />
 
   const mayUnpost = can('journal.approve') && !!client.data?.can_post
   const mayMark = can('journal.correct') && !!client.data?.can_post
-  const assistantEntries = inYear.filter(isAssistantEntry)
-  const selectable = mayMark || mayUnpost ? shown.filter(isAssistantEntry) : []
-  const chosen = selectable.filter((e) => picked.has(e.id))
-  // With some ticked, the buttons act on those; with none, on every assistant entry of the year.
-  const targets = chosen.length ? chosen : assistantEntries
-  const targetWord = chosen.length ? 'selected' : 'assistant-posted'
-  const withBox = selectable.length > 0
-  const columnCount = 6 + (withBox ? 1 : 0)
-  const allPicked = selectable.length > 0 && chosen.length === selectable.length
-  const toggle = (id: string) =>
-    setPicked((was) => {
-      const next = new Set(was)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
+  const mayTick = mayMark || mayUnpost
+  const withBox = mayTick && shown.some(isAssistantEntry)
 
   // Marking waits for the server: the rows dim and the button spins, then the markers go. The server says how many it really
   // cleared, because an entry someone else just unposted or sealed is skipped, and the message says so rather than overclaiming.
@@ -144,9 +134,91 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
     }
   }
 
-  const numCell = 'num px-4 py-4 text-right align-top'
   const dash = <span className="text-faint" aria-hidden>–</span>
-  const headCell = 'whitespace-nowrap px-4 py-4 text-xs font-semibold text-muted-foreground'
+  const toggleOpen = (id: string) => setOpenId(openId === id ? null : id)
+
+  /** The buttons that act on many entries: the ticked ones, or every assistant entry the person can see, never one searched away. */
+  const bar = (matching: DayRow[]) => {
+    const seen = matching.map((r) => r.e).filter(isAssistantEntry)
+    const chosen = seen.filter((e) => picked.has(e.id))
+    const targets = chosen.length ? chosen : seen
+    const word = chosen.length ? 'selected' : 'assistant-posted'
+    if (!targets.length || !mayTick) return null
+    return (
+      <>
+        {mayMark && (
+          <Button variant="outline" size="sm" loading={marking} onClick={() => void markChecked(targets)}>
+            <Check /> Mark {targets.length} {word} as checked
+          </Button>
+        )}
+        {mayUnpost && (
+          <Button variant="outline" size="sm" onClick={() => setBulk({ list: targets, ticked: chosen.length > 0 })}>
+            <Undo2 /> Unpost {targets.length} {word}
+          </Button>
+        )}
+      </>
+    )
+  }
+
+  const columns: GridColumn<DayRow>[] = [
+    { key: 'date', header: 'Date', priority: 2, value: (r) => r.e.entry_date, text: (r) => formatDate(r.e.entry_date), cell: (r) => <span className="num whitespace-nowrap font-medium text-heading">{formatDate(r.e.entry_date)}</span>, total: () => null },
+    {
+      key: 'particulars',
+      header: 'Particulars',
+      optional: false,
+      className: 'w-full max-w-0',
+      value: (r) => r.line.ledger_name,
+      text: ({ e, line }) => [line.ledger_name, line.party_name, e.narration].filter(Boolean).join(' · '),
+      cell: ({ e, line }) => {
+        const isOpen = openId === e.id
+        return (
+          <button type="button" onClick={() => toggleOpen(e.id)} aria-expanded={isOpen} className="flex w-full min-w-0 flex-col gap-0.5 rounded-sm text-left">
+            <span className="num pl-[22px] text-xs font-medium text-heading sm:hidden">{formatDate(e.entry_date)}</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-90')} />
+              <span className="truncate font-medium text-heading">{line.ledger_name}</span>
+              {line.party_name && <span className="truncate text-muted-foreground">· {line.party_name}</span>}
+              {e.marker && <Badge tone="assistant">{e.marker === 'AI_POSTED' ? 'Assistant posted' : 'Assistant changed'}</Badge>}
+              {e.is_locked && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Sealed" />}
+            </span>
+            {!isOpen && (
+              <span className="line-clamp-2 pl-[22px] text-[13px] leading-snug text-muted-foreground" title={e.narration}>
+                {e.narration}
+              </span>
+            )}
+          </button>
+        )
+      },
+      total: (all) => `Total (${plural(all.length, 'voucher')})`,
+    },
+    { key: 'type', header: 'Vch type', priority: 2, className: 'whitespace-nowrap text-muted-foreground', value: (r) => r.e.type_name || r.e.voucher_type },
+    {
+      key: 'number',
+      header: 'Vch no.',
+      align: 'right',
+      priority: 2,
+      value: (r) => r.e.voucher_number || r.e.entry_no,
+      text: (r) => [r.e.voucher_number || r.e.entry_no, r.e.tally_number].filter(Boolean).join(' '),
+      cell: ({ e }) => <VoucherNo entryNo={e.voucher_number || e.entry_no} tallyNumber={e.tally_number} />,
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      align: 'right',
+      phoneOnly: true,
+      cell: (r) => (
+        <>
+          <Money display={r.line.amount_display} />
+          <div className="text-xs font-normal text-muted-foreground">{r.isDr ? 'Dr' : 'Cr'}</div>
+        </>
+      ),
+      total: (all) => (
+        <span className="text-xs font-normal text-muted-foreground">Dr {formatPaise(sumOf(all, true))}<br />Cr {formatPaise(sumOf(all, false))}</span>
+      ),
+    },
+    { key: 'debit', header: 'Debit', align: 'right', priority: 2, value: (r) => (r.isDr ? r.line.amount_paise : null), text: (r) => (r.isDr ? amountOf(r) : ''), cell: (r) => (r.isDr ? <Money display={r.line.amount_display} /> : dash), total: (all) => formatPaise(sumOf(all, true)) },
+    { key: 'credit', header: 'Credit', align: 'right', priority: 2, value: (r) => (r.isDr ? null : r.line.amount_paise), text: (r) => (r.isDr ? '' : amountOf(r)), cell: (r) => (r.isDr ? dash : <Money display={r.line.amount_display} />), total: (all) => formatPaise(sumOf(all, false)) },
+  ]
   return (
     <div className="grid gap-4 [&>*]:min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -168,20 +240,6 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
           onChange={setType}
           options={['', ...TYPES].map((t) => ({ value: t, label: t || 'All', disabled: !!t && !inYear.some((e) => e.voucher_type === t) }))}
         />
-        {targets.length > 0 && (mayMark || mayUnpost) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {mayMark && (
-              <Button variant="outline" size="sm" loading={marking} onClick={() => void markChecked(targets)}>
-                <Check /> Mark {targets.length} {targetWord} as checked
-              </Button>
-            )}
-            {mayUnpost && (
-              <Button variant="outline" size="sm" onClick={() => setBulk(true)}>
-                <Undo2 /> Unpost {targets.length} {targetWord}
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       {entries.isPending || accounts.isPending ? (
@@ -203,122 +261,43 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
           </EmptyState>
         )
       ) : (
-        <div role="region" aria-label={`Day Book, FY ${fyLabel(fy)}`} className="overflow-x-auto rounded-xl border border-border-strong bg-card">
-          <table className="w-full text-left text-sm max-sm:table-fixed">
-            <caption className="sr-only">Day Book, FY {fyLabel(fy)}. Select a voucher to open it.</caption>
-            <thead className="border-b border-border-strong">
-              <tr>
-                {withBox && (
-                  <th scope="col" className="w-12 py-4 pl-4 pr-0 align-middle sm:pl-5">
-                    <Checkbox
-                      aria-label="Select every assistant entry shown"
-                      checked={allPicked}
-                      onChange={() => setPicked(allPicked ? new Set() : new Set(selectable.map((e) => e.id)))}
-                    />
-                  </th>
-                )}
-                <th scope="col" className={cn(headCell, 'max-sm:hidden')}>Date</th>
-                <th scope="col" className={cn(headCell, 'w-full')}>Particulars</th>
-                <th scope="col" className={cn(headCell, 'max-sm:hidden')}>Vch type</th>
-                <th scope="col" className={cn(headCell, 'text-right max-sm:hidden')}>Vch no.</th>
-                <th scope="col" className={cn(headCell, 'w-32 text-right sm:hidden')}>Amount</th>
-                <th scope="col" className={cn(headCell, 'text-right max-sm:hidden')}>Debit</th>
-                <th scope="col" className={cn(headCell, 'text-right max-sm:hidden')}>Credit</th>
-              </tr>
-            </thead>
-            <tbody ref={bodyRef}>
-              {pager.items.map(({ e, line, isDr }) => {
-                const isOpen = openId === e.id
-                const detailShown = isOpen || closingId === e.id
-                const toggleOpen = () => setOpenId(isOpen ? null : e.id)
-                return (
-                  <Fragment key={e.id}>
-                    <tr
-                      onClick={(ev) => {
-                        if ((ev.target as HTMLElement).closest('a, button, input, label')) return
-                        toggleOpen()
-                      }}
-                      className={cn('cursor-pointer border-b border-border-strong transition-opacity hover:bg-hover', isOpen && 'bg-surface-2', !detailShown && 'last:border-b-0', markingIds.has(e.id) && 'opacity-60')}
-                    >
-                      {withBox && (
-                        <td className="w-12 py-4 pl-4 pr-0 align-top sm:pl-5">
-                          {isAssistantEntry(e) && <Checkbox aria-label={`Select ${e.voucher_type} ${e.entry_no}`} checked={picked.has(e.id)} onChange={() => toggle(e.id)} />}
-                        </td>
-                      )}
-                      <td className="num whitespace-nowrap px-4 py-4 align-top font-medium text-heading max-sm:hidden">{formatDate(e.entry_date)}</td>
-                      <td className="w-full max-w-0 px-4 py-4 align-top">
-                        <button
-                          type="button"
-                          onClick={toggleOpen}
-                          aria-expanded={isOpen}
-                          className="flex w-full min-w-0 flex-col gap-1 rounded-sm text-left focus-visible:outline-offset-4"
-                        >
-                          <span className="num pl-[22px] text-xs font-medium text-heading sm:hidden">{formatDate(e.entry_date)}</span>
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-90')} />
-                            <span className="truncate font-medium text-heading">{line.ledger_name}</span>
-                            {line.party_name && <span className="truncate text-muted-foreground">· {line.party_name}</span>}
-                            {e.marker && <Badge tone="assistant">{e.marker === 'AI_POSTED' ? 'Assistant posted' : 'Assistant changed'}</Badge>}
-                            {e.is_locked && <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Sealed" />}
-                          </span>
-                          {!isOpen && (
-                            <span className="line-clamp-2 pl-[22px] text-[13px] leading-snug text-muted-foreground" title={e.narration}>
-                              {e.narration}
-                            </span>
-                          )}
-                        </button>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-4 align-top text-muted-foreground max-sm:hidden">{e.type_name || e.voucher_type}</td>
-                      <td className={cn(numCell, 'max-sm:hidden')}>
-                        <VoucherNo entryNo={e.voucher_number || e.entry_no} tallyNumber={e.tally_number} />
-                      </td>
-                      <td className={cn(numCell, 'sm:hidden')}>
-                        <Money display={line.amount_display} />
-                        <div className="text-xs font-normal text-muted-foreground">{isDr ? 'Dr' : 'Cr'}</div>
-                      </td>
-                      <td className={cn(numCell, 'max-sm:hidden')}>{isDr ? <Money display={line.amount_display} /> : dash}</td>
-                      <td className={cn(numCell, 'max-sm:hidden')}>{!isDr ? <Money display={line.amount_display} /> : dash}</td>
-                    </tr>
-                    {detailShown && (
-                      <tr className="border-b border-border-strong bg-surface-2 last:border-b-0">
-                        <td colSpan={columnCount} className="max-w-0 overflow-hidden p-0">
-                          <Collapse open={isOpen}>
-                            <EntryDetail clientId={clientId} entry={e} onClose={() => setOpenId(null)} onMark={() => markChecked([e])} marking={marking} />
-                          </Collapse>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-            <tfoot className="border-t-2 border-foreground bg-surface-2 font-semibold">
-              <tr>
-                <td className="px-4 py-4 max-sm:hidden" colSpan={columnCount - 2}>
-                  Total ({plural(shown.length, 'voucher')})
-                </td>
-                <td className="px-4 py-4 sm:hidden" colSpan={withBox ? 2 : 1}>
-                  Total ({plural(shown.length, 'voucher')})
-                </td>
-                <td className="num px-4 py-4 text-right max-sm:hidden">{formatPaise(debit)}</td>
-                <td className="num px-4 py-4 text-right max-sm:hidden">{formatPaise(credit)}</td>
-                <td className="px-4 py-4 text-right text-xs font-normal text-muted-foreground sm:hidden">Dr {formatPaise(debit)}<br />Cr {formatPaise(credit)}</td>
-              </tr>
-            </tfoot>
-          </table>
-          <Pager paged={pager} label="Day Book vouchers" />
-        </div>
+        <GridTable
+          id="daybook"
+          section="daybook"
+          caption={`Day Book, FY ${fyLabel(fy)}`}
+          exportName={`Day Book FY ${fyLabel(fy)}`}
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.e.id}
+          rowName={(r) => `${r.e.voucher_type} ${r.e.entry_no}`}
+          resetKey={`${fy}|${type}|${text}|${onlyAi}`}
+          toolbar={bar}
+          selected={withBox ? picked : undefined}
+          onSelect={withBox ? setPicked : undefined}
+          canSelect={(r) => isAssistantEntry(r.e)}
+          onOpen={(r) => toggleOpen(r.e.id)}
+          selectedKey={openId}
+          rowClassName={(r) => (markingIds.has(r.e.id) ? 'opacity-60 transition-opacity' : 'transition-opacity')}
+          detail={({ e }) =>
+            openId === e.id || closingId === e.id ? (
+              <Collapse open={openId === e.id}>
+                <EntryDetail clientId={clientId} entry={e} onClose={() => setOpenId(null)} onMark={() => markChecked([e])} marking={marking} />
+              </Collapse>
+            ) : undefined
+          }
+        />
       )}
 
       <Confirm
-        open={bulk}
-        onOpenChange={setBulk}
-        title={`Unpost ${plural(targets.length, 'assistant-posted entry', 'assistant-posted entries')}?`}
-        confirmLabel={`Unpost ${targets.length}`}
+        open={!!bulk}
+        onOpenChange={(open) => !open && setBulk(null)}
+        title={`Unpost ${plural((bulk?.list.length ?? 0), 'assistant-posted entry', 'assistant-posted entries')}?`}
+        confirmLabel={`Unpost ${(bulk?.list.length ?? 0)}`}
         busyLabel={unposting ? `Unposting ${unposting.done} of ${unposting.total}…` : undefined}
         note="optional"
         noteLabel="Why (kept in each entry's change log)"
         onConfirm={async (note) => {
+          const targets = bulk?.list ?? []
           setUnposting({ done: 0, total: targets.length })
           const { done, failed } = await unpostMany(targets, note || 'Unposted: posted by the assistant without review.', (finished) => setUnposting({ done: finished, total: targets.length })).finally(() => setUnposting(null))
           setPicked(new Set())
@@ -327,7 +306,7 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
         }}
       >
         <p>
-          {chosen.length ? 'The entries you ticked' : `Every entry in FY ${fyLabel(fy)} that rules posted without a person looking`} leave the books, and each
+          {bulk?.ticked ? 'The entries you ticked' : 'The entries listed that rules posted without a person looking'} leave the books, and each
           transaction goes back to Review to be decided. What each entry was is kept in its change log. Entries you have already corrected are not included.
         </p>
       </Confirm>
@@ -435,12 +414,15 @@ function EntryDetail({
             {entry.approved_by_email ? `Posted by ${entry.approved_by_email}, ${formatDateTime(entry.approved_at)}` : 'Posted automatically by a rule'}
           </div>
         </div>
-        <DataTable
+        <GridTable
+          id="voucher-lines"
+          section="daybook"
+          compact whole
           caption={`Lines of ${entry.voucher_type} No. ${entry.voucher_number || entry.entry_no}`}
           rows={entry.lines}
           rowKey={(l) => String(l.id)}
           columns={[
-            { key: 'side', header: <span className="sr-only">Dr or Cr</span>, cell: (l) => <span className="text-muted-foreground">{l.direction === 'DR' ? 'Dr' : 'Cr'}</span>, width: '2.5rem' },
+            { key: 'side', header: 'Side', cell: (l) => <span className="text-muted-foreground">{l.direction === 'DR' ? 'Dr' : 'Cr'}</span>, width: '2.5rem' },
             {
               key: 'particulars',
               header: 'Particulars',

@@ -60,3 +60,13 @@ def spelling_differs(english: str, original: str) -> bool:
         if sound and not any(_close(sound, other) for other in written):
             return True
     return False
+
+
+def sounds_of(name: str) -> tuple[str, ...]:
+    """Each word of a name as the consonants it is said with, from either script: Najeer, Nazir and नजीर are all ``njr``.
+
+    The kind of shop and the form of the firm are kept, in one spelling each, so a name still has all its words.
+    """
+    words = re.findall(r"[A-Za-z]+|[\u0900-\u097f]+", str(name or ""))
+    said = (_from_devanagari(w) if w > "\u08ff" else _from_english(w) for w in words)
+    return tuple(s for s in said if s)

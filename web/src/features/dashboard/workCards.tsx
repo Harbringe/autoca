@@ -16,7 +16,7 @@ import { StackedBar, StackedBarSkeleton } from '@/components/charts/StackedBar'
 import { RowsSkeleton, StackedRows } from '@/components/charts/StackedRows'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDate, plural } from '@/lib/format'
 import { pct } from '@/lib/pct'
 
@@ -61,16 +61,16 @@ export function PeopleCard({ title = 'What does each person have on?' }: { title
   const q = useQuery(firmPeople())
   const rows = q.data?.people ?? []
   const detailed = q.data?.detailed ?? true
-  const columns: Column<PersonWork>[] = useMemo(
+  const columns: GridColumn<PersonWork>[] = useMemo(
     () => [
-      { key: 'name', header: 'Person', label: 'Person', sortValue: (p) => p.name.toLowerCase(), sticky: true, cell: (p) => <span className="block max-w-[24ch] truncate font-medium text-heading" title={p.name}>{p.name}</span> },
-      { key: 'role', header: 'Role', label: 'Role', priority: 3, sortValue: (p) => p.role, cell: (p) => <Badge tone="neutral">{ROLE_WORD[p.role] ?? p.role}</Badge> },
-      { key: 'clients', header: 'Clients', label: 'Clients', align: 'right', sortValue: (p) => p.assigned_clients, cell: (p) => <span className="num">{p.assigned_clients}</span> },
-      { key: 'open', header: 'Open', label: 'Open', align: 'right', sortValue: (p) => p.open_items, cell: (p) => <span className="num">{p.open_items}</span> },
-      { key: 'done', header: 'Finished', label: 'Finished', align: 'right', sortValue: (p) => p.finished_in_period, cell: (p) => <span className="num">{p.finished_in_period}</span> },
-      { key: 'late', header: 'Late items', label: 'Late items', align: 'right', priority: 2, sortValue: (p) => p.overdue, cell: (p) => (detailed ? <span className={p.overdue ? 'num text-destructive' : 'num'}>{p.overdue}</span> : <span className="text-faint">—</span>) },
-      { key: 'wait', header: 'Waiting on others', label: 'Waiting on others', align: 'right', priority: 3, sortValue: (p) => p.waiting_on_others, cell: (p) => <span className="num">{p.waiting_on_others}</span> },
-      { key: 'share', header: 'Own share done', label: 'Own share done', priority: 2, sortValue: (p) => pct(p.finished_in_period, p.finished_in_period + p.open_items), cell: (p) => <OwnShare finished={p.finished_in_period} open={p.open_items} /> },
+      { key: 'name', header: 'Person', value: (p) => p.name.toLowerCase(), sticky: true, cell: (p) => <span className="block max-w-[24ch] truncate font-medium text-heading" title={p.name}>{p.name}</span> },
+      { key: 'role', header: 'Role', priority: 3, value: (p) => p.role, cell: (p) => <Badge tone="neutral">{ROLE_WORD[p.role] ?? p.role}</Badge> },
+      { key: 'clients', header: 'Clients', align: 'right', value: (p) => p.assigned_clients, cell: (p) => <span className="num">{p.assigned_clients}</span> },
+      { key: 'open', header: 'Open', align: 'right', value: (p) => p.open_items, cell: (p) => <span className="num">{p.open_items}</span> },
+      { key: 'done', header: 'Finished', align: 'right', value: (p) => p.finished_in_period, cell: (p) => <span className="num">{p.finished_in_period}</span> },
+      { key: 'late', header: 'Late items', align: 'right', priority: 2, value: (p) => p.overdue, cell: (p) => (detailed ? <span className={p.overdue ? 'num text-destructive' : 'num'}>{p.overdue}</span> : <span className="text-faint">—</span>) },
+      { key: 'wait', header: 'Waiting on others', align: 'right', priority: 3, value: (p) => p.waiting_on_others, cell: (p) => <span className="num">{p.waiting_on_others}</span> },
+      { key: 'share', header: 'Own share done', priority: 2, value: (p) => pct(p.finished_in_period, p.finished_in_period + p.open_items), cell: (p) => <OwnShare finished={p.finished_in_period} open={p.open_items} /> },
     ],
     [detailed],
   )
@@ -109,7 +109,7 @@ export function PeopleCard({ title = 'What does each person have on?' }: { title
       />
       <details className="mt-3">
         <summary className="min-h-11 cursor-pointer py-2 text-[13px] text-link underline sm:min-h-8 sm:py-1">Show as a table</summary>
-        <DataTable caption="What each person has on" columns={columns} rows={rows} rowKey={(p) => p.member_id} defaultSort={{ key: 'name', dir: 'asc' }} />
+        <GridTable id="person-work" section="work" compact caption="What each person has on" columns={columns} rows={rows} rowKey={(p) => p.member_id} defaultSort={{ key: 'name', dir: 'asc' }} />
       </details>
     </DashCard>
   )

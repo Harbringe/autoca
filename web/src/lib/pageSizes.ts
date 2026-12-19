@@ -4,12 +4,15 @@
 
 import { useSyncExternalStore } from 'react'
 
-export type PageSection = 'review' | 'daybook' | 'statements' | 'ledger' | 'parties' | 'partyList' | 'rules' | 'proposals' | 'alerts' | 'activity' | 'firm' | 'gst'
+export type PageSection = 'review' | 'daybook' | 'statements' | 'ledger' | 'parties' | 'partyList' | 'rules' | 'proposals' | 'alerts' | 'activity' | 'firm' | 'gst' | 'purchases' | 'stockItems' | 'registers' | 'clients' | 'bankStatements' | 'ledgerList' | 'work'
 
 export const PAGE_SECTIONS: { id: PageSection; label: string; fallback: number }[] = [
+  { id: 'clients', label: 'Clients', fallback: 10 },
   { id: 'review', label: 'Review queue', fallback: 10 },
   { id: 'daybook', label: 'Day Book', fallback: 10 },
   { id: 'statements', label: 'Statement rows', fallback: 10 },
+  { id: 'bankStatements', label: 'Bank statements', fallback: 10 },
+  { id: 'ledgerList', label: 'Ledgers', fallback: 25 },
   { id: 'ledger', label: 'A ledger’s entries', fallback: 10 },
   { id: 'parties', label: 'Parties found', fallback: 10 },
   { id: 'partyList', label: 'Parties', fallback: 10 },
@@ -18,6 +21,10 @@ export const PAGE_SECTIONS: { id: PageSection; label: string; fallback: number }
   { id: 'alerts', label: 'Alerts', fallback: 10 },
   { id: 'activity', label: 'Activity log', fallback: 10 },
   { id: 'firm', label: 'Firm settings lists (people, clients)', fallback: 10 },
+  { id: 'purchases', label: 'Purchases and sales', fallback: 10 },
+  { id: 'stockItems', label: 'Stock items', fallback: 10 },
+  { id: 'registers', label: 'Cheques, fixed assets and TDS', fallback: 10 },
+  { id: 'work', label: 'Work pipeline and staff performance', fallback: 10 },
   // A reconciliation is scanned down, so it starts with more to a page.
   { id: 'gst', label: 'GST reconciliation', fallback: 25 },
 ]

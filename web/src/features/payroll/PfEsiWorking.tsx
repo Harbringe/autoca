@@ -8,6 +8,7 @@ import { messageOf } from '@/api/errors'
 import { V1 } from '@/api/queries/clients'
 import { saveFile } from '@/platform/download'
 import { pfEsi, useSetEmployeeNumbers } from '@/api/queries/bills'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatDate, formatPaise } from '@/lib/format'
@@ -93,34 +94,24 @@ export function PfEsiWorking({ clientId, mayEdit, people }: { clientId: string; 
               ))}
             </ul>
           )}
-          <table className="w-full" aria-label="PF and ESI by employee">
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-1 font-medium">Employee</th>
-                <th className="py-1 text-right font-medium">PF wages</th>
-                <th className="py-1 text-right font-medium">Employee PF</th>
-                <th className="py-1 text-right font-medium">Pension (EPS)</th>
-                <th className="py-1 text-right font-medium">Employer PF (EPF)</th>
-                <th className="py-1 text-right font-medium">Gross</th>
-                <th className="py-1 text-right font-medium">Employee ESI</th>
-                <th className="py-1 text-right font-medium">Employer ESI</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.rows.map((r) => (
-                <tr key={r.employee} className="border-t border-border-strong">
-                  <td className="py-1">{r.employee}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.pf_wages_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.pf_employee_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.eps_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.epf_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.gross_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.esi_employee_paise)}</td>
-                  <td className="py-1 text-right tabular-nums">{money(r.esi_employer_paise)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <GridTable
+            id="pf-esi"
+            section="registers"
+            caption="PF and ESI by employee"
+            exportName="PF and ESI"
+            rows={d.rows}
+            rowKey={(r) => r.employee}
+            columns={[
+              { key: 'employee', header: 'Employee', optional: false, value: (r) => r.employee },
+              { key: 'pf_wages', header: 'PF wages', align: 'right', value: (r) => r.pf_wages_paise, text: (r) => money(r.pf_wages_paise), total: (all) => money(all.reduce((sum, r) => sum + r.pf_wages_paise, 0)) },
+              { key: 'pf_employee', header: 'Employee PF', align: 'right', value: (r) => r.pf_employee_paise, text: (r) => money(r.pf_employee_paise), total: (all) => money(all.reduce((sum, r) => sum + r.pf_employee_paise, 0)) },
+              { key: 'eps', header: 'Pension (EPS)', align: 'right', value: (r) => r.eps_paise, text: (r) => money(r.eps_paise), total: (all) => money(all.reduce((sum, r) => sum + r.eps_paise, 0)) },
+              { key: 'epf', header: 'Employer PF (EPF)', align: 'right', value: (r) => r.epf_paise, text: (r) => money(r.epf_paise), total: (all) => money(all.reduce((sum, r) => sum + r.epf_paise, 0)) },
+              { key: 'gross', header: 'Gross', align: 'right', value: (r) => r.gross_paise, text: (r) => money(r.gross_paise), total: (all) => money(all.reduce((sum, r) => sum + r.gross_paise, 0)) },
+              { key: 'esi_employee', header: 'Employee ESI', align: 'right', value: (r) => r.esi_employee_paise, text: (r) => money(r.esi_employee_paise), total: (all) => money(all.reduce((sum, r) => sum + r.esi_employee_paise, 0)) },
+              { key: 'esi_employer', header: 'Employer ESI', align: 'right', value: (r) => r.esi_employer_paise, text: (r) => money(r.esi_employer_paise), total: (all) => money(all.reduce((sum, r) => sum + r.esi_employer_paise, 0)) },
+            ]}
+          />
           <p>
             PF to deposit {money(d.pf_total_paise ?? 0)}, plus the employer&apos;s administration charge {money(d.admin_charge_paise ?? 0)} and EDLI {money(d.edli_paise ?? 0)}. ESI to deposit{' '}
             {money(d.esi_total_paise ?? 0)}. Due by {formatDate(d.due)}. Deposited on time: PF {money(d.pf_deposit?.deposited_on_time_paise ?? 0)}, ESI{' '}

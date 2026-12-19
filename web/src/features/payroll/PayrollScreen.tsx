@@ -144,7 +144,7 @@ export function PayrollScreen({ clientId }: { clientId: string }) {
             <Input aria-label="Year" className="w-24" inputMode="numeric" value={year} onChange={(e) => setYear(Number(e.target.value) || year)} />
           </div>
           <div className="overflow-x-auto rounded-lg border bg-card">
-            <table className="w-full min-w-[56rem] text-sm">
+            <table className="report-grid w-full min-w-[56rem] text-sm">
               <caption className="sr-only">Salary sheet for {MONTHS[month - 1]} {year}</caption>
               <thead className="border-b text-xs text-muted-foreground">
                 <tr>

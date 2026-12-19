@@ -16,12 +16,14 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from dataclasses import asdict
 
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from banking.scan import render_pages
 from classify.models import CRYPTO_PURPOSE, Party
 from core.access import require_posting_rights
 from core.crypto import blind_index, decrypt_text_for_firm, encrypt_for_firm
@@ -31,9 +33,11 @@ from documents.models import Document, DocumentKind, DocumentStatus, PipelineTie
 from integrations import debug_archive, files
 from integrations.pdf.base import PdfExtractionError, PdfPasswordIncorrect, PdfPasswordRequired
 from integrations.registry import get_llm, get_storage
-from ledger import invoice_vision
+from ledger import bill_names, invoice_fill, invoice_vision, line_counts
+from ledger.audit import PARTY_FIELDS, record_master_change, snapshot
 from ledger.invoice_reader import Check, read_invoice
 from ledger.models import Bill, BillKind, InvoiceReading, ReadingStatus
+from ledger.openings import adopt_imported_party_ledgers
 
 PAYLOAD_PURPOSE = "ledger.invoice_reading"
 MAX_INVOICE_BYTES = 15 * 1024 * 1024
@@ -99,8 +103,10 @@ def _confirmed_batches(client, party, limit: int = 40) -> list[list[dict]]:
 
 
 def _remembered_lines(client, parsed, kind: str) -> list[dict]:
-    """The invoice's lines with the party's usual description, HSN, unit and quantity filled in where the page left them blank."""
-    from ledger import item_memory
+    """The invoice's lines with the party's usual description, HSN, unit and quantity filled in where the page left them blank,
+    and each product named as the client's list has it."""
+    from ledger import item_ledgers, item_memory
+    from ledger.item_names import tidy
 
     gstin = _counterparty_gstin(kind, parsed.supplier_gstin, parsed.buyer_gstin) if kind else ""
     party = None
@@ -109,7 +115,31 @@ def _remembered_lines(client, parsed, kind: str) -> list[dict]:
             firm_id=client.firm_id, client=client, gstin_hash=blind_index(normalise_gstin(gstin), client.firm_id, CRYPTO_PURPOSE)
         ).first()
     products = item_memory.learn(_confirmed_batches(client, party)) if party is not None else []
-    return item_memory.apply(parsed.items, products)
+    lines = item_memory.apply(parsed.items, products)
+    find = item_ledgers.Finder(client)
+    listed, before = invoice_fill.known_products(client), invoice_fill.known_lines(client)
+    for line in lines:
+        if line.get("description") and (spelled := invoice_fill.as_listed(line["description"], listed)) != line["description"]:
+            line["read_description"] = line.get("read_description") or line["description"]
+            line["description"] = spelled
+        # A product on the client's list goes by its name there; any other gets the tidy one. What was printed stays beside it.
+        if line.get("description") and not line.get("remembered"):
+            known = find(line["description"])
+            line["description"] = known.name if known is not None else tidy(line["description"]).name[:200]
+        known = find(line.get("description", ""))
+        bought = before.get(tidy(line.get("description", "")).name)
+        line_counts.unit_by_price(line, bought)
+        if line_counts.unit_of(line.get("unit", "")) == "dabba" and "items" not in parsed.unsure:
+            parsed.unsure.append("items")
+        if wrong := line_counts.settle(line, (known.packs_per_unit if known is not None else None) or (bought or {}).get("per_box")):
+            parsed.details["line_note"] = " ".join(filter(None, [parsed.details.get("line_note"), wrong]))
+            if "items" not in parsed.unsure:
+                parsed.unsure.append("items")
+    line_counts.one_stray_unit(lines)
+    if kind == BillKind.SALES:
+        for wrong in dict.fromkeys(filter(None, (line_counts.size_by_price(line, before) for line in lines))):
+            parsed.checks.append(Check("size_price", False, wrong))
+    return lines
 
 
 def confirm_items(document, items: list[dict]) -> None:
@@ -163,6 +193,29 @@ def seat_the_head_name(client, parsed) -> None:
     parsed.checks.append(Check("seller_from_head", False, "The seller was taken from the name at the head of the bill. Confirm it before booking."))
 
 
+def check_whose(client, parsed) -> None:
+    """A bill from one business to another, neither of them the client, was probably uploaded under the wrong client. Said, not refused."""
+    from ledger.name_check import sounds_of
+
+    def telling(name: str) -> set[str]:
+        words = [w for w in re.split(r"[\s.,()&/-]+", name or "") if w.lower() not in _COMMON_WORDS | {"pvt", "ltd", "private", "limited", "shri", "shree", "sri"}]
+        return {sound for w in words for sound in sounds_of(w) if len(w) > 2}
+
+    ours = telling(client.name) | telling(getattr(client, "trade_name", ""))
+    named = (parsed.supplier_name, parsed.buyer_name)
+    if not ours or not all(named) or any(ours & telling(n) for n in named):
+        return
+    if any(g in own_gstins(client) for g in (parsed.supplier_gstin, parsed.buyer_gstin, *parsed.gstins) if g):
+        return
+    parsed.client_role = ""  # the reader was told the client's name and took a side for it; neither side is
+    parsed.checks.append(
+        Check(
+            "other_client", False,
+            f"This bill is from {parsed.supplier_name} to {parsed.buyer_name}, and neither is {client.name}. Check it belongs to this client.",
+        )
+    )
+
+
 def suggest_kind(client, parsed) -> dict:
     """What the printed names say, when the GSTINs could not settle it: a suggestion a person confirms, never a decision.
 
@@ -175,6 +228,9 @@ def suggest_kind(client, parsed) -> dict:
     ours = [n for n in (client.name, getattr(client, "trade_name", "")) if n]
     supplier_is_us = bool(parsed.supplier_name) and any(same_business(n, parsed.supplier_name) for n in ours)
     buyer_is_us = bool(parsed.buyer_name) and any(same_business(n, parsed.buyer_name) for n in ours)
+    if not supplier_is_us and not buyer_is_us and parsed.supplier_name and parsed.buyer_name:
+        # "Namuna Agency" for Namuna Agencies: one telling word is enough when only one side has it.
+        supplier_is_us, buyer_is_us = is_the_client(client, parsed.supplier_name), is_the_client(client, parsed.buyer_name)
     by_name = BillKind.SALES if supplier_is_us and not buyer_is_us else BillKind.PURCHASE if buyer_is_us and not supplier_is_us else ""
     model_said = getattr(parsed, "client_role", "")
     by_model = BillKind.SALES if model_said == "seller" else BillKind.PURCHASE if model_said == "buyer" else ""
@@ -263,6 +319,7 @@ def _payload_of(parsed, kind: str, suggestion: dict | None = None) -> dict:
         "other_charges_paise": parsed.other_charges_paise,
         "discount_paise": parsed.discount_paise,
         "details": parsed.details,
+        "name_readings": parsed.name_readings,
         "rejected": parsed.rejected,
         "as_read": parsed.as_read,
     }
@@ -273,12 +330,19 @@ def _parse_file(client, data: bytes, loaded, pdf):
     parsed = None
     unreadable = ""
     tier = PipelineTier.TEXT_LAYER
+    # A customer or supplier kept only as a ledger becomes a party too, so the bill is matched to it and not to a second one.
+    adopt_imported_party_ledgers(client)
+    products = invoice_fill.known_products(client) if invoice_vision.enabled() else []
     if invoice_vision.enabled():
         # With reading by the model switched on, every file is read from its pages, so the whole form fills in (address,
         # due date, lines, how it was paid). A file with a text layer falls back to the plain reader if that fails.
         try:
-            parsed = invoice_vision.read_scanned_invoice(data, pdf.page_count, get_llm(), client=client, page_images=loaded.images)
+            parsed = invoice_vision.read_scanned_invoice(
+                data, pdf.page_count, get_llm(), client=client, page_images=loaded.images, products=products
+            )
             tier = PipelineTier.VISION
+            invoice_fill.known_gstins(client, parsed, own_gstins(client))
+            bill_names.look_closer(parsed, lambda: loaded.images or render_pages(data, count=1), get_llm(), client=client)
         except invoice_vision.InvoiceVisionError as exc:
             if pdf.has_text_layer:
                 parsed = read_invoice(pdf.text)
@@ -292,7 +356,19 @@ def _parse_file(client, data: bytes, loaded, pdf):
             "Key the invoice in by hand; the file stays attached."
         )
     if parsed is not None:
-        seat_the_head_name(client, parsed)
+        if invoice_fill.is_own_cash_sale(client, parsed, products, own_gstins(client)):
+            invoice_fill.take_as_own_sale(parsed)
+            invoice_fill.year_for(parsed)
+            invoice_fill.number_for(parsed)
+            invoice_fill.number_taken(client, parsed)
+            misnamed = invoice_fill.use_known_names(parsed.items, products)
+            miscounted = line_counts.count_as_written(parsed.items)
+            if (misnamed or miscounted) and "items" not in parsed.unsure:
+                parsed.unsure.append("items")
+            invoice_fill.rates_from_amounts(parsed.items)
+        else:
+            seat_the_head_name(client, parsed)
+        check_whose(client, parsed)
     return parsed, unreadable, tier
 
 
@@ -467,14 +543,32 @@ def fields_of(reading: InvoiceReading) -> dict:
     return json.loads(decrypt_text_for_firm(bytes(reading.payload_enc), reading.firm_id, PAYLOAD_PURPOSE))
 
 
+def party_match(reading: InvoiceReading) -> tuple[Party | None, str]:
+    """The client's party this invoice is with, and how it was told: ``gstin``, else what ``invoice_fill.match_party`` says.
+
+    A party found by its name while the bill prints a GSTIN is one whose GSTIN is not on record yet; it is filled in when a person
+    books the bill to it.
+    """
+    fields = fields_of(reading)
+    gstin = normalise_gstin(fields.get("counterparty_gstin", ""))
+    if gstin:
+        party = Party.objects.filter(
+            firm_id=reading.firm_id, client=reading.client, gstin_hash=blind_index(gstin, reading.firm_id, CRYPTO_PURPOSE)
+        ).first()
+        if party is not None:
+            return party, "gstin"
+    kind = reading.kind or fields.get("suggested_kind", "")
+    if not kind:
+        return None, ""
+    side = "buyer" if kind == BillKind.SALES else "supplier"
+    original = (fields.get("details") or {}).get(f"{side}_name_original", "")
+    return invoice_fill.match_party(
+        reading.client, kind, fields.get(f"{side}_name", ""), original, readings=fields.get("name_readings") or (), gstin=gstin
+    )
+
+
 def suggested_party(reading: InvoiceReading) -> Party | None:
-    """The client's party whose GSTIN is the one read, if there is one."""
-    gstin = normalise_gstin(fields_of(reading).get("counterparty_gstin", ""))
-    if not gstin:
-        return None
-    return Party.objects.filter(
-        firm_id=reading.firm_id, client=reading.client, gstin_hash=blind_index(gstin, reading.firm_id, CRYPTO_PURPOSE)
-    ).first()
+    return party_match(reading)[0]
 
 
 def matching_bill(reading: InvoiceReading) -> Bill | None:
@@ -596,6 +690,29 @@ def discard(reading: InvoiceReading, *, membership) -> InvoiceReading:
     return reading
 
 
+def _learn_spelling(reading: InvoiceReading, bill: Bill, user) -> None:
+    """A person booked this file to a party: remember how the file spelled it, so the next one is matched outright.
+
+    The name is kept in English letters and as the page writes it in its own script. A GSTIN says who it is by itself: it is put on
+    the party if the party has none, and no spelling is needed.
+    """
+    from ledger import consolidate
+
+    fields = fields_of(reading)
+    party = bill.party
+    if gstin := normalise_gstin(fields.get("counterparty_gstin", "")):
+        digest = blind_index(gstin, reading.firm_id, CRYPTO_PURPOSE)
+        if not party.gstin_hash and not Party.objects.filter(firm_id=reading.firm_id, client=reading.client, gstin_hash=digest).exists():
+            before = snapshot(party, PARTY_FIELDS)
+            party.set_gstin(gstin)
+            party.save()
+            record_master_change(reading.client, "PARTY", party.pk, "EDITED", label=party.canonical_name, before=before, after=snapshot(party, PARTY_FIELDS), actor=user)
+        return
+    side = "buyer" if bill.kind == BillKind.SALES else "supplier"
+    for name in (fields.get(f"{side}_name", ""), (fields.get("details") or {}).get(f"{side}_name_original", "")):
+        consolidate.remember_name(party, name, user=user)
+
+
 def note_booked(document: Document, bill: Bill, *, user) -> None:
     """A bill was booked with this document: close its reading, if it has one and it was still open."""
     reading = InvoiceReading.objects.filter(firm_id=document.firm_id, document=document).first()
@@ -608,6 +725,7 @@ def note_booked(document: Document, bill: Bill, *, user) -> None:
     reading.decided_by = user
     reading.decided_at = timezone.now()
     reading.save(update_fields=["bill", "status", "auto_booked", "attention", "decided_by", "decided_at"])
+    _learn_spelling(reading, bill, user)
 
 
 
@@ -683,7 +801,7 @@ def try_auto_book(reading: InvoiceReading, *, membership) -> InvoiceReading:
 
 
 def _book(reading: InvoiceReading, membership) -> str:
-    from ledger import billing
+    from ledger import bill_records, billing, consolidate
 
     client = reading.client
     fields = fields_of(reading)
@@ -736,11 +854,13 @@ def _book(reading: InvoiceReading, membership) -> str:
                 pass
             bill = post(client, party, heads, data, membership=membership)
             note_booked(document, bill, user=membership.user)
+            bill_records.save(bill, fields.get("items"), bill_records.details_from_reading(fields))
             InvoiceReading.objects.filter(pk=reading.pk).update(auto_booked=True, attention="")
     except (billing.BillingError, IntakeError, PermissionDenied) as exc:
         return str(exc)
     reading.refresh_from_db()
     settle_payment(bill)
+    consolidate.run(client, actor=membership.user)
     return ""
 
 

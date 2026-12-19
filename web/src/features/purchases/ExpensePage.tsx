@@ -1,4 +1,4 @@
-// One purchase or sale on a page of its own: the form on the left, the receipt on the right.
+// One purchase or sale on a page of its own: the receipt on the left, the form beside it.
 //
 // The form is filled in from the receipt (supplier, number, date, due date, amounts, tax, lines, how it was paid), shows what
 // was read beside it, and is saved as an ordinary booked bill. The receipt is the document itself, as pages, which can be
@@ -7,7 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ChevronLeft, EyeOff, MoreHorizontal, PanelRight, Sparkles, TriangleAlert, Upload } from 'lucide-react'
+import { ChevronLeft, EyeOff, MoreHorizontal, PanelLeft, Sparkles, TriangleAlert, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useHotkey } from '@/lib/hotkeys'
 import { toast } from '@/lib/toast'
@@ -34,19 +34,22 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { PartyStatementDialog } from '@/features/bills/PartyStatementDialog'
-import { VoucherForm, type VoucherPrefill } from '@/features/bills/VoucherDialog'
+import { VoucherForm, type VoucherPrefill } from '@/features/bills/VoucherForm'
+import { FailedChecks, showPart } from './FailedChecks'
 import { DocumentViewer, ViewerSkeleton } from '@/features/documents/DocumentViewer'
 import { ScanSweep } from '@/components/ui/scan-sweep'
 import { usableLedgers } from '@/features/review/LedgerPicker'
 import { ACCEPT, ACCEPTED_NAME } from '@/lib/fileTypes'
 import { formatDate, formatPaise } from '@/lib/format'
 import { normaliseName } from '@/lib/names'
-import { KIND_LABEL, NOT_A_HEAD, type VoucherKind } from '@/lib/vouchers'
+import { isPurchaseSide, KIND_LABEL, NOT_A_HEAD, type VoucherKind } from '@/lib/vouchers'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { EDocumentsDialog } from './EDocumentsDialog'
-import { suggestLedger } from './model'
+import { suggestable, suggestLedger } from './model'
 import { blankPrefill, prefillFromReading, prefillOfBill } from './prefill'
+
+const ALERT_LINK = 'shrink-0 font-medium text-link underline underline-offset-2'
 
 export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; itemId: string; as: 'reading' | 'bill' | 'new'; kind?: VoucherKind }) {
   const { can } = useSession()
@@ -62,12 +65,12 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const input = useRef<HTMLInputElement>(null)
   const formId = 'expense-form'
   // Before any early return below: a hook after one would change the hook count between renders.
-  useHotkey('ctrl+s', 'Save the voucher', () => document.getElementById(formId) instanceof HTMLFormElement && (document.getElementById(formId) as HTMLFormElement).requestSubmit(), 'Voucher entry')
+  const after = useRef<'list' | 'next'>('list')
+  useHotkey('ctrl+s', 'Save the voucher', () => ((after.current = 'list'), document.getElementById(formId) instanceof HTMLFormElement && (document.getElementById(formId) as HTMLFormElement).requestSubmit()), 'Voucher entry')
   const [viewer, setViewer] = useState(true)
   const [alerts, setAlerts] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const reread = useRereadInvoice(clientId)
-  const [formTab, setFormTab] = useState<'details' | 'items'>('details')
   const [statement, setStatement] = useState(false)
   const [eDocuments, setEDocuments] = useState(false)
   const [uploadingName, setUploadingName] = useState<string | null>(null)
@@ -115,8 +118,18 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
       </div>
     )
   }
-  if (billId && detail.isPending) return <Spinner label="Loading the bill…" />
+  // A booked bill's form starts from the ledgers it was posted to, so they are needed before it is drawn.
+  if (billId && (detail.isPending || ledgers.isPending)) return <Spinner label="Loading the bill…" />
   if (detail.isError) return <ErrorState error={detail.error} retry={() => void detail.refetch()} />
+
+  // The next file still waiting, so a stack of bills can be worked through without going back to the list.
+  const waiting = (readings.data ?? []).filter((r) => r.status === 'OPEN')
+  const here = waiting.findIndex((r) => r.id === reading?.id)
+  const nextUp = here >= 0 ? [...waiting.slice(here + 1), ...waiting.slice(0, here)][0] : undefined
+  function saved() {
+    if (after.current === 'next' && nextUp) void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: nextUp.id }, search: { as: 'reading' } })
+    else listPath()
+  }
 
   const bill = detail.data
   const read = reading?.read ?? null
@@ -128,10 +141,10 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const standard = heads.find((l) => l.name === (wantedKind === 'SALES' ? 'Sales' : 'Purchases') && l.status === 'ACTIVE')?.id
   // While nothing says purchase or sale, no ledger is chosen and the page does not call it either.
   const kindUnknown = !bill && !!reading && !readingKind
-  const headLedger = kindUnknown ? undefined : (read?.expense_hint && suggestLedger(read.expense_hint, heads)) || standard
+  const headLedger = kindUnknown ? undefined : (read?.expense_hint && suggestLedger(read.expense_hint, suggestable(heads, isPurchaseSide(wantedKind)))) || standard
 
   const prefill: VoucherPrefill | null = bill
-    ? prefillOfBill(bill, bill.document ?? reading?.document, reading)
+    ? prefillOfBill(bill, bill.document ?? reading?.document, reading, standard)
     : reading
       ? (prefillFromReading(reading, headLedger) ?? blankPrefill(wantedKind, standard))
       : blankPrefill(wantedKind, standard)
@@ -142,17 +155,20 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const counterparty = readingKind === 'SALES' ? read?.buyer_name : readingKind === 'PURCHASE' ? read?.supplier_name : ''
   const party = normaliseName(bill?.party_name ?? counterparty ?? '')
   const title = `${kindUnknown ? 'Invoice' : (KIND_LABEL[wantedKind] ?? 'Voucher')}${party ? ` · ${party}` : ''}${total != null ? `  ${formatPaise(total)}` : ''}`
-  const alertList = [
-    reading?.unreadable_reason || reading?.attention || '',
-    ...(read && reading && !reading.proved ? reading.checks.filter((c) => !c.ok).map((c) => c.detail) : []),
-    ...((read?.unsure ?? []).length ? [`The reader was not sure of: ${read!.unsure.join(', ')}. Check against the page.`] : []),
-    ...(bill && !bill.has_document ? ['No invoice file is attached to this bill.'] : []),
-    ...(reading?.payments ?? []).map((p) =>
-      p.evidence === 'amount'
+  // Each with the place it is put right: a box on this form (`show`), or another screen (`go`).
+  const why = reading?.unreadable_reason || reading?.attention || ''
+  const alertList: { text: string; show?: string; go?: 'gst' | 'documents' | 'statements' }[] = [
+    /own GSTIN is not on record/.test(why) ? { text: why, go: 'gst' as const } : { text: why, show: 'gstin' },
+    ...(read && reading && !reading.proved ? reading.checks.filter((c) => !c.ok).map((c) => ({ text: c.detail, show: c.name })) : []),
+    ...((read?.unsure ?? []).length ? [{ text: `The reader was not sure of: ${read!.unsure.map((f) => f.replaceAll('_', ' ')).join(', ')}. Check against the page.`, show: read!.unsure[0] }] : []),
+    ...(bill && !bill.has_document ? [{ text: 'No invoice file is attached to this bill.', go: 'documents' as const }] : []),
+    ...(reading?.payments ?? []).map((p) => ({
+      go: 'statements' as const,
+      text: p.evidence === 'amount'
         ? `A bank row of exactly this amount may be its payment (the payee is not confirmed, so check): ${formatDate(p.date)} · ${p.narration || 'a bank row'}.`
         : `Looks already paid: ${formatDate(p.date)} · ${p.narration || 'a bank row'}.`,
-    ),
-  ].filter(Boolean)
+    })),
+  ].filter((a) => a.text)
   const status = bill ? (bill.open_paise <= 0 ? 'Settled' : 'Booked') : as === 'new' ? 'Not booked' : reading?.status === 'DISCARDED' ? 'Set aside' : 'Needs you'
   const settled = (bill?.allocations.length ?? 0) > 0
 
@@ -189,10 +205,10 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const busy = !!uploadingName
 
   return (
-    <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" style={viewer ? undefined : { gridTemplateColumns: 'minmax(0,1fr)' }}>
+    <div className={cn('grid gap-0', viewer && 'lg:grid-cols-[minmax(16rem,28%)_minmax(0,1fr)]')}>
       <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose a receipt" onChange={(e) => void take(e.target.files?.[0])} />
 
-      <section aria-label="Form" className={cn('min-w-0 pb-10 lg:pr-6', !viewer && 'mx-auto w-full max-w-3xl')}>
+      <section aria-label="Form" className={cn('min-w-0', viewer && 'lg:order-2 lg:pl-6')}>
         <Link to="/clients/$clientId/bills" params={{ clientId }} className="no-print inline-flex items-center gap-1 text-sm text-primary hover:underline">
           <ChevronLeft className="size-4" aria-hidden /> Purchases &amp; Sales
         </Link>
@@ -213,11 +229,9 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
             <Button variant="outline" onClick={() => setAlerts(true)} disabled={alertList.length === 0}>
               <TriangleAlert className="text-warning" /> View alerts{alertList.length ? ` (${alertList.length})` : ''}
             </Button>
-            {(openForm || bill) && mayPost && (
-              <Button type="submit" form={formId}>
-                {bill ? 'Save changes' : !readingKind && as === 'reading' ? 'Save' : wantedKind === 'SALES' ? 'Save sale' : 'Save purchase'}
-              </Button>
-            )}
+            <Button variant="outline" onClick={() => setViewer(!viewer)}>
+              {viewer ? <EyeOff /> : <PanelLeft />} {viewer ? 'Hide the bill' : 'Show the bill'}
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="icon" variant="outline" aria-label="More">
@@ -246,9 +260,6 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
                     Delete
                   </DropdownMenuItem>
                 )}
-                {!viewer && (
-                  <DropdownMenuItem onSelect={() => setViewer(true)}>Show receipt viewer</DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -263,24 +274,17 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
             <p className="text-sm text-muted-foreground">This file is {reading.status === 'DISCARDED' ? 'set aside' : 'already booked'}.</p>
           ) : (
             <ScanSweep active={reread.isPending} label="Reading the file again…">
-              {reading && read && !reading.proved && (
-                <p className="mb-3 rounded-md border border-destructive/40 bg-destructive-bg p-2 text-sm">
-                  {reading.checks.filter((c) => !c.ok).map((c) => c.detail).join(' ')} Check the figures against the page.
-                </p>
-              )}
+              {reading && read && !reading.proved && <FailedChecks reading={reading} formId={formId} />}
               <VoucherForm
                 // Reading the file again changes what the form starts from, so it starts afresh from the new reading.
-                key={`${itemId}-${bill?.id ?? ''}-${headLedger ?? ''}-${read ? 'r' : ''}-${read?.items?.length ?? 0}-${read?.invoice_no ?? ''}-${reading?.kind ?? ''}-${read?.suggested_kind ?? ''}`}
+                key={`${itemId}-${bill?.id ?? ''}-${headLedger ?? ''}-${reading?.kind ?? ''}-${read ? JSON.stringify(read) : ''}`}
                 clientId={clientId}
-                layout="page"
                 formId={formId}
-                tab={formTab}
-                onTabChange={setFormTab}
                 onReadAgain={reading?.status === 'OPEN' && mayPost && !bill ? () => void readAgain() : undefined}
                 readingAgain={reread.isPending}
                 prefill={prefill ?? undefined}
                 initialKind={wantedKind}
-                onClose={listPath}
+                onClose={saved}
               />
             </ScanSweep>
           )}
@@ -312,17 +316,25 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
             </section>
           )}
         </div>
+
+        {(openForm || bill) && mayPost && !busy && (
+          <div className="no-print sticky bottom-0 z-10 mt-6 flex items-center justify-end gap-2 border-t bg-background py-3">
+            <Button type="submit" form={formId} variant={nextUp && !bill ? 'outline' : 'primary'} onClick={() => (after.current = 'list')}>
+              {bill ? 'Save changes' : !readingKind && as === 'reading' ? 'Save' : wantedKind === 'SALES' ? 'Save sale' : 'Save purchase'}
+            </Button>
+            {nextUp && !bill && (
+              <Button type="submit" form={formId} title={nextUp.filename} onClick={() => (after.current = 'next')}>
+                Save &amp; next
+              </Button>
+            )}
+          </div>
+        )}
       </section>
 
       {viewer && (
-        <aside aria-label="Receipt" className="min-w-0 border-t pt-4 lg:sticky lg:top-4 lg:h-[calc(100svh-7rem)] lg:self-start lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        <aside aria-label="Receipt" className="min-w-0 border-t pt-4 lg:sticky lg:top-4 lg:h-[calc(100svh-7rem)] lg:order-1 lg:self-start lg:border-r lg:border-t-0 lg:pr-4 lg:pt-0">
           <div className="flex h-full min-h-[28rem] flex-col">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-heading">Receipt</h3>
-              <Button size="sm" variant="outline" onClick={() => setViewer(false)}>
-                <EyeOff /> Hide receipt viewer
-              </Button>
-            </div>
+            <h3 className="mb-2 text-sm font-semibold text-heading">The bill</h3>
             {busy ? (
               <ViewerSkeleton label={`Reading ${uploadingName}…`} />
             ) : documentId ? (
@@ -375,11 +387,6 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
           </div>
         </aside>
       )}
-      {!viewer && (
-        <Button size="icon" variant="outline" className="no-print fixed bottom-6 right-6 shadow-md" aria-label="Show receipt viewer" onClick={() => setViewer(true)}>
-          <PanelRight />
-        </Button>
-      )}
 
       <Dialog open={alerts} onOpenChange={setAlerts}>
         <DialogContent aria-describedby={undefined} className="sm:max-w-lg">
@@ -387,9 +394,28 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
             <DialogTitle>Alerts</DialogTitle>
             <DialogDescription>What to look at before saving.</DialogDescription>
           </DialogHeader>
-          <ul className="grid list-disc gap-2 pl-5 text-sm">
+          <ul className="divide-y text-sm">
             {alertList.map((a) => (
-              <li key={a}>{a}</li>
+              <li key={a.text} className="flex items-start justify-between gap-4 py-2">
+                <span>{a.text}</span>
+                {a.go ? (
+                  <Link to={`/clients/$clientId/${a.go}` as never} params={{ clientId } as never} className={ALERT_LINK}>
+                    {{ gst: 'Open GST', documents: 'Open documents', statements: 'Open bank statements' }[a.go]}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className={ALERT_LINK}
+                    onClick={() => {
+                      setAlerts(false)
+                      // Once the dialog has closed and given the focus back.
+                      setTimeout(() => showPart(document.getElementById(formId), a.show ?? ''), 250)
+                    }}
+                  >
+                    Show
+                  </button>
+                )}
+              </li>
             ))}
           </ul>
         </DialogContent>

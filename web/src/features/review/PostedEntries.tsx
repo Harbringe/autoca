@@ -3,11 +3,12 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { journal } from '@/api/queries/books'
 import type { JournalEntry } from '@/api/types'
 import { Money } from '@/components/ca/Money'
-import { Pager, usePaged } from '@/components/ca/Pager'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Select } from '@/components/ui/controls'
@@ -15,8 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { Collapse, useClosing } from '@/components/ui/collapse'
-import { formatDate, plural } from '@/lib/format'
-import { usePageSize } from '@/lib/pageSizes'
+import { formatDate, formatPaise, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { StageNav, STAGES } from './StageNav'
 
@@ -31,7 +31,6 @@ export function PostedEntries({ clientId }: { clientId: string }) {
   const [year, setYear] = useState('')
   const [text, setText] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
-  const listRef = useRef<HTMLUListElement>(null)
   const closing = useClosing(openId)
 
   const years = useMemo(() => {
@@ -41,11 +40,6 @@ export function PostedEntries({ clientId }: { clientId: string }) {
   }, [entries.data])
 
   const q = text.trim().toLowerCase()
-  // A different year or search changes what is listed; a short fade says so.
-  useEffect(() => {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    listRef.current?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
-  }, [year, q])
   const rows = useMemo(
     () =>
       (entries.data ?? [])
@@ -58,8 +52,31 @@ export function PostedEntries({ clientId }: { clientId: string }) {
         .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.entry_no - a.entry_no),
     [entries.data, year, q],
   )
-  // A year of entries is hundreds: paged like the Day Book, which these are the same entries as, at the same size.
-  const pager = usePaged(rows, `${year}|${q}`, usePageSize('daybook'))
+  const toggle = (id: string) => setOpenId(openId === id ? null : id)
+  const totalOf = (e: JournalEntry) => e.lines.reduce((sum, l) => sum + (l.direction === 'DR' ? l.amount_paise : 0), 0)
+  const columns: GridColumn<JournalEntry>[] = [
+    { key: 'date', header: 'Date', className: 'whitespace-nowrap', value: (e) => e.entry_date, text: (e) => formatDate(e.entry_date) },
+    {
+      key: 'narration',
+      header: 'Narration',
+      optional: false,
+      className: 'w-full max-w-0',
+      value: (e) => e.narration,
+      text: (e) => [e.narration, e.marker_display].filter(Boolean).join(' '),
+      cell: (e) => (
+        <button type="button" aria-expanded={openId === e.id} aria-controls={`entry-${e.id}`} onClick={() => toggle(e.id)} className="flex w-full min-w-0 items-center gap-2 text-left" title={e.narration}>
+          <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200', openId === e.id && 'rotate-90')} />
+          <span className="truncate">{e.narration}</span>
+          {e.marker_display && <Badge>{e.marker_display}</Badge>}
+        </button>
+      ),
+    },
+    { key: 'debit', header: 'Debit', priority: 3, className: 'max-w-48 truncate', value: (e) => particulars(e).debit },
+    { key: 'credit', header: 'Credit', priority: 3, className: 'max-w-48 truncate', value: (e) => particulars(e).credit },
+    { key: 'type', header: 'Voucher', priority: 2, className: 'whitespace-nowrap text-muted-foreground', value: (e) => `${e.voucher_type} · ${e.voucher_number || e.entry_no}${e.tally_number ? ` (Tally ${e.tally_number})` : ''}` },
+    { key: 'fy', header: 'Year', priority: 3, className: 'whitespace-nowrap', value: (e) => `FY ${e.fy_label}` },
+    { key: 'amount', header: 'Amount', align: 'right', value: totalOf, text: (e) => formatPaise(totalOf(e), { symbol: false }), cell: (e) => <Money display={e.total_display} /> },
+  ]
 
   return (
     <div className="grid gap-4">
@@ -107,40 +124,23 @@ export function PostedEntries({ clientId }: { clientId: string }) {
               )}
             </EmptyState>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border-strong bg-surface-2">
-              <ul ref={listRef} aria-label="Posted entries, newest first" className="divide-y divide-border-strong">
-                {pager.items.map((e) => {
-                  const isOpen = e.id === openId
-                  const showBody = isOpen || closing === e.id
-                  const { debit, credit } = particulars(e)
-                  return (
-                    <li
-                      key={e.id}
-                          className={cn('relative transition-colors duration-200', isOpen ? 'bg-hover shadow-[inset_3px_0_0_var(--primary)]' : 'hover:bg-hover/60')}
-                    >
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        aria-controls={`entry-${e.id}`}
-                        onClick={() => setOpenId(isOpen ? null : e.id)}
-                        className="grid w-full grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-4 text-left max-sm:grid-cols-[minmax(0,1fr)_auto]"
-                      >
-                        <span className="num font-mono text-[13px] text-muted-foreground max-sm:col-span-2">{formatDate(e.entry_date)}</span>
-                        <span className="min-w-0">
-                          <span className="block truncate" title={e.narration}>
-                            <span className="font-mono text-xs text-muted-foreground">{e.narration}</span>
-                            {e.marker_display && <Badge className="ml-2">{e.marker_display}</Badge>}
-                          </span>
-                          <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-                            {e.voucher_type} · {e.voucher_number || e.entry_no}{e.tally_number ? ` (Tally ${e.tally_number})` : ''} · FY {e.fy_label}
-                          </span>
-                        </span>
-                        <span className="num text-right font-mono text-heading">
-                          <Money display={e.total_display} />
-                        </span>
-                      </button>
-                      {showBody && (
-                        <div id={`entry-${e.id}`}>
+            <GridTable
+              id="posted-entries"
+              section="daybook"
+              caption="Posted entries, newest first"
+              exportName="Posted entries"
+              columns={columns}
+              rows={rows}
+              rowKey={(e) => e.id}
+              resetKey={`${year}|${q}`}
+              selectedKey={openId}
+              onOpen={(e) => toggle(e.id)}
+              detail={(e) => {
+                const isOpen = e.id === openId
+                if (!isOpen && closing !== e.id) return undefined
+                const { debit, credit } = particulars(e)
+                return (
+                  <div id={`entry-${e.id}`}>
                           <Collapse open={isOpen}>
                             <div className="grid gap-4 px-5 pb-5 pt-1">
                               <div>
@@ -172,13 +172,9 @@ export function PostedEntries({ clientId }: { clientId: string }) {
                             </div>
                           </Collapse>
                         </div>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-              <Pager paged={pager} label="Posted entries" className="flex flex-wrap items-center justify-between gap-3 border-t border-border-strong px-4 py-2.5 text-sm" />
-            </div>
+                )
+              }}
+            />
           )}
         </>
       )}

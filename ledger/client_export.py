@@ -247,6 +247,32 @@ def _sheets(client) -> Iterable[tuple[str, list[str], Iterable[list]]]:
         ),
     )
     bill_info = {b.pk: b for b in Bill.objects.filter(**scope)}
+
+    def item_rows():
+        from ledger.bill_records import lines_for
+
+        kept = list(bill_info.values())
+        for start in range(0, len(kept), 500):
+            chunk = kept[start : start + 500]
+            by_bill = lines_for(client, chunk)
+            for b in chunk:
+                for line in by_bill.get(b.pk, []):
+                    yield [
+                        _fy_label(b.financial_year), b.get_kind_display(), b.reference, b.bill_date,
+                        parties_by_id[b.party_id].canonical_name if b.party_id in parties_by_id else "",
+                        line.get("description"), line.get("stock_item_name") or "", line.get("hsn_sac"), line.get("quantity"), line.get("unit"),
+                        _rupees(line.get("rate_paise")), _rupees(line.get("amount_paise")), line.get("gst_rate"),
+                        line.get("boxes"), line.get("pieces"), line.get("weight"), line.get("pack_size"), line.get("batch_no"), line.get("item_code"),
+                    ]
+
+    yield (
+        "Invoice lines",
+        [
+            "Financial year", "Kind", "Invoice no.", "Invoice date", "Party", "Description", "Stock item", "HSN/SAC", "Quantity", "Unit", "Rate",
+            "Amount", "GST %", "Boxes", "Pieces", "Weight", "Pack", "Batch", "Item code",
+        ],
+        item_rows(),
+    )
     allocations = BillAllocation.objects.filter(**scope).select_related("line__entry").order_by("line__entry__entry_date")
     yield (
         "Bill settlements",
@@ -321,8 +347,8 @@ def _sheets(client) -> Iterable[tuple[str, list[str], Iterable[list]]]:
     )
     yield (
         "Stock items",
-        ["Item", "Unit", "HSN/SAC"],
-        ([s.name, s.unit, s.hsn_sac] for s in StockItem.objects.filter(**scope)),
+        ["Item", "Unit", "HSN/SAC", "Size", "Packs per unit", "GST %"],
+        ([s.name, s.unit, s.hsn_sac, s.size, s.packs_per_unit, s.gst_rate] for s in StockItem.objects.filter(**scope)),
     )
     yield (
         "Stock movements",

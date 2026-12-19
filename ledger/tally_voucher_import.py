@@ -45,6 +45,7 @@ from integrations.storage.base import StorageAdapter
 from ledger import editing
 from ledger.approval import allocate_voucher_number
 from ledger.billing import BillingError, allocate, line_unallocated, open_amount
+from ledger.consolidate import former_ledgers
 from ledger.models import (
     AllocationKind,
     Bill,
@@ -96,6 +97,8 @@ def _facts(client) -> Facts:
     groups: dict[str, str] = {}
     for name, group in rows:
         groups.setdefault(normal_name(name), group)
+    for name, ledger in former_ledgers(client).items():
+        groups.setdefault(name, ledger.group)
     banks = frozenset(normal_name(n) for n, g in rows if g in _BANKS)
     accounts = {
         normal_name(a.ledger_name): (str(a.pk), a.is_liability)
@@ -423,7 +426,7 @@ def confirm_vouchers(run: LedgerImportRun, membership, user, *, allow_overlap: b
     if run.status == ImportStatus.CONFIRMED:
         return run
     check_postable(run, membership, allow_overlap=allow_overlap)
-    ledgers = {normal_name(a.name): a for a in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client)}
+    ledgers = former_ledgers(client) | {normal_name(a.name): a for a in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client)}
     done = set(TallyVoucher.objects.filter(firm_id=client.firm_id, client=client).values_list("guid", flat=True))
     result = {"posted": 0, "bills": 0, "skipped": 0, "failed": [], "bank_rows": 0, "unmatched_bills": 0, "stock_entries": 0}
     todo = sorted((r for r in run.rows if r["action"] == "post"), key=lambda r: (r["date"], r["ordinal"]))

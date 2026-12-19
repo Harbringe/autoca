@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { tdsTieOut } from '@/api/queries/bills'
+import { GridTable } from '@/components/ca/GridTable'
 import { useFy } from '@/features/shell/useFy'
 import { formatPaise } from '@/lib/format'
 
@@ -28,32 +29,23 @@ export function TdsTieOutCard({ clientId }: { clientId: string }) {
       {d.without_section_paise > 0 && (
         <p role="status">{formatPaise(d.without_section_paise)} was deducted on bills with no section, so it cannot be reported in the return.</p>
       )}
-      <table className="w-full" aria-label="TDS by quarter">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-medium">Quarter</th>
-            <th className="py-1 text-right font-medium">Bills say</th>
-            <th className="py-1 text-right font-medium">Ledger credited (bills)</th>
-            <th className="py-1 text-right font-medium">Salary and other</th>
-            <th className="py-1 text-right font-medium">Deposited</th>
-            <th className="py-1 text-right font-medium">With challan</th>
-            <th className="py-1 text-right font-medium">Difference</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.quarters.map((q) => (
-            <tr key={q.quarter} className="border-t border-border-strong">
-              <td className="py-1">{QUARTER[q.quarter]}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.bills_paise)}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.credited_from_bills_paise)}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.credited_other_paise)}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.deposited_paise)}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.with_challan_paise)}</td>
-              <td className="py-1 text-right tabular-nums">{money(q.bills_difference_paise || -q.without_challan_paise)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <GridTable
+        id="tds-quarters"
+        section="registers"
+        compact whole
+        caption="TDS by quarter"
+        rows={d.quarters}
+        rowKey={(q) => String(q.quarter)}
+        columns={[
+          { key: 'quarter', header: 'Quarter', value: (q) => q.quarter, text: (q) => QUARTER[q.quarter] ?? '' },
+          { key: 'bills', header: 'Bills say', align: 'right', value: (q) => q.bills_paise, text: (q) => money(q.bills_paise) },
+          { key: 'credited', header: 'Ledger credited (bills)', align: 'right', value: (q) => q.credited_from_bills_paise, text: (q) => money(q.credited_from_bills_paise) },
+          { key: 'other', header: 'Salary and other', align: 'right', value: (q) => q.credited_other_paise, text: (q) => money(q.credited_other_paise) },
+          { key: 'deposited', header: 'Deposited', align: 'right', value: (q) => q.deposited_paise, text: (q) => money(q.deposited_paise) },
+          { key: 'challan', header: 'With challan', align: 'right', value: (q) => q.with_challan_paise, text: (q) => money(q.with_challan_paise) },
+          { key: 'difference', header: 'Difference', align: 'right', value: (q) => q.bills_difference_paise || -q.without_challan_paise, text: (q) => money(q.bills_difference_paise || -q.without_challan_paise) },
+        ]}
+      />
     </section>
   )
 }

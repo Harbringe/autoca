@@ -8,6 +8,13 @@ import { V1 } from './clients'
 export interface StockItem {
   id: string
   name: string
+  /** The name without its size and packing, and what one piece comes in: "Tin". */
+  product?: string
+  packing?: string
+  /** What one pack holds: "1 Ltr", "500 Gm". */
+  size?: string
+  /** How many packs make one unit sold: 12 for a box of 12. */
+  packs_per_unit?: number | null
   unit: string
   hsn_sac: string
   gst_rate: string | null
@@ -19,7 +26,7 @@ export interface StockItem {
   aliases?: string[]
 }
 
-export type StockItemInput = Partial<Pick<StockItem, 'name' | 'unit' | 'hsn_sac' | 'gst_rate' | 'reorder_level' | 'purchase_ledger' | 'sales_ledger' | 'aliases'>>
+export type StockItemInput = Partial<Pick<StockItem, 'name' | 'size' | 'packs_per_unit' | 'unit' | 'hsn_sac' | 'gst_rate' | 'reorder_level' | 'purchase_ledger' | 'sales_ledger' | 'aliases'>>
 
 const base = (clientId: string) => `${V1}/clients/${clientId}/stock-items/`
 

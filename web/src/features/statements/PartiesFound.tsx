@@ -9,8 +9,7 @@ import { useState } from 'react'
 import { toast } from '@/lib/toast'
 import { messageOf } from '@/api/errors'
 import { partyCandidates, useCreateFoundParties } from '@/api/queries/bills'
-import { Money } from '@/components/ca/Money'
-import { PagedList } from '@/components/ca/Pager'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Checkbox, Select } from '@/components/ui/controls'
 import { formatDate, plural } from '@/lib/format'
@@ -58,53 +57,69 @@ export function PartiesFound({ clientId }: { clientId: string }) {
       <p className="text-sm text-muted-foreground">
         Tick the ones that are real suppliers or customers. Their rows are attached to them and later statements recognise them. Nothing is created until you do.
       </p>
-      {mayCreate && items.length > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm">
-          <Checkbox
-            label={`Select all ${items.length}`}
-            checked={items.every((c) => ticked[c.name])}
-            onChange={(e) => setTicked(e.target.checked ? Object.fromEntries(items.map((c) => [c.name, true])) : {})}
-          />
-          <span className="text-muted-foreground" aria-live="polite">{chosen.length ? `${chosen.length} selected` : 'Nothing selected yet'}</span>
-        </div>
-      )}
-      <PagedList rows={items} resetKey={`${oneOffs}`} label="Parties found" section="parties">
-      {(shown) => (
-      <ul className="grid gap-1">
-        {shown.map((c) => (
-          <li key={c.name} className="flex flex-wrap items-center gap-3 rounded-md border bg-card p-2 text-sm">
-            <Checkbox
-              checked={!!ticked[c.name]}
-              disabled={!mayCreate}
-              onChange={(e) => setTicked({ ...ticked, [c.name]: e.target.checked })}
-              aria-label={`Create ${c.name}`}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{c.name}</div>
-              <div className="text-xs text-muted-foreground">
-                {plural(c.count, 'row')} · {formatDate(c.first)} to {formatDate(c.last)}
-              </div>
+      <GridTable
+        id="parties-found"
+        section="parties"
+        caption="Parties found"
+        rows={items}
+        resetKey={`${oneOffs}`}
+        rowKey={(c) => c.name}
+        toolbar={(matching) =>
+          mayCreate && matching.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <Checkbox
+                label={`Select all ${matching.length}`}
+                checked={matching.every((c) => ticked[c.name])}
+                onChange={(e) => setTicked(e.target.checked ? Object.fromEntries(matching.map((c) => [c.name, true])) : {})}
+              />
+              <span className="text-muted-foreground" aria-live="polite">{chosen.length ? `${chosen.length} selected` : 'Nothing selected yet'}</span>
             </div>
-            <div className="flex gap-3 text-xs">
-              {c.paid_paise > 0 && <span>Paid <Money display={c.paid_display} /></span>}
-              {c.received_paise > 0 && <span>Received <Money display={c.received_display} /></span>}
-            </div>
-            <Select
-              aria-label={`Role of ${c.name}`}
-              className="w-32"
-              disabled={!mayCreate}
-              value={roles[c.name] ?? c.suggested_role}
-              onChange={(e) => setRoles({ ...roles, [c.name]: e.target.value })}
-            >
-              {ROLES.map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </Select>
-          </li>
-        ))}
-      </ul>
-      )}
-      </PagedList>
+          ) : null
+        }
+        columns={[
+          {
+            key: 'name',
+            header: 'Name',
+            optional: false,
+            className: 'w-full',
+            value: (c) => c.name,
+            cell: (c) => (
+              <span className="flex items-center gap-3">
+                <Checkbox
+                  checked={!!ticked[c.name]}
+                  disabled={!mayCreate}
+                  onChange={(e) => setTicked({ ...ticked, [c.name]: e.target.checked })}
+                  aria-label={`Create ${c.name}`}
+                />
+                <span className="font-medium">{c.name}</span>
+              </span>
+            ),
+          },
+          { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (c) => c.count },
+          { key: 'first', header: 'From', priority: 3, className: 'whitespace-nowrap', value: (c) => c.first, text: (c) => formatDate(c.first) },
+          { key: 'last', header: 'To', priority: 3, className: 'whitespace-nowrap', value: (c) => c.last, text: (c) => formatDate(c.last) },
+          { key: 'paid', header: 'Paid', align: 'right', priority: 2, value: (c) => c.paid_paise || null, text: (c) => (c.paid_paise ? c.paid_display : '') },
+          { key: 'received', header: 'Received', align: 'right', priority: 2, value: (c) => c.received_paise || null, text: (c) => (c.received_paise ? c.received_display : '') },
+          {
+            key: 'role',
+            header: 'Role',
+            optional: false,
+            cell: (c) => (
+              <Select
+                aria-label={`Role of ${c.name}`}
+                className="h-8 w-32"
+                disabled={!mayCreate}
+                value={roles[c.name] ?? c.suggested_role}
+                onChange={(e) => setRoles({ ...roles, [c.name]: e.target.value })}
+              >
+                {ROLES.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </Select>
+            ),
+          },
+        ]}
+      />
       {mayCreate && (
         <div className="flex justify-end">
           <Button disabled={chosen.length === 0 || create.isPending} onClick={() => void make()}>

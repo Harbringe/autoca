@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { raw } from '@/api/client'
 import { V1 } from '@/api/queries/clients'
+import { GridTable } from '@/components/ca/GridTable'
 import { formatDate } from '@/lib/format'
 
 interface Row {
@@ -37,31 +38,23 @@ export function StockVouchers({ clientId, fy }: { clientId: string; fy: number }
         Opening stock, counts and moves between godowns. They are in the stock register and carry no accounting entry; the year&apos;s closing stock
         reaches the books through the closing-stock figure.
       </p>
-      <table className="mt-2 w-full">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="py-1 font-medium">Date</th>
-            <th className="py-1 font-medium">Type</th>
-            <th className="py-1 font-medium">Item</th>
-            <th className="py-1 text-right font-medium">Quantity</th>
-            <th className="py-1 pl-3 font-medium">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {mine.map((r) => (
-            <tr key={r.id} className="border-t border-border-strong">
-              <td className="py-1">{formatDate(r.entry_date)}</td>
-              <td className="py-1">{r.kind_display}</td>
-              <td className="py-1">{r.name}</td>
-              <td className="py-1 text-right tabular-nums">
-                {r.direction === 'IN' ? '+' : '−'}
-                {plain(r.quantity)} {r.unit}
-              </td>
-              <td className="py-1 pl-3 text-muted-foreground">{r.note}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="mt-2">
+        <GridTable
+          id="stock-vouchers"
+          section="daybook"
+          caption="Stock vouchers of the year"
+          exportName={`Stock vouchers FY ${fy}-${String(fy + 1).slice(2)}`}
+          rows={mine}
+          rowKey={(r) => r.id}
+          columns={[
+            { key: 'date', header: 'Date', value: (r) => r.entry_date, text: (r) => formatDate(r.entry_date) },
+            { key: 'type', header: 'Type', value: (r) => r.kind_display },
+            { key: 'item', header: 'Item', optional: false, value: (r) => r.name },
+            { key: 'qty', header: 'Quantity', align: 'right', value: (r) => Number(r.quantity) * (r.direction === 'IN' ? 1 : -1), text: (r) => `${r.direction === 'IN' ? '+' : '−'}${plain(r.quantity)} ${r.unit}` },
+            { key: 'note', header: 'Note', priority: 2, value: (r) => r.note },
+          ]}
+        />
+      </div>
     </section>
   )
 }

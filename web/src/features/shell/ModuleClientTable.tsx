@@ -11,7 +11,7 @@ import type { OverviewClient } from '@/api/types'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDate, plural } from '@/lib/format'
 import { MODULE_CLIENT_SCREEN, type ModuleId } from '@/lib/modules'
 import { booksWord, monthsText } from '@/lib/overview'
@@ -57,24 +57,26 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
       {c.name}
     </Link>
   )
-  const client: Column<OverviewClient> = { key: 'client', header: 'Client', sortValue: (c) => c.name, cell: nameCell }
-  const lead: Column<OverviewClient> = {
+  const client: GridColumn<OverviewClient> = { key: 'client', header: 'Client', optional: false, value: (c) => c.name, cell: nameCell }
+  const lead: GridColumn<OverviewClient> = {
     key: 'lead',
     header: 'Senior CA',
     priority: 2,
-    sortValue: (c) => c.lead?.name ?? '',
+    value: (c) => c.lead?.name,
+    text: (c) => c.lead?.name ?? 'Not assigned',
     cell: (c) => (c.lead ? <span className="text-muted-foreground">{c.lead.name}</span> : <Badge tone="attention">Not assigned</Badge>),
   }
-  const signedTo: Column<OverviewClient> = {
+  const signedTo: GridColumn<OverviewClient> = {
     key: 'signed',
     header: 'Signed off to',
     priority: 2,
     align: 'right',
-    sortValue: (c) => c.signed_off_through ?? '',
+    value: (c) => c.signed_off_through,
+    text: (c) => (c.signed_off_through ? formatDate(c.signed_off_through) : 'Not yet'),
     cell: (c) => (c.signed_off_through ? formatDate(c.signed_off_through) : <span className="text-faint">Not yet</span>),
   }
 
-  const columns: Column<OverviewClient>[] =
+  const columns: GridColumn<OverviewClient>[] =
     module === 'bookkeeping'
       ? [
           client,
@@ -82,6 +84,7 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
           {
             key: 'books',
             header: 'Books status',
+            value: (c) => booksWord(c).label,
             cell: (c) => {
               const w = booksWord(c)
               return <Badge tone={w.tone}>{w.label}</Badge>
@@ -93,7 +96,7 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
             header: 'Entries waiting',
             align: 'right',
             priority: 2,
-            sortValue: (c) => c.unresolved + c.pending_approval,
+            value: (c) => c.unresolved + c.pending_approval,
             cell: (c) => count(c.unresolved + c.pending_approval),
           },
           {
@@ -101,7 +104,7 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
             header: 'Assistant entries unchecked',
             align: 'right',
             priority: 3,
-            sortValue: (c) => c.ai_unchecked,
+            value: (c) => c.ai_unchecked,
             cell: (c) => count(c.ai_unchecked),
           },
         ]
@@ -112,7 +115,8 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
               key: 'latest',
               header: 'Latest statement to',
               align: 'right',
-              sortValue: (c) => c.last_statement_end ?? '',
+              value: (c) => c.last_statement_end,
+              text: (c) => (c.last_statement_end ? formatDate(c.last_statement_end) : 'None'),
               cell: (c) => (c.last_statement_end ? formatDate(c.last_statement_end) : <span className="text-faint">None</span>),
             },
             {
@@ -121,7 +125,7 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
               header: 'Months missing in the run',
               align: 'right',
               priority: 3,
-              sortValue: (c) => c.months_missing.length,
+              value: (c) => c.months_missing.length,
               cell: (c) =>
                 c.months_missing.length ? (
                   <span title={monthsText(c.months_missing)} className="text-accent-foreground">
@@ -131,11 +135,11 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
                   nil
                 ),
             },
-            { key: 'needs', header: 'Needs a ledger', align: 'right', sortValue: (c) => c.unresolved, cell: (c) => count(c.unresolved) },
-            { key: 'ready', header: 'Ready to post', align: 'right', priority: 2, sortValue: (c) => c.pending_approval, cell: (c) => count(c.pending_approval) },
+            { key: 'needs', header: 'Needs a ledger', align: 'right', value: (c) => c.unresolved, cell: (c) => count(c.unresolved) },
+            { key: 'ready', header: 'Ready to post', align: 'right', priority: 2, value: (c) => c.pending_approval, cell: (c) => count(c.pending_approval) },
             {
               key: 'action',
-              header: <span className="sr-only">Action</span>,
+              header: 'Go to',
               align: 'right',
               priority: 2,
               cell: (c) => (
@@ -157,7 +161,8 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
             {
               key: 'prov',
               header: 'Provisional?',
-              sortValue: (c) => c.unresolved + c.pending_approval,
+              value: (c) => c.unresolved + c.pending_approval,
+              text: (c) => (c.unresolved + c.pending_approval ? `Provisional, ${plural(c.unresolved + c.pending_approval, 'row')} unposted` : 'No'),
               cell: (c) => {
                 const n = c.unresolved + c.pending_approval
                 return n ? <Badge tone="attention">Provisional, {plural(n, 'row')} unposted</Badge> : <span className="text-faint">No</span>
@@ -165,7 +170,7 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
             },
             {
               key: 'open',
-              header: <span className="sr-only">Action</span>,
+              header: 'Go to',
               align: 'right',
               priority: 2,
               cell: (c) => (
@@ -193,15 +198,19 @@ export function ModuleClientTable({ module }: { module: LandingModule }) {
       {overview.error ? (
         <ErrorState error={overview.error} retry={() => void overview.refetch()} />
       ) : (
-        <DataTable
+        <GridTable
+          id={`clients-${module}`}
+          section="clients"
+          exportName={`Clients, ${copy.title}`}
+          resetKey={term}
           caption={`Clients, ${copy.title}`}
           columns={columns}
           rows={rows}
           loading={overview.isLoading}
           rowKey={(c) => c.id}
-          onRowClick={open}
+          onOpen={open}
           defaultSort={{ key: 'client', dir: 'asc' }}
-          empty={
+          instead={
             overview.data?.clients.length ? (
               <EmptyState title={`No client matches “${term.trim()}”`}>Check the spelling, or search for part of the name.</EmptyState>
             ) : (

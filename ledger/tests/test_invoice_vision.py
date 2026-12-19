@@ -26,7 +26,7 @@ class Llm:
     def __init__(self, reply):
         self.reply = reply
 
-    def complete_json_with_images(self, system, user, images, *, max_tokens, schema=None):
+    def complete_json_with_images(self, system, user, images, *, max_tokens, schema=None, effort=""):
         if isinstance(self.reply, Exception):
             raise self.reply
         return LLMResponse(text=json.dumps(self.reply), model="m")
@@ -109,7 +109,7 @@ def test_the_rest_of_the_form_is_read_cleaned_and_bounded():
     assert reading.due_date == datetime.date(2025, 9, 11)
     assert reading.payment_mode == "bank_transfer" and reading.currency == "INR"
     assert reading.expense_hint == "Food and beverages"
-    assert reading.items[0] == {"description": "Biryani", "hsn_sac": "9963", "quantity": "2", "unit": "plate", "rate_paise": 25050, "amount_paise": 50100, "gst_rate": 5.0,
+    assert reading.items[0] == {"description": "Biryani", "as_written": "", "hsn_sac": "9963", "quantity": "2", "unit": "plate", "rate_paise": 25050, "amount_paise": 50100, "gst_rate": 5.0,
                                 "discount_paise": None, "cgst_paise": None, "sgst_paise": None, "igst_paise": None, "total_paise": None,
                                 "gst_rate_derived": False, "item_code": "", "pack_size": "", "batch_no": "", "boxes": "", "pieces": "", "weight": ""}
     assert len(reading.items) == 2  # the blank and the non-object are dropped
@@ -178,12 +178,12 @@ def test_the_schema_is_sent_with_the_pages():
     sent = {}
 
     class Spy:
-        def complete_json_with_images(self, system, user, images, *, max_tokens=4096, schema=None):
-            sent["schema"] = schema
+        def complete_json_with_images(self, system, user, images, *, max_tokens=4096, schema=None, effort=""):
+            sent["schema"], sent["effort"] = schema, effort
             return type("R", (), {"text": json.dumps(GOOD), "model": "m", "input_tokens": 0, "output_tokens": 0, "cached_tokens": 0})()
 
     invoice_vision.read_scanned_invoice(b"x", 1, Spy(), page_images=[b"p"])
-    assert sent["schema"] is invoice_vision.INVOICE_SCHEMA
+    assert sent["schema"] is invoice_vision.INVOICE_SCHEMA and sent["effort"] == "low"
 
 
 def test_a_missing_line_rate_is_worked_out_from_the_tax_and_marked():
@@ -288,5 +288,5 @@ def test_a_paisa_or_two_of_printed_rounding_is_entered_as_round_off_and_said_so(
 def test_a_bigger_miss_is_still_a_misread_figure():
     reading = reading_from_fields({**GOODS, "taxable": 39000.10})
 
-    assert not reading.proved and [c.name for c in reading.failed] == ["arithmetic"]
+    assert not reading.proved and [c.name for c in reading.failed] == ["repaired_figure"]
 

@@ -14,7 +14,7 @@ import type { GstRun, OverviewClient } from '@/api/types'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { usePageTitle } from '@/lib/title'
 import { coverName, gstinsOf, latestRun } from './logic'
 
@@ -43,11 +43,12 @@ export function GstLanding() {
   const search = (fy ? { fy } : {}) as never
   const open = (c: OverviewClient) => void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId: c.id } as never, search })
 
-  const columns: Column<OverviewClient>[] = [
+  const columns: GridColumn<OverviewClient>[] = [
     {
       key: 'client',
       header: 'Client',
-      sortValue: (c) => c.name,
+      optional: false,
+      value: (c) => c.name,
       cell: (c) => (
         <Link
           to={'/clients/$clientId/gst' as never}
@@ -94,7 +95,7 @@ export function GstLanding() {
     },
     {
       key: 'open',
-      header: <span className="sr-only">Action</span>,
+      header: 'Go to',
       align: 'right',
       priority: 2,
       cell: (c) => (
@@ -122,15 +123,18 @@ export function GstLanding() {
       {overview.error ? (
         <ErrorState error={overview.error} retry={() => void overview.refetch()} />
       ) : (
-        <DataTable
+        <GridTable
+          id="clients-gst"
+          section="clients"
+          resetKey={term}
           caption="Clients, GST reconciliation"
           columns={columns}
           rows={rows}
           loading={overview.isLoading}
           rowKey={(c) => c.id}
-          onRowClick={open}
+          onOpen={open}
           defaultSort={{ key: 'client', dir: 'asc' }}
-          empty={
+          instead={
             overview.data?.clients.length ? (
               <EmptyState title={`No client matches “${term.trim()}”`}>Check the spelling, or search for part of the name.</EmptyState>
             ) : (

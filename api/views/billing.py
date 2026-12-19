@@ -27,7 +27,15 @@ from api.serializers.einvoice import EDocumentDetailsSerializer, EDocumentsSeria
 from api.views.base import ClientScopedMixin
 from classify.models import LedgerAccount, Party
 from documents.models import Document
-from ledger import billing, editing, invoice_intake, item_ledgers, pay_now
+from ledger import (
+    bill_records,
+    billing,
+    consolidate,
+    editing,
+    invoice_intake,
+    item_ledgers,
+    pay_now,
+)
 from ledger.billing import BillInput
 from ledger.models import Bill, BillKind, InvoiceReading
 
@@ -126,6 +134,8 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
                 pay_now.pay_now(bill, source, membership=request.membership)
         # A payment already on the party's account for exactly this amount is its payment: not left as an island.
         invoice_intake.settle_payment(bill)
+        # The bill may have shown that two of the client's records are one, and is on whichever is kept.
+        consolidate.run(self.client, actor=request.user)
         return Response(BillDetailSerializer(self.get_queryset().get(pk=bill.pk)).data, status=status.HTTP_201_CREATED)
 
     def _book(self, request, data) -> Bill:
@@ -181,6 +191,14 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
             if document is not None:
                 invoice_intake.note_booked(document, bill, user=request.user)
                 invoice_intake.confirm_items(document, data.get("items") or [])
+            items, details = data.get("items"), data.get("details")
+            if document is not None and (not items or details is None):
+                # The request left them out: what the file says stands.
+                reading = InvoiceReading.objects.filter(firm_id=request.firm.pk, document=document).first()
+                fields = invoice_intake.fields_of(reading) if reading is not None else {}
+                items = items or fields.get("items")
+                details = bill_records.details_from_reading(fields) if details is None else details
+            bill_records.save(bill, items, details)
         return bill
 
     @extend_schema(
@@ -205,6 +223,11 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
         if data.get("document") is None:
             reading = InvoiceReading.objects.filter(bill=bill).first()
             data["document"] = reading.document_id if reading else None
+        # A change that does not mention the lines or the details leaves them as they are.
+        if "items" not in request.data:
+            data["items"] = bill_records.lines_of(bill)
+        if data.get("details") is None:
+            data["details"] = bill_records.details_of(bill)
         with transaction.atomic():
             settled = [(a.line, a.amount_paise) for a in bill.allocations.select_related("line__entry")]
             # A payment inside signed-off books is not re-linked from here, whatever it settled.

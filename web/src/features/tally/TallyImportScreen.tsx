@@ -24,7 +24,7 @@ import { useInvalidateClient } from '@/api/queries/clients'
 import { ApiError } from '@/api/errors'
 import { Checkbox } from '@/components/ui/controls'
 import { Confirm } from '@/components/ca/Confirm'
-import { PagedList } from '@/components/ca/Pager'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Select } from '@/components/ui/controls'
@@ -350,20 +350,20 @@ export function TallyImportScreen({ clientId }: { clientId: string }) {
           {skipped.length > 0 && (
             <div className="grid gap-1">
               <h4 className="text-sm font-medium">Left out</h4>
-              <PagedList rows={skipped} resetKey={run.id} label="vouchers left out" section="proposals">
-                {(items) => (
-                  <ul className="grid gap-1 text-sm">
-                    {items.map((r) => (
-                      <li key={`${r.ordinal}-${r.number}`} className="rounded border p-2">
-                        <span className="font-medium">
-                          {r.type} {r.number}
-                        </span>{' '}
-                        <span className="text-muted-foreground">{r.reason}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </PagedList>
+              <GridTable
+                id="vouchers-left-out"
+                section="proposals"
+                caption="Vouchers left out"
+                exportName="Vouchers left out"
+                resetKey={run.id}
+                rows={skipped}
+                rowKey={(r) => `${r.ordinal}-${r.number}`}
+                columns={[
+                  { key: 'type', header: 'Type', value: (r) => r.type },
+                  { key: 'number', header: 'Number', value: (r) => r.number },
+                  { key: 'reason', header: 'Why', optional: false, value: (r) => r.reason },
+                ]}
+              />
             </div>
           )}
           {(overlapFound !== null || (run.counts.existing_entries ?? 0) > 0 || (run.counts.existing_statement_rows ?? 0) > 0) && (

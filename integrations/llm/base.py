@@ -76,9 +76,11 @@ class LLMAdapter(abc.ABC):
         """
 
     def complete_json_with_images(
-        self, system: str, user: str, images: list[bytes], *, max_tokens: int = 4096, schema: dict | None = None
+        self, system: str, user: str, images: list[bytes], *, max_tokens: int = 4096, schema: dict | None = None, effort: str = ""
     ) -> LLMResponse:
         """As :meth:`complete_json`, with page images (PNG bytes) beside the text.
+
+        ``effort`` is how long a thinking model thinks ("low", "medium", "high"); blank leaves it to the model.
 
         Only a provider that can read images implements this. Everything else says so, and the
         caller falls back to refusing the document rather than guessing.

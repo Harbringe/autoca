@@ -44,6 +44,8 @@ class Movement:
     #: One leg of a transfer between godowns. It changes where stock is, not how much there is, so the whole-business
     #: figures leave it out.
     transfer: bool = False
+    #: How many pieces a box of it holds, when the bill's line says.
+    per_box: int | None = None
 
 
 @dataclass
@@ -204,18 +206,15 @@ def _in_godown(movements: list[Movement], godown: str | None) -> list[Movement]:
 def _collect(client, end: datetime.date, since: datetime.date):
     """Every movement up to ``end``: invoice lines, then the stock entries. ``since`` is where the report year starts, for counting
     the purchases and sales that add nothing to it."""
-    from ledger.invoice_intake import fields_of
-    from ledger.models import Bill, BillKind, InvoiceReading
+    from ledger.bill_records import lines_for
+    from ledger.models import Bill, BillKind
 
     bills = list(
         Bill.objects.filter(firm_id=client.firm_id, client=client, kind__in=(BillKind.PURCHASE, BillKind.SALES), bill_date__lte=end)
         .select_related("party")
         .order_by("bill_date", "reference")
     )
-    readings = {
-        r.bill_id: r
-        for r in InvoiceReading.objects.filter(firm_id=client.firm_id, client=client, bill_id__in=[b.pk for b in bills])
-    }
+    lines_by_bill = lines_for(client, bills)
     # A bill that came in with a Tally import has its items in the stock register already, so it is not 'left out'.
     from ledger.models import TallyVoucher
 
@@ -227,12 +226,11 @@ def _collect(client, end: datetime.date, since: datetime.date):
         if bill.entry_id in imported:
             counted += 1
             continue
-        reading = readings.get(bill.pk)
-        lines = (fields_of(reading).get("items") or []) if reading is not None else []
         found = 0
-        for line in lines:
+        for line in lines_by_bill.get(bill.pk, []):
             quantity = parse_quantity(line.get("quantity"))
-            name = str(line.get("description") or "").strip()
+            # The product's own name when the line is one on the client's list, so every spelling of it is one item.
+            name = str(line.get("stock_item_name") or line.get("description") or "").strip()
             if quantity is None or not name:
                 continue
             amount = line.get("amount_paise")
@@ -246,6 +244,7 @@ def _collect(client, end: datetime.date, since: datetime.date):
                     unit=str(line.get("unit") or "").strip(),
                     quantity=quantity,
                     value_paise=int(amount or 0),
+                    per_box=int(parse_quantity(line.get("per_box")) or 0) or None,
                     source=f"{'Purchase' if bill.kind == BillKind.PURCHASE else 'Sales'} {bill.reference} · {bill.party.canonical_name}",
                 )
             )
@@ -277,7 +276,7 @@ def _collect(client, end: datetime.date, since: datetime.date):
                 godown=str(row.godown_id) if row.godown_id else None, transfer=row.kind == StockEntryKind.TRANSFER,
             )
         )
-    return _canonical(client, movements), counted, left_out, examples, no_value
+    return _one_unit(client, _canonical(client, movements)), counted, left_out, examples, no_value
 
 
 def _canonical(client, movements: list[Movement]) -> list[Movement]:
@@ -293,6 +292,36 @@ def _canonical(client, movements: list[Movement]) -> list[Movement]:
     if not by_alias:
         return movements
     return [replace(m, name=by_alias[m.name.strip().lower()]) if m.name.strip().lower() in by_alias else m for m in movements]
+
+
+def _one_unit(client, movements: list[Movement]) -> list[Movement]:
+    """Each product counted one way: 25 boxes of 12 sold, of goods bought by the piece, is 300 pieces out and not 25.
+
+    The unit is the one on the client's product list; for a product not on it, pieces when anything of it is counted so. What cannot be
+    turned (no pieces to a box known, or another unit altogether) is left as it was.
+    """
+    from dataclasses import replace
+
+    from ledger.line_counts import PIECE, pieces_or_boxes, unit_of
+    from ledger.models import StockItem
+
+    listed = {i.name.strip().lower(): i for i in StockItem.objects.filter(firm_id=client.firm_id, client=client)}
+    by_piece, holds = set(), {}
+    for m in movements:
+        key = m.name.strip().lower()
+        if unit_of(m.unit) == PIECE:
+            by_piece.add(key)
+        if m.per_box:
+            holds.setdefault(key, m.per_box)
+    out = []
+    for m in movements:
+        key = m.name.strip().lower()
+        item = listed.get(key)
+        wanted = (item.unit if item is not None else "") or (PIECE if key in by_piece else "")
+        per_box = m.per_box or (item.packs_per_unit if item is not None else None) or holds.get(key)
+        turned = pieces_or_boxes(m.quantity, m.unit, wanted, per_box)
+        out.append(m if turned is None else replace(m, quantity=turned, unit=wanted))
+    return out
 
 
 def book_quantity(client, name: str, as_at: datetime.date, godown: str | None = None) -> tuple[Decimal, int]:

@@ -45,11 +45,11 @@ export function Checkbox({ label, className, ...props }: ComponentProps<'input'>
 /**
  * Table classes, so every hand-built grid in the app lines up the same way: 12px sentence-case
  * headers, right-aligned tabular figures, row height from the density preference. New lists use
- * <DataTable> (ui/table.tsx), which is built on the same rules.
+ * <GridTable> (ca/GridTable.tsx), which is built on the same rules.
  */
 export const tbl = {
   wrap: 'relative overflow-x-auto rounded-lg border bg-card',
-  table: 'w-full text-left text-sm',
+  table: 'report-grid w-full text-left text-sm',
   head: 'border-b bg-surface-2 text-xs text-muted-foreground',
   th: 'px-3 py-2 text-xs font-semibold whitespace-nowrap',
   thNum: 'px-3 py-2 text-xs font-semibold whitespace-nowrap text-right',

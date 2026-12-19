@@ -34,14 +34,14 @@ describe('parties, as a directory', () => {
   const ps = [party({}), party({ id: 'p2', canonical_name: 'Patil Constructions', role: 'CUSTOMER', role_display: 'Customer', gstin: '', tds_section: '', msme: false })]
 
   it('lists each party with its GSTIN, tax defaults and how many rules it has', async () => {
-    renderTab('parties', ps, [rule({})])
+    renderTab('parties', ps, [rule({}), rule({ id: 'r2' })])
     expect(await screen.findByText('Shree Ganesh Steel Traders')).toBeInTheDocument()
     expect(screen.getByText('27ABCDE1234F1Z5')).toBeInTheDocument()
     expect(screen.getByText('TDS 194C')).toBeInTheDocument()
     expect(screen.getByText('MSME')).toBeInTheDocument()
     expect(screen.getByText('No GSTIN')).toBeInTheDocument()
     const row = screen.getByText('Shree Ganesh Steel Traders').closest('tr')!
-    expect(within(row).getByText('1')).toBeInTheDocument()
+    expect(within(row).getByText('2')).toBeInTheDocument()
   })
 
   it('opens the form and that payee’s rules under the row, and closes it again', async () => {

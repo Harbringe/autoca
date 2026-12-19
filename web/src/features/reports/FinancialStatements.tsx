@@ -55,7 +55,7 @@ const lineName = (code: string) => LINE_NAMES[code] ?? code
 function StatementTable({ title, rows, current, previous, hasPrevious, unit }: { title: string; rows: StatementRow[]; current: string; previous: string; hasPrevious: boolean; unit: number }) {
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full text-sm" aria-label={title}>
+      <table className="report-grid w-full text-sm" aria-label={title}>
         <caption className="sr-only">{title}</caption>
         <thead className="border-b-2 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -99,7 +99,7 @@ function ScheduleTable({ schedule, unit }: { schedule: Statements['schedules'][n
       <h3 className="mb-2 text-sm font-semibold text-heading">
         Note {schedule.note} · {schedule.title}
       </h3>
-      <table className="w-full text-sm">
+      <table className="report-grid w-full text-sm">
         <thead className="border-b text-left text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="py-1 font-medium">Particulars</th>
@@ -280,7 +280,7 @@ export function FinancialStatements({ clientId, fy, part }: { clientId: string; 
         {s.capital && (
           <article id="capital-table" className="scroll-mt-20 relative overflow-x-auto rounded-lg border bg-card p-4 print:break-inside-avoid">
             <h3 className="mb-2 text-sm font-semibold text-heading">Note 3 · {s.capital_title}, partner by partner</h3>
-            <table className="w-full min-w-[48rem] text-sm">
+            <table className="report-grid w-full min-w-[48rem] text-sm">
               <thead className="border-b text-left text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="py-1 font-medium">Name</th>
@@ -327,7 +327,7 @@ export function FinancialStatements({ clientId, fy, part }: { clientId: string; 
             <h3 className="mb-2 text-sm font-semibold text-heading">
               Note {note.number} · {note.title}
             </h3>
-            <table className="w-full text-sm">
+            <table className="report-grid w-full text-sm">
               <thead className="border-b text-left text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="py-1 font-medium">Particulars</th>

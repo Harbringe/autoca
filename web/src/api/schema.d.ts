@@ -1267,6 +1267,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/duplicates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Records that look like one thing kept twice
+         * @description Two records of one party, product or ledger, found and made one.
+         */
+        get: operations["clients_duplicates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/duplicates/merge/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make records one
+         * @description Everything the others have (entries, bills, rules, cheques) moves to the kept one, their names are remembered as its other names, and they are removed. All of them or none. Refused for two different GSTINs, two different groups, or entries inside signed-off books. Every entry moved is in the change log as it was.
+         */
+        post: operations["clients_duplicates_merge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/employees/": {
         parameters: {
             query?: never;
@@ -5360,8 +5400,10 @@ export interface components {
              * @default false
              */
             itemwise: boolean;
-            /** @description The invoice's lines as the person left them. Kept with the invoice, to fill the party's next invoice. */
+            /** @description The invoice's lines as the person left them. Kept with the bill, and used to fill the party's next invoice. */
             items?: components["schemas"]["ConfirmedLineRequest"][];
+            /** @description What else the bill prints. Left out, what was read from the file (or, on a change, what the bill had) is kept. */
+            details?: components["schemas"]["BillDetailsRequest"] | null;
         };
         /** @description The bill with the voucher it booked and everything that has settled it. */
         BillDetail: {
@@ -5410,6 +5452,9 @@ export interface components {
             /** @default [] */
             readonly lines: components["schemas"]["JournalLine"][];
             readonly allocations: components["schemas"]["Allocation"][];
+            /** @description The bill's own lines, as it prints them. `lines` are the journal's. */
+            readonly items: components["schemas"]["BillLine"][];
+            readonly details: components["schemas"]["BillDetails"];
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly taxable_display: string | null;
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
@@ -5429,11 +5474,245 @@ export interface components {
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly open_display: string | null;
         };
+        /** @description What else the bill prints: the parties as written, transport, order, e-invoice, payment and the charges. All optional. */
+        BillDetails: {
+            document_type?: string;
+            place_of_supply?: string;
+            currency?: string;
+            payment_mode?: string;
+            payment_terms?: string;
+            transport_name?: string;
+            transport_mode?: string;
+            vehicle_no?: string;
+            lr_no?: string;
+            do_no?: string;
+            broker?: string;
+            po_number?: string;
+            po_date?: string;
+            eway_bill_no?: string;
+            irn?: string;
+            ack_no?: string;
+            ack_date?: string;
+            amount_in_words?: string;
+            notes?: string;
+            supplier_name?: string;
+            supplier_name_original?: string;
+            supplier_gstin?: string;
+            supplier_pan?: string;
+            supplier_address?: string;
+            supplier_state_code?: string;
+            supplier_phone?: string;
+            supplier_email?: string;
+            supplier_fssai?: string;
+            buyer_name?: string;
+            buyer_name_original?: string;
+            buyer_gstin?: string;
+            buyer_pan?: string;
+            buyer_address?: string;
+            buyer_state_code?: string;
+            buyer_fssai?: string;
+            ship_to_name?: string;
+            ship_to_address?: string;
+            contact_person?: string;
+            bank_name?: string;
+            bank_account_no?: string;
+            bank_ifsc?: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            discount_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            freight_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            hamali_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            insurance_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            other_charges_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            tcs_paise?: number | null;
+        };
+        /** @description What else the bill prints: the parties as written, transport, order, e-invoice, payment and the charges. All optional. */
+        BillDetailsRequest: {
+            document_type?: string;
+            place_of_supply?: string;
+            currency?: string;
+            payment_mode?: string;
+            payment_terms?: string;
+            transport_name?: string;
+            transport_mode?: string;
+            vehicle_no?: string;
+            lr_no?: string;
+            do_no?: string;
+            broker?: string;
+            po_number?: string;
+            po_date?: string;
+            eway_bill_no?: string;
+            irn?: string;
+            ack_no?: string;
+            ack_date?: string;
+            amount_in_words?: string;
+            notes?: string;
+            supplier_name?: string;
+            supplier_name_original?: string;
+            supplier_gstin?: string;
+            supplier_pan?: string;
+            supplier_address?: string;
+            supplier_state_code?: string;
+            supplier_phone?: string;
+            supplier_email?: string;
+            supplier_fssai?: string;
+            buyer_name?: string;
+            buyer_name_original?: string;
+            buyer_gstin?: string;
+            buyer_pan?: string;
+            buyer_address?: string;
+            buyer_state_code?: string;
+            buyer_fssai?: string;
+            ship_to_name?: string;
+            ship_to_address?: string;
+            contact_person?: string;
+            bank_name?: string;
+            bank_account_no?: string;
+            bank_ifsc?: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            discount_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            freight_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            hamali_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            insurance_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            other_charges_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            tcs_paise?: number | null;
+        };
         BillHint: {
             /** Format: uuid */
             id: string;
             reference: string;
             party_name: string;
+        };
+        /** @description A line of the invoice as a person left it: kept with the bill, and used to fill the party's next invoice the same way. */
+        BillLine: {
+            description: string;
+            /**
+             * @description What the bill prints, when the name was tidied or changed.
+             * @default
+             */
+            read_description: string;
+            /** @default  */
+            item_code: string;
+            /** @default  */
+            pack_size: string;
+            /**
+             * @description What one piece comes in: Tin, Jar.
+             * @default
+             */
+            packing: string;
+            /**
+             * @description How many pieces one box holds.
+             * @default
+             */
+            per_box: string;
+            /** @default  */
+            batch_no: string;
+            /** @default  */
+            hsn_sac: string;
+            /** @default  */
+            boxes: string;
+            /** @default  */
+            pieces: string;
+            /** @default  */
+            weight: string;
+            /** @default  */
+            quantity: string;
+            /** @default  */
+            unit: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            rate_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            discount_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Before tax.
+             */
+            amount_paise?: number | null;
+            /** Format: double */
+            gst_rate?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cgst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            sgst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            igst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            total_paise?: number | null;
+            /**
+             * @description The description without its size and packing.
+             * @default
+             */
+            readonly product: string;
+            /**
+             * Format: uuid
+             * @description The product on the client's list this line is.
+             */
+            readonly stock_item: string | null;
+            /** @default  */
+            readonly stock_item_name: string;
         };
         BillStatus: {
             /**
@@ -6159,13 +6438,38 @@ export interface components {
              */
             party: string;
         };
-        /** @description A line of the invoice as a person left it: kept so the next invoice from this party can be filled in the same way. */
+        /** @description A line of the invoice as a person left it: kept with the bill, and used to fill the party's next invoice the same way. */
         ConfirmedLineRequest: {
             description: string;
-            /** @default  */
+            /**
+             * @description What the bill prints, when the name was tidied or changed.
+             * @default
+             */
             read_description: string;
             /** @default  */
+            item_code: string;
+            /** @default  */
+            pack_size: string;
+            /**
+             * @description What one piece comes in: Tin, Jar.
+             * @default
+             */
+            packing: string;
+            /**
+             * @description How many pieces one box holds.
+             * @default
+             */
+            per_box: string;
+            /** @default  */
+            batch_no: string;
+            /** @default  */
             hsn_sac: string;
+            /** @default  */
+            boxes: string;
+            /** @default  */
+            pieces: string;
+            /** @default  */
+            weight: string;
             /** @default  */
             quantity: string;
             /** @default  */
@@ -6179,9 +6483,34 @@ export interface components {
              * Format: int64
              * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
              */
+            discount_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Before tax.
+             */
             amount_paise?: number | null;
             /** Format: double */
             gst_rate?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cgst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            sgst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            igst_paise?: number | null;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            total_paise?: number | null;
         };
         /**
          * @description * `INDIVIDUAL` - Individual or sole proprietor
@@ -6382,6 +6711,20 @@ export interface components {
          * @enum {string}
          */
         DocumentTextKindEnum: "json" | "csv" | "xml" | "text";
+        Duplicate: {
+            kind: components["schemas"]["Kind460Enum"];
+            /** @description The one that would be kept. */
+            keep: components["schemas"]["SameRecord"];
+            /** @description The ones that would be made one with it. */
+            others: components["schemas"]["SameRecord"][];
+            /** @description Certain enough for the system to do by itself when the next bill is booked. */
+            sure: boolean;
+            /** @description What they have in common, in words. */
+            why: string;
+        };
+        Duplicates: {
+            duplicates: components["schemas"]["Duplicate"][];
+        };
         EDocument: {
             /** @description The file to upload to the portal, as far as the books can fill it. */
             json: unknown;
@@ -6982,6 +7325,15 @@ export interface components {
          * @enum {string}
          */
         HealthEnum: "on_track" | "at_risk" | "overdue";
+        /**
+         * @description * `gstin` - gstin
+         *     * `exact` - exact
+         *     * `sound` - sound
+         *     * `reading` - reading
+         *     * `alike` - alike
+         * @enum {string}
+         */
+        HowEnum: "gstin" | "exact" | "sound" | "reading" | "alike";
         Inventory: {
             footer: components["schemas"]["ReportFooter"];
             items: components["schemas"]["InventoryItem"][];
@@ -7141,7 +7493,7 @@ export interface components {
             created_at: string;
             /** @description What was read; null when nothing could be. */
             read: components["schemas"]["ReadFields"] | null;
-            /** @description The client's party with the GSTIN that was read, if any. */
+            /** @description The client's party this invoice is with, if it has one. */
             suggested_party: components["schemas"]["PartyHint"] | null;
             /** @description A bill already booked from this very invoice that has no file yet. */
             matching_bill: components["schemas"]["BillHint"] | null;
@@ -7366,6 +7718,13 @@ export interface components {
          * @enum {string}
          */
         Kind372Enum: "BANK_STATEMENT" | "PURCHASE_INVOICE" | "SALES_INVOICE" | "GSTR2B" | "REGISTER" | "TALLY_EXPORT" | "OTHER";
+        /**
+         * @description * `party` - party
+         *     * `item` - item
+         *     * `ledger` - ledger
+         * @enum {string}
+         */
+        Kind460Enum: "party" | "item" | "ledger";
         /**
          * @description * `PURCHASE` - Purchase invoice
          *     * `SALES` - Sales invoice
@@ -7820,6 +8179,18 @@ export interface components {
              * @description An existing, in-use ledger of the same client.
              */
             into: string;
+        };
+        MergeRequest: {
+            kind: components["schemas"]["Kind460Enum"];
+            /** Format: uuid */
+            keep: string;
+            others: string[];
+        };
+        Merged: {
+            /** @description How many records were made one with the kept one. */
+            merged: number;
+            /** @description How many booked entries moved to the kept one. */
+            entries: number;
         };
         /**
          * @description * `RULE` - Matched a rule
@@ -9085,6 +9456,18 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * @description How it was told: its GSTIN, its name or a confirmed spelling, a name said the same, another way the handwriting reads, or a name only close.
+             *
+             *     * `gstin` - gstin
+             *     * `exact` - exact
+             *     * `sound` - sound
+             *     * `reading` - reading
+             *     * `alike` - alike
+             */
+            how: components["schemas"]["HowEnum"];
+            /** @description The GSTIN on the party's record, if it has one. */
+            gstin: string;
         };
         PartyRef: {
             /** Format: uuid */
@@ -9328,6 +9711,8 @@ export interface components {
         /** @description A product the client buys or sells: its name, unit, HSN, GST rate, reorder level and the ledgers it is booked to. */
         PatchedStockItemRequest: {
             name?: string;
+            size?: string;
+            packs_per_unit?: number | null;
             unit?: string;
             hsn_sac?: string;
             /** Format: decimal */
@@ -9905,10 +10290,25 @@ export interface components {
              */
             item_code: string;
             /**
-             * @description For example 12 x 1 LTR, as printed.
+             * @description The size of one piece: 1 Ltr.
              * @default
              */
             pack_size: string;
+            /**
+             * @description The description without its size and packing.
+             * @default
+             */
+            product: string;
+            /**
+             * @description What one piece comes in: Tin, Jar.
+             * @default
+             */
+            packing: string;
+            /**
+             * @description How many pieces one box holds.
+             * @default
+             */
+            per_box: string;
             /** @default  */
             batch_no: string;
             /**
@@ -10650,6 +11050,13 @@ export interface components {
              */
             tds_paise: number;
         };
+        SameRecord: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What tells it from the others: a party's role, a product's unit. */
+            note: string;
+        };
         SayKindRequest: {
             kind: components["schemas"]["KindA27Enum"];
         };
@@ -11251,6 +11658,12 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             name: string;
+            /** @description The name without its size and packing. */
+            readonly product: string;
+            size?: string;
+            /** @description What one piece comes in: Tin, Jar. */
+            readonly packing: string;
+            packs_per_unit?: number | null;
             unit?: string;
             hsn_sac?: string;
             /** Format: decimal */
@@ -11270,6 +11683,8 @@ export interface components {
         /** @description A product the client buys or sells: its name, unit, HSN, GST rate, reorder level and the ledgers it is booked to. */
         StockItemRequest: {
             name: string;
+            size?: string;
+            packs_per_unit?: number | null;
             unit?: string;
             hsn_sac?: string;
             /** Format: decimal */
@@ -14708,6 +15123,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientSnapshot"];
+                };
+            };
+        };
+    };
+    clients_duplicates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Duplicates"][];
+                };
+            };
+        };
+    };
+    clients_duplicates_merge_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MergeRequest"];
+                "multipart/form-data": components["schemas"]["MergeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Merged"];
                 };
             };
         };

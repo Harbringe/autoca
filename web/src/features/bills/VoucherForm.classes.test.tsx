@@ -7,7 +7,7 @@ import { bills as billsQuery } from '@/api/queries/bills'
 import { clientDetail } from '@/api/queries/clients'
 import { voucherClasses, type VoucherClass } from '@/api/queries/voucherClasses'
 import type { Client, LedgerAccount, Party } from '@/api/types'
-import { VoucherForm } from './VoucherDialog'
+import { VoucherForm } from './VoucherForm'
 
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), raw: { post: vi.fn(), get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ me: { permissions: [] }, can: () => true }) }))
@@ -29,7 +29,7 @@ function setup(kind: 'SALES' | 'PURCHASE' = 'SALES') {
   queryClient.setQueryData(voucherClasses(CLIENT).queryKey, CLASSES)
   render(
     <QueryClientProvider client={queryClient}>
-      <VoucherForm clientId={CLIENT} layout="page" formId="f" tab="details" onTabChange={() => {}} onClose={() => {}} initialKind={kind} />
+      <VoucherForm clientId={CLIENT} formId="f" onClose={() => {}} initialKind={kind} />
     </QueryClientProvider>,
   )
 }
@@ -51,7 +51,7 @@ describe('voucher classes on the voucher form', () => {
     await user.type(screen.getAllByLabelText('Amount (₹)')[0]!, '1000')
     await waitFor(() => expect(screen.getByLabelText('CGST')).toHaveValue('90.00'))
     expect(screen.getByLabelText('SGST')).toHaveValue('90.00')
-    expect(screen.getByLabelText('IGST')).toHaveValue('')
+    expect(screen.queryByLabelText('IGST')).not.toBeInTheDocument()
   })
 
   it('leaves tax the person typed alone', async () => {
@@ -66,7 +66,7 @@ describe('voucher classes on the voucher form', () => {
 
   it('offers the purchase classes for a purchase', async () => {
     setup('PURCHASE')
-    await screen.findByText(/What it is for/)
+    await screen.findByRole('region', { name: 'What it is for' })
     expect(screen.getByLabelText('Voucher class')).toHaveTextContent('Bought 5%')
   })
 })

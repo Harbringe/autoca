@@ -27,8 +27,10 @@ def run(client, rows: list[StockRow], fy: int, *, apply: bool, membership) -> di
     counts = {"new": 0, "filled": 0, "same": 0, "opening_added": 0, "opening_skipped": 0}
     out = []
     with transaction.atomic():
+        # A product renamed or made one with another here still goes by its old name in Tally.
+        called = {str(a).casefold(): i for i in StockItem.objects.filter(firm_id=client.firm_id, client=client) for a in i.aliases or []}
         for row in rows:
-            item = StockItem.objects.filter(firm_id=client.firm_id, client=client, name__iexact=row.name).first()
+            item = StockItem.objects.filter(firm_id=client.firm_id, client=client, name__iexact=row.name).first() or called.get(row.name.casefold())
             result = {"name": row.name, "unit": row.unit, "opening_qty": format(row.opening_qty.normalize(), "f"), "opening_value_paise": row.opening_value_paise, "reason": ""}
             result["item"] = _item(client, item, row, apply, membership)
             counts[{"new": "new", "fill": "filled", "same": "same"}[result["item"]]] += 1

@@ -96,7 +96,7 @@ export function DecisionDialog({
         </DialogHeader>
 
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-sm">
+          <table className="report-grid w-full text-left text-sm">
             <caption className="sr-only">Figures in the books and in GSTR-2B for this invoice, in rupees</caption>
             <thead className="border-b bg-surface-2 text-xs text-muted-foreground">
               <tr>

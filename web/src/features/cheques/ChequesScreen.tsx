@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { messageOf } from '@/api/errors'
 import { chequeAccounts, cheques, pdcSummary, useAddCheque, useRemoveCheque, useSetChequeStatus, type Cheque, type ChequeStatus } from '@/api/queries/cheques'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,6 +15,46 @@ import { toast } from '@/lib/toast'
 import { PaymentFileCard } from './PaymentFileCard'
 
 const money = (paise: number) => formatPaise(paise, { symbol: false })
+
+const COLUMNS: GridColumn<Cheque>[] = [
+  { key: 'number', header: 'No.', optional: false, value: (c) => c.number },
+  {
+    key: 'date',
+    header: 'Date',
+    value: (c) => c.cheque_date,
+    text: (c) => formatDate(c.cheque_date),
+    cell: (c) => (
+      <>
+        {formatDate(c.cheque_date)}
+        {c.is_post_dated && <span className="ml-1 text-xs text-muted-foreground">post-dated</span>}
+      </>
+    ),
+  },
+  { key: 'direction', header: 'Direction', value: (c) => (c.direction === 'ISSUED' ? 'Issued' : 'Received') },
+  { key: 'payee', header: 'Payee or drawer', value: (c) => c.print_name },
+  { key: 'bank', header: 'Bank', value: (c) => c.bank_label },
+  {
+    key: 'amount',
+    header: 'Amount (₹)',
+    align: 'right',
+    value: (c) => c.amount_paise,
+    text: (c) => money(c.amount_paise),
+    total: (rows) => money(rows.reduce((sum, c) => sum + c.amount_paise, 0)),
+  },
+  {
+    key: 'status',
+    header: 'Status',
+    value: (c) => c.status_display,
+    cell: (c) => (
+      <>
+        {c.status_display}
+        {c.status_on && <span className="ml-1 text-xs text-muted-foreground">{formatDate(c.status_on)}</span>}
+        {c.is_stale && <span className="ml-1 text-xs">· stale</span>}
+      </>
+    ),
+  },
+]
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 function AddCheque({ clientId }: { clientId: string }) {
@@ -138,60 +179,38 @@ export function ChequesScreen({ clientId, mayEdit }: { clientId: string; mayEdit
       {rows.length === 0 ? (
         <EmptyState title="No cheques here">Record a cheque above, or change the filters.</EmptyState>
       ) : (
-        <table className="w-full" aria-label="Cheques">
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th className="py-1 font-medium">No.</th>
-              <th className="py-1 font-medium">Date</th>
-              <th className="py-1 font-medium">Direction</th>
-              <th className="py-1 font-medium">Payee or drawer</th>
-              <th className="py-1 font-medium">Bank</th>
-              <th className="py-1 text-right font-medium">Amount</th>
-              <th className="py-1 pl-4 font-medium">Status</th>
-              <th className="py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((c) => (
-              <tr key={c.id} className="border-t border-border-strong">
-                <td className="py-1">{c.number}</td>
-                <td className="py-1">
-                  {formatDate(c.cheque_date)}
-                  {c.is_post_dated && <span className="ml-1 text-xs text-muted-foreground">post-dated</span>}
-                </td>
-                <td className="py-1">{c.direction === 'ISSUED' ? 'Issued' : 'Received'}</td>
-                <td className="py-1">{c.print_name}</td>
-                <td className="py-1">{c.bank_label}</td>
-                <td className="py-1 text-right tabular-nums">{money(c.amount_paise)}</td>
-                <td className="py-1 pl-4">
-                  {c.status_display}
-                  {c.status_on && <span className="ml-1 text-xs text-muted-foreground">{formatDate(c.status_on)}</span>}
-                  {c.is_stale && <span className="ml-1 text-xs">· stale</span>}
-                </td>
-                <td className="whitespace-nowrap py-1 text-right">
-                  {c.direction === 'ISSUED' && (
-                    <Button asChild size="sm" variant="ghost">
-                      <Link to="/clients/$clientId/print" params={{ clientId }} search={{ cheque: c.id }} aria-label={`Print cheque ${c.number}`}>
-                        Print
-                      </Link>
-                    </Button>
-                  )}
-                  {mayEdit && c.status === 'PENDING' && (
-                    <>
-                      <Button size="sm" variant="ghost" aria-label={`Mark cheque ${c.number} cleared`} onClick={() => act(c, 'CLEARED')}>Cleared</Button>
-                      <Button size="sm" variant="ghost" aria-label={`Mark cheque ${c.number} bounced`} onClick={() => act(c, 'BOUNCED')}>Bounced</Button>
-                      <Button size="sm" variant="ghost" aria-label={`Cancel cheque ${c.number}`} onClick={() => act(c, 'CANCELLED')}>Cancel</Button>
-                      <Button size="sm" variant="ghost" aria-label={`Remove cheque ${c.number}`} onClick={() => remove.mutate(c.id, { onError: (e) => toast.error(messageOf(e)) })}>Remove</Button>
-                    </>
-                  )}
-                  {mayEdit && c.status !== 'PENDING' && (
-                    <Button size="sm" variant="ghost" aria-label={`Reopen cheque ${c.number}`} onClick={() => act(c, 'PENDING')}>Reopen</Button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <GridTable
+          id="cheques"
+          caption="Cheques"
+          section="registers"
+          columns={COLUMNS}
+          rows={rows}
+          rowKey={(c) => c.id}
+          resetKey={`${direction}|${status}`}
+          exportName="Cheques"
+          actions={(c) => (
+            <span className="whitespace-nowrap">
+              {c.direction === 'ISSUED' && (
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/clients/$clientId/print" params={{ clientId }} search={{ cheque: c.id }} aria-label={`Print cheque ${c.number}`}>
+                    Print
+                  </Link>
+                </Button>
+              )}
+              {mayEdit && c.status === 'PENDING' && (
+                <>
+                  <Button size="sm" variant="ghost" aria-label={`Mark cheque ${c.number} cleared`} onClick={() => act(c, 'CLEARED')}>Cleared</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Mark cheque ${c.number} bounced`} onClick={() => act(c, 'BOUNCED')}>Bounced</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Cancel cheque ${c.number}`} onClick={() => act(c, 'CANCELLED')}>Cancel</Button>
+                  <Button size="sm" variant="ghost" aria-label={`Remove cheque ${c.number}`} onClick={() => remove.mutate(c.id, { onError: (e) => toast.error(messageOf(e)) })}>Remove</Button>
+                </>
+              )}
+              {mayEdit && c.status !== 'PENDING' && (
+                <Button size="sm" variant="ghost" aria-label={`Reopen cheque ${c.number}`} onClick={() => act(c, 'PENDING')}>Reopen</Button>
+              )}
+            </span>
+          )}
+        />
       )}
     </div>
   )

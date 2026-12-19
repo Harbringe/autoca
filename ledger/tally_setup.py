@@ -15,6 +15,7 @@ from django.db import transaction
 
 from banking.models import AccountKind, BankAccount
 from classify.models import LedgerAccount, LedgerGroup
+from ledger.consolidate import former_ledgers
 from ledger.tally_bankreport import looks_like_bank_report, parse_bank_report
 from ledger.tally_discover import discover, master_groups
 from ledger.tally_import import TallyImportError, _require_rights
@@ -117,7 +118,7 @@ def discover_files(client, membership, files: list[tuple[str, bytes]], bank_ledg
         reports.append({"file": name, "ledger": subject, "rows": len(report.rows), "left_out": len(report.skipped)})
         if subject:
             named.append((subject, report))
-    existing = {normal_name(n) for n in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client).values_list("name", flat=True)}
+    existing = {normal_name(n) for n in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client).values_list("name", flat=True)} | set(former_ledgers(client))
     found = discover(vouchers, named, existing, masters)
     have_accounts = {
         normal_name(n) for n in BankAccount.objects.filter(firm_id=client.firm_id, client=client).values_list("ledger_name", flat=True)
@@ -139,7 +140,7 @@ def apply_setup(client, membership, user, *, ledgers: list[dict], accounts: list
     """Create the ledgers and bank accounts a person confirmed. All or nothing."""
     _require_rights(membership, client)
     valid_groups = {g for g, _label in LedgerGroup.choices}
-    existing = {normal_name(a.name): a for a in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client)}
+    existing = former_ledgers(client) | {normal_name(a.name): a for a in LedgerAccount.objects.filter(firm_id=client.firm_id, client=client)}
     made = 0
     with transaction.atomic():
         for item in ledgers:

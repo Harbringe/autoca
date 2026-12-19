@@ -8,7 +8,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { FileUp, GitMerge, Pencil, Trash2 } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { raw } from '@/api/client'
 import { messageOf } from '@/api/errors'
@@ -17,19 +17,18 @@ import { bankAccounts, reviewSummary, statements, useInvalidateClient, V1 } from
 import type { BankAccount, Statement } from '@/api/types'
 import { Confirm } from '@/components/ca/Confirm'
 import { Money } from '@/components/ca/Money'
-import { Pager, useFadeOnChange } from '@/components/ca/Pager'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StandingBar } from '@/components/ca/StandingBar'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { AssistantStrip } from '@/features/assistant/AssistantStrip'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/controls'
 import { Spinner } from '@/components/ui/spinner'
-import { formatDate, plural } from '@/lib/format'
+import { formatDate, formatPaise, plural } from '@/lib/format'
 import { useSession } from '@/session/session'
 import { PartiesFound } from './PartiesFound'
 import { groupByAccount, rowsHeadline } from './statementGroups'
@@ -38,7 +37,7 @@ import { OpeningBalance, useUpload } from './UploadDialog'
 import { reviewStage, waitingByStatement, waitingWords } from './statementReview'
 
 /** The Rows and Delete buttons at the end of a statement row. */
-const ROW_BUTTON = 'h-11 rounded-lg px-4 font-semibold text-heading dark:border-border-strong dark:bg-background dark:hover:bg-hover'
+const ROW_BUTTON = 'h-8 rounded-md px-3 font-semibold max-sm:h-11 text-heading dark:border-border-strong dark:bg-background dark:hover:bg-hover'
 
 export function StatementsScreen({ clientId }: { clientId: string }) {
   const { can } = useSession()
@@ -65,11 +64,13 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
 
   const { groups, orphans } = groupByAccount(accounts.data?.results ?? [], stmts.data?.results ?? [])
 
-  const statementColumns: Column<Statement>[] = [
+  const statementColumns: GridColumn<Statement>[] = [
     {
       key: 'period',
       header: 'Period',
-      sortValue: (s) => s.period_end,
+      optional: false,
+      value: (s) => s.period_end,
+      text: (s) => `${formatDate(s.period_start)} to ${formatDate(s.period_end)} ${s.document.original_filename}`,
       cell: (s) => (
         <>
           <span className="num">
@@ -81,10 +82,11 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
         </>
       ),
     },
-    { key: 'rows', header: 'Rows', align: 'right', priority: 2, cell: (s) => s.transaction_count },
+    { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (s) => s.transaction_count },
     {
       key: 'waiting',
       header: 'To review',
+      text: (s) => (waitingKnown ? (waitingWords(waitingBy.get(s.id)) ?? 'All posted') : ''),
       cell: (s) => {
         if (!can('transaction.view')) return null
         if (!waitingKnown) return <span className="text-faint" aria-hidden>…</span>
@@ -92,15 +94,12 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
         return words ? <span className="text-sm">{words}</span> : <span className="text-sm text-muted-foreground">All posted</span>
       },
     },
-    { key: 'opening', header: 'Opening', align: 'right', priority: 3, cell: (s) => <span className="font-mono"><Money display={s.opening_balance_display} /></span> },
-    { key: 'withdrawals', header: 'Withdrawals', align: 'right', cell: (s) => <span className="font-mono"><Money display={s.total_debit_display} /></span> },
-    { key: 'deposits', header: 'Deposits', align: 'right', cell: (s) => <span className="font-mono"><Money display={s.total_credit_display} /></span> },
-    { key: 'closing', header: 'Closing', align: 'right', priority: 3, cell: (s) => <span className="font-mono font-semibold text-heading"><Money display={s.closing_balance_display} /></span> },
-    {
-      key: 'actions',
-      header: <span className="sr-only">Actions</span>,
-      align: 'right',
-      cell: (s) => (
+    { key: 'opening', header: 'Opening', align: 'right', priority: 3, value: (s) => s.opening_balance_paise, text: (s) => formatPaise(s.opening_balance_paise, { symbol: false }), cell: (s) => <span className="font-mono"><Money display={s.opening_balance_display} /></span> },
+    { key: 'withdrawals', header: 'Withdrawals', align: 'right', value: (s) => s.total_debit_paise, text: (s) => formatPaise(s.total_debit_paise, { symbol: false }), cell: (s) => <span className="font-mono"><Money display={s.total_debit_display} /></span> },
+    { key: 'deposits', header: 'Deposits', align: 'right', value: (s) => s.total_credit_paise, text: (s) => formatPaise(s.total_credit_paise, { symbol: false }), cell: (s) => <span className="font-mono"><Money display={s.total_credit_display} /></span> },
+    { key: 'closing', header: 'Closing', align: 'right', priority: 3, value: (s) => s.closing_balance_paise, text: (s) => formatPaise(s.closing_balance_paise, { symbol: false }), cell: (s) => <span className="font-mono font-semibold text-heading"><Money display={s.closing_balance_display} /></span> },
+  ]
+  const statementActions = (s: Statement) => (
         <span className="flex justify-end gap-1">
           {can('transaction.view') &&
             (waitingKnown && !waitingWords(waitingBy.get(s.id)) ? (
@@ -120,7 +119,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
                 </Link>
               </Button>
             ))}
-          <Button variant="outline" className={ROW_BUTTON} onClick={() => setViewing(s)}>
+          <Button variant="outline" className={ROW_BUTTON} onClick={() => setViewing(s)} aria-label={`Rows of the statement ${formatDate(s.period_start)} to ${formatDate(s.period_end)}`}>
             Rows
           </Button>
           {can('statement.delete') && (
@@ -129,9 +128,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
             </Button>
           )}
         </span>
-      ),
-    },
-  ]
+  )
 
   return (
     <div className="grid gap-5">
@@ -220,13 +217,16 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
               {list.length === 0 ? (
                 <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">No statement is on file for this account yet.</p>
               ) : (
-                <DataTable
+                <GridTable
+                  id="statements"
+                  section="bankStatements"
+                  exportName={`Statements of ${a.label}`}
+                  actions={statementActions}
                   caption={`Statements of ${a.label}`}
                   columns={statementColumns}
                   rows={list}
                   rowKey={(s) => s.id}
                   defaultSort={{ key: 'period', dir: 'desc' }}
-                  className="border-0 bg-transparent [&_td]:py-3"
                 />
               )}
             </section>
@@ -236,7 +236,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
               <h2 id="st-other" className="text-[15px] font-semibold text-heading">
                 Other statements on file
               </h2>
-              <DataTable caption="Other statements on file" columns={statementColumns} rows={orphans} rowKey={(s) => s.id} defaultSort={{ key: 'period', dir: 'desc' }} />
+              <GridTable id="statements" section="bankStatements" exportName="Other statements" actions={statementActions} caption="Other statements on file" columns={statementColumns} rows={orphans} rowKey={(s) => s.id} defaultSort={{ key: 'period', dir: 'desc' }} />
             </section>
           )}
         </div>
@@ -352,19 +352,6 @@ function StatementRows({ clientId, statement, onClose }: { clientId: string; sta
   const rows = useQuery({ ...statementRowsPage(clientId, statement.id, page, size), placeholderData: keepPreviousData })
   const total = rows.data?.count ?? 0
   const pages = Math.max(1, Math.ceil(total / size))
-  const here = Math.min(page, pages)
-  const paged = {
-    items: rows.data?.results ?? [],
-    page: here,
-    pages,
-    from: total === 0 ? 0 : (here - 1) * size + 1,
-    to: Math.min(here * size, total),
-    total,
-    paged: total > size,
-    setPage: (next: number) => setPage(Math.min(Math.max(next, 1), pages)),
-  }
-  const bodyRef = useRef<HTMLDivElement>(null)
-  useFadeOnChange(bodyRef, paged.page)
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-5xl" aria-describedby={undefined}>
@@ -385,25 +372,22 @@ function StatementRows({ clientId, statement, onClose }: { clientId: string; sta
         ) : rows.error ? (
           <ErrorState error={rows.error} />
         ) : (
-          <>
-          <div ref={bodyRef}>
-          <DataTable
+          <GridTable
+            id="statement-rows"
+            section="statements"
+            exportName={`${statement.bank_account_label} ${formatDate(statement.period_start)} to ${formatDate(statement.period_end)}`}
+            server={{ page: Math.min(page, pages), pages, total, size, setPage }}
             caption={`Rows of the ${statement.bank_account_label} statement`}
-            scrollHeight="65vh"
-            rows={paged.items}
+            rows={rows.data.results}
             rowKey={(r) => String(r.id)}
             columns={[
-              { key: 'no', header: '#', align: 'right', priority: 2, cell: (r) => <span className="text-muted-foreground">{r.row_number}</span> },
-              { key: 'date', header: 'Date', cell: (r) => <span className="num">{formatDate(r.value_date)}</span> },
-              { key: 'narration', header: 'Narration', className: 'max-w-md truncate', cell: (r) => <span title={r.narration}>{r.narration}</span> },
-              { key: 'w', header: 'Withdrawal', align: 'right', cell: (r) => (r.is_debit ? <Money display={r.amount_display} /> : <span className="text-faint" aria-hidden>–</span>) },
-              { key: 'd', header: 'Deposit', align: 'right', cell: (r) => (!r.is_debit ? <Money display={r.amount_display} /> : <span className="text-faint" aria-hidden>–</span>) },
-              { key: 'b', header: 'Balance', align: 'right', priority: 2, cell: (r) => <Money display={r.balance_display} /> },
+              { key: 'date', header: 'Date', value: (r) => r.value_date, text: (r) => formatDate(r.value_date), cell: (r) => <span className="num">{formatDate(r.value_date)}</span> },
+              { key: 'narration', header: 'Narration', optional: false, className: 'max-w-md truncate', value: (r) => r.narration, cell: (r) => <span title={r.narration}>{r.narration}</span> },
+              { key: 'w', header: 'Withdrawal', align: 'right', value: (r) => (r.is_debit ? r.amount_paise : null), text: (r) => (r.is_debit ? formatPaise(r.amount_paise, { symbol: false }) : ''), cell: (r) => (r.is_debit ? <Money display={r.amount_display} /> : <span className="text-faint" aria-hidden>–</span>) },
+              { key: 'd', header: 'Deposit', align: 'right', value: (r) => (r.is_debit ? null : r.amount_paise), text: (r) => (r.is_debit ? '' : formatPaise(r.amount_paise, { symbol: false })), cell: (r) => (!r.is_debit ? <Money display={r.amount_display} /> : <span className="text-faint" aria-hidden>–</span>) },
+              { key: 'b', header: 'Balance', align: 'right', priority: 2, value: (r) => r.balance_paise, text: (r) => (r.balance_paise == null ? '' : formatPaise(r.balance_paise, { symbol: false })), cell: (r) => <Money display={r.balance_display} /> },
             ]}
           />
-          </div>
-          <Pager paged={paged} label="Statement rows" className="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm" />
-          </>
         )}
       </DialogContent>
     </Dialog>

@@ -321,3 +321,15 @@ def test_the_cause_goes_once_the_gstin_is_on_record(api, client_record):
     items = api.get(f"{base(client_record)}/open-items/").json()["items"]
 
     assert not [i for i in items if i["kind"] == "client_gstin_missing"]
+
+
+def test_a_customer_kept_only_as_a_ledger_is_made_a_party_when_a_bill_is_uploaded(api, client_record):
+    from classify.models import LedgerAccount, Party
+
+    with firm_context(client_record.firm_id):
+        ledger = LedgerAccount.objects.create(
+            firm_id=client_record.firm_id, client=client_record, name="Vimal Kirana Pune", group="DEBTOR"
+        )
+    assert upload(api, client_record, PURCHASE).status_code == 201
+    with firm_context(client_record.firm_id):
+        assert Party.objects.get(ledger=ledger).canonical_name == "Vimal Kirana Pune"

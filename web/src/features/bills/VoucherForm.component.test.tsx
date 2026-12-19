@@ -6,7 +6,7 @@ import { bills as billsQuery } from '@/api/queries/bills'
 import { ledgers as ledgersQuery, parties as partiesQuery } from '@/api/queries/books'
 import { clientDetail } from '@/api/queries/clients'
 import type { Bill, Client, LedgerAccount, Party } from '@/api/types'
-import { VoucherDialog } from './VoucherDialog'
+import { VoucherForm } from './VoucherForm'
 
 vi.mock('@/session/session', () => ({
   useSession: () => ({ me: { permissions: ['journal.approve', 'journal.view'] }, can: () => true }),
@@ -62,15 +62,15 @@ function renderWith(ui: React.ReactElement, data: { bills?: Bill[] } = {}) {
 }
 
 describe('Booking a voucher', () => {
-  const open = () => renderWith(<VoucherDialog clientId={CLIENT} open onOpenChange={() => {}} />)
+  const open = () => renderWith(<><VoucherForm clientId={CLIENT} formId="f" onClose={() => {}} /><button type="submit" form="f">Save</button></>)
 
-  it('works out the supplier’s account as the figures are typed', async () => {
+  it('works out the total as the figures are typed', async () => {
     open()
     await userEvent.type(await screen.findByLabelText('Amount (₹)'), '1,00,000')
     await userEvent.type(screen.getByLabelText('CGST'), '9000')
     await userEvent.type(screen.getByLabelText('SGST'), '9000')
     const preview = screen.getByRole('region', { name: 'What this comes to' })
-    expect(preview).toHaveTextContent('Supplier’s account (Cr)')
+    expect(preview).toHaveTextContent('Total')
     expect(preview).toHaveTextContent('₹1,18,000.00')
   })
 
@@ -79,13 +79,13 @@ describe('Booking a voucher', () => {
     await userEvent.type(await screen.findByLabelText('Amount (₹)'), '16780.20')
     await userEvent.type(screen.getByLabelText('CGST'), '1510.21')
     await userEvent.type(screen.getByLabelText('SGST'), '1510.21')
-    await userEvent.click(screen.getByRole('button', { name: 'Round off' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Round to a whole rupee' }))
     expect(screen.getByLabelText(/Round off \(₹/)).toHaveValue('0.38') // 19,800.62 up to 19,801
     expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent('₹19,801.00')
 
     await userEvent.clear(screen.getByLabelText('SGST'))
     await userEvent.type(screen.getByLabelText('SGST'), '1509.90')
-    await userEvent.click(screen.getByRole('button', { name: 'Round off' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Round to a whole rupee' }))
     expect(screen.getByLabelText(/Round off \(₹/)).toHaveValue('-0.31') // 19,800.31 rounds down to 19,800
   })
 
@@ -95,14 +95,16 @@ describe('Booking a voucher', () => {
     await userEvent.type(screen.getByLabelText('CGST'), '9000')
     await userEvent.type(screen.getByLabelText('SGST'), '9000')
     await userEvent.click(screen.getByLabelText(/Reverse charge/))
-    expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent('₹1,00,000.00')
+    expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent(/Supplier is owed \(GST is ours to pay\)₹1,00,000\.00/)
   })
 
   it('TDS is deducted from what the supplier is owed', async () => {
     open()
     await userEvent.type(await screen.findByLabelText('Amount (₹)'), '50,000')
     await userEvent.type(screen.getByLabelText('IGST'), '9000')
-    await userEvent.type(screen.getByLabelText(/TDS deducted/), '5000')
+    await userEvent.click(screen.getByRole('button', { name: 'Add charge or discount' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'TDS deducted' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'TDS deducted' }), '5000')
     expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent('₹54,000.00')
   })
 
@@ -110,7 +112,10 @@ describe('Booking a voucher', () => {
     open()
     await userEvent.type(await screen.findByLabelText('Amount (₹)'), '1,000')
     await userEvent.type(screen.getByLabelText('CGST'), '90')
-    await userEvent.type(screen.getByLabelText('IGST'), '180')
+    // Only the taxes the bill has are showing, so the other is added.
+    await userEvent.click(screen.getByRole('button', { name: 'Add charge or discount' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'IGST' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'IGST' }), '180')
     expect(screen.getByRole('status')).toHaveTextContent('CGST and SGST, or IGST, not both')
   })
 
@@ -126,8 +131,10 @@ describe('Booking a voucher', () => {
       'Choose…', 'Both Ways Ltd', 'Mehta Stores', '+ Add a new customer…',
     ])
     // TDS and reverse charge belong to a purchase, not a sale.
-    expect(screen.queryByLabelText(/TDS deducted/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Reverse charge/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add charge or discount' }))
+    expect(await screen.findByRole('button', { name: 'Discount' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'TDS deducted' })).not.toBeInTheDocument()
   })
 
   it('never offers a bank, cash or party account as what an invoice is for', async () => {
@@ -141,7 +148,7 @@ describe('Booking a voucher', () => {
 
   it('asks for what is missing instead of sending an empty voucher', async () => {
     open()
-    await userEvent.click(await screen.findByRole('button', { name: 'Book voucher' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Choose the supplier.')).toBeInTheDocument()
     expect(screen.getByText('Enter the invoice number as printed.')).toBeInTheDocument()
     expect(screen.getByText('Choose where this goes.')).toBeInTheDocument()

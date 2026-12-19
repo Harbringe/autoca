@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { stockItems, useChangeStockItem, useMakeStockItem, useRemoveStockItem, type StockItem, type StockItemInput } from '@/api/queries/stockItems'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Confirm } from '@/components/ca/Confirm'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -24,6 +25,8 @@ const plain = (value: string | null) => (value === null || value === '' ? '' : S
 
 interface Fields {
   name: string
+  size: string
+  packs_per_unit: string
   unit: string
   hsn_sac: string
   gst_rate: string
@@ -31,11 +34,48 @@ interface Fields {
   /** Other names the item goes by on invoices, separated by semicolons. */
   aliases: string
 }
-const EMPTY: Fields = { name: '', unit: '', hsn_sac: '', gst_rate: '', reorder_level: '', aliases: '' }
+const EMPTY: Fields = { name: '', size: '', packs_per_unit: '', unit: '', hsn_sac: '', gst_rate: '', reorder_level: '', aliases: '' }
+
+const fieldsOf = (item: StockItem): Fields => ({
+  name: item.name,
+  size: item.size ?? '',
+  packs_per_unit: item.packs_per_unit ? String(item.packs_per_unit) : '',
+  unit: item.unit,
+  hsn_sac: item.hsn_sac,
+  gst_rate: plain(item.gst_rate),
+  reorder_level: plain(item.reorder_level),
+  aliases: (item.aliases ?? []).join('; '),
+})
+
+const COLUMNS: GridColumn<StockItem>[] = [
+  {
+    key: 'name',
+    header: 'Item',
+    optional: false,
+    value: (item) => item.name,
+    text: (item) => [item.name, ...(item.aliases ?? [])].join('; '),
+    cell: (item) => (
+      <>
+        <span className="font-medium">{item.name}</span>
+        {(item.aliases ?? []).length > 0 && <span className="block text-xs text-muted-foreground">Also: {(item.aliases ?? []).join('; ')}</span>}
+      </>
+    ),
+  },
+  { key: 'size', header: 'Size', value: (item) => item.size },
+  { key: 'packs', header: 'Packs in a unit', align: 'right', value: (item) => item.packs_per_unit },
+  { key: 'unit', header: 'Unit', value: (item) => item.unit },
+  { key: 'hsn', header: 'HSN', value: (item) => item.hsn_sac },
+  { key: 'gst', header: 'GST %', align: 'right', value: (item) => (item.gst_rate ? Number(item.gst_rate) : null), text: (item) => (item.gst_rate ? `${plain(item.gst_rate)}%` : '') },
+  { key: 'reorder', header: 'Reorder level', align: 'right', value: (item) => (item.reorder_level ? Number(item.reorder_level) : null) },
+  { key: 'purchase', header: 'Purchase ledger', value: (item) => item.purchase_ledger_name, hidden: true },
+  { key: 'sales', header: 'Sales ledger', value: (item) => item.sales_ledger_name, hidden: true },
+]
 
 /** Only what was filled in: an empty box is left out on adding, and clears the figure on a change. */
 function toInput(f: Fields, clearing: boolean): StockItemInput {
   const out: StockItemInput = { name: f.name.trim(), unit: f.unit.trim() }
+  if (f.size.trim() || clearing) out.size = f.size.trim()
+  if (f.packs_per_unit.trim() || clearing) out.packs_per_unit = f.packs_per_unit.trim() ? Number(f.packs_per_unit) : null
   if (f.hsn_sac.trim() || clearing) out.hsn_sac = f.hsn_sac.trim()
   if (f.gst_rate.trim() || clearing) out.gst_rate = f.gst_rate.trim() || null
   if (f.reorder_level.trim() || clearing) out.reorder_level = f.reorder_level.trim() || null
@@ -54,6 +94,8 @@ function FieldsRow({ f, set, idPrefix, about }: { f: Fields; set: (next: Fields)
   return (
     <>
       {field('name', 'Item name', 'w-56')}
+      {field('size', 'Size', 'w-24', { maxLength: '24' })}
+      {field('packs_per_unit', 'Packs in a unit', 'w-28', { inputMode: 'numeric' })}
       {field('unit', 'Unit', 'w-20', { maxLength: '16' })}
       {field('hsn_sac', 'HSN', 'w-24', { maxLength: '8' })}
       {field('gst_rate', 'GST %', 'w-20', { inputMode: 'decimal' })}
@@ -106,70 +148,46 @@ export function StockItemsScreen({ clientId, mayEdit }: { clientId: string; mayE
         {items.data.length === 0 ? (
           <EmptyState title="No stock items yet">Items are added here as invoices with item lines are booked, or you can add one below.</EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border-strong">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border-strong text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Item</th>
-                  <th className="px-3 py-2 font-medium">Unit</th>
-                  <th className="px-3 py-2 font-medium">HSN</th>
-                  <th className="px-3 py-2 text-right font-medium">GST rate</th>
-                  <th className="px-3 py-2 text-right font-medium">Reorder level</th>
-                  {mayEdit && <th className="px-3 py-2" />}
+          <GridTable
+            id="stock-items"
+            caption="Stock items"
+            section="stockItems"
+            columns={COLUMNS}
+            rows={items.data}
+            rowKey={(item) => item.id}
+            exportName="Stock items"
+            editing={(item, span) =>
+              editing?.id === item.id ? (
+                <tr className="border-b">
+                  <td className="px-3 py-2" colSpan={span}>
+                    <div className="flex flex-wrap items-end gap-2">
+                      <FieldsRow f={editing.fields} set={(fields) => setEditing({ id: item.id, fields })} idPrefix={`edit-${item.id}`} about={item.name} />
+                      <Button loading={change.isPending} onClick={() => void save()}>
+                        Save
+                      </Button>
+                      <Button variant="ghost" onClick={() => setEditing(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {items.data.map((item) =>
-                  editing?.id === item.id ? (
-                    <tr key={item.id} className="border-b border-border-strong last:border-0">
-                      <td className="px-3 py-2" colSpan={mayEdit ? 6 : 5}>
-                        <div className="flex flex-wrap items-end gap-2">
-                          <FieldsRow f={editing.fields} set={(fields) => setEditing({ id: item.id, fields })} idPrefix={`edit-${item.id}`} about={item.name} />
-                          <Button loading={change.isPending} onClick={() => void save()}>
-                            Save
-                          </Button>
-                          <Button variant="ghost" onClick={() => setEditing(null)}>
-                            Cancel
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    <tr key={item.id} aria-label={item.name} className="border-b border-border-strong last:border-0">
-                      <td className="px-3 py-2 font-medium">
-                        {item.name}
-                        {(item.aliases ?? []).length > 0 && <span className="block text-xs font-normal text-muted-foreground">Also: {(item.aliases ?? []).join('; ')}</span>}
-                      </td>
-                      <td className="px-3 py-2">{item.unit}</td>
-                      <td className="px-3 py-2">{item.hsn_sac}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{item.gst_rate ? `${plain(item.gst_rate)}%` : ''}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{plain(item.reorder_level)}</td>
-                      {mayEdit && (
-                        <td className="whitespace-nowrap px-3 py-2 text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Edit ${item.name}`}
-                            onClick={() =>
-                              setEditing({
-                                id: item.id,
-                                fields: { name: item.name, unit: item.unit, hsn_sac: item.hsn_sac, gst_rate: plain(item.gst_rate), reorder_level: plain(item.reorder_level), aliases: (item.aliases ?? []).join('; ') },
-                              })
-                            }
-                          >
-                            <Pencil />
-                          </Button>
-                          <Button size="sm" variant="ghost" aria-label={`Remove ${item.name}`} onClick={() => setRemoving(item)}>
-                            <Trash2 />
-                          </Button>
-                        </td>
-                      )}
-                    </tr>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
+              ) : undefined
+            }
+            actions={
+              mayEdit
+                ? (item) => (
+                    <span className="whitespace-nowrap">
+                      <Button size="sm" variant="ghost" aria-label={`Edit ${item.name}`} onClick={() => setEditing({ id: item.id, fields: fieldsOf(item) })}>
+                        <Pencil />
+                      </Button>
+                      <Button size="sm" variant="ghost" aria-label={`Remove ${item.name}`} onClick={() => setRemoving(item)}>
+                        <Trash2 />
+                      </Button>
+                    </span>
+                  )
+                : undefined
+            }
+          />
         )}
         {mayEdit && (
           <div

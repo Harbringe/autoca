@@ -296,6 +296,13 @@ const LISTS: ListInfo[] = [
   { id: 'proposals', label: 'Ledgers the assistant added', sub: 'Ledgers', total: 18 },
   { id: 'alerts', label: 'Alerts', sub: 'Alerts', total: 23 },
   { id: 'activity', label: 'Activity log', sub: 'Settings › Activity log', total: 530 },
+  { id: 'purchases', label: 'Purchases and sales', sub: 'Bookkeeping', total: 214 },
+  { id: 'stockItems', label: 'Stock items', sub: 'Bookkeeping › Stock', total: 132 },
+  { id: 'registers', label: 'Cheques, fixed assets and TDS', sub: 'Registers', total: 46 },
+  { id: 'clients', label: 'Clients', sub: 'All clients', total: 84 },
+  { id: 'bankStatements', label: 'Bank statements', sub: 'Bank statements', total: 24 },
+  { id: 'ledgerList', label: 'Ledgers', sub: 'Bookkeeping › Ledgers', total: 168 },
+  { id: 'work', label: 'Work pipeline and staff performance', sub: 'Team', total: 84 },
 ]
 
 /** A bar standing for a bit of text or a figure. */
@@ -326,7 +333,23 @@ const Tools = ({ widths }: { widths: (number | string)[] }) => (
   </div>
 )
 
+const gridShape = (title: string): Shape => ({
+  title,
+  top: <Tools widths={[180, 90]} />,
+  h: [40, 30],
+  row: (i, h) => (
+    <Row h={h}><Bar w={14} h={14} /><Bar w={66} />{flex(<Bar w={`${vary(i, 78, 30)}%`} />)}<Bar w={60} accent /><Bar w={80} /></Row>
+  ),
+})
+
 const SHAPES: Record<PageSection | 'all', Shape> = {
+  purchases: gridShape('Purchases and sales'),
+  stockItems: gridShape('Stock items'),
+  registers: gridShape('A register'),
+  clients: gridShape('Clients'),
+  bankStatements: gridShape('Bank statements'),
+  ledgerList: gridShape('Ledgers'),
+  work: gridShape('Work'),
   all: { title: 'Any list', top: <Tools widths={[180, 110]} />, h: [44, 30], row: (i, h) => (
     <Row h={h}><Bar w={70} />{flex(<Bar w={`${vary(i, 80, 30)}%`} />)}<Bar w={90} /></Row>
   ) },

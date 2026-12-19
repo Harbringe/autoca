@@ -16,6 +16,8 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from ledger.item_names import sizes_differ
+
 #: Two descriptions are the same product when at least this share of their identifying words agree.
 SIMILARITY = 0.75
 #: Words that say the pack or the paper, not the product.
@@ -32,7 +34,8 @@ def similar(a: str, b: str) -> bool:
     left, right = key_words(a), key_words(b)
     if len(left) < 2 or len(right) < 2:
         return False
-    return len(left & right) / len(left | right) >= SIMILARITY
+    # A pint and a litre of one oil share every word and are still two products.
+    return len(left & right) / len(left | right) >= SIMILARITY and not sizes_differ(a, b)
 
 
 def learn(confirmed_batches: list[list[dict]]) -> list[dict]:

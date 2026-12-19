@@ -7,6 +7,7 @@ import { useRef, useState } from 'react'
 import { raw } from '@/api/client'
 import { V1 } from '@/api/queries/clients'
 import { useInvalidateClient } from '@/api/queries/clients'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useFy } from '@/features/shell/useFy'
@@ -104,34 +105,31 @@ export function StockTallyImportCard({ clientId }: { clientId: string }) {
       </div>
       {preview && (
         <div className="grid gap-3">
-          <div className="overflow-x-auto rounded-lg border border-border-strong">
-            <table className="w-full text-sm" aria-label="Stock items found in the file">
-              <thead>
-                <tr className="border-b border-border-strong text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Item</th>
-                  <th className="px-3 py-2 font-medium">Unit</th>
-                  <th className="px-3 py-2 text-right font-medium">Opening quantity</th>
-                  <th className="px-3 py-2 text-right font-medium">Opening value</th>
-                  <th className="px-3 py-2 font-medium">What happens</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((r) => (
-                  <tr key={r.name} className="border-b border-border-strong last:border-0">
-                    <td className="px-3 py-2 font-medium">{r.name}</td>
-                    <td className="px-3 py-2">{r.unit}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.opening_qty === '0' ? '' : r.opening_qty}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.opening_value_paise ? formatPaise(r.opening_value_paise, { symbol: false }) : ''}</td>
-                    <td className="px-3 py-2">
-                      {ITEM_WORDS[r.item]}
-                      {OPENING_WORDS[r.opening] ? ` · ${OPENING_WORDS[r.opening]}` : ''}
-                      {r.reason ? <span className="block text-xs text-muted-foreground">{r.reason}</span> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <GridTable
+            id="tally-stock-items"
+            section="stockItems"
+            caption="Stock items found in the file"
+            rows={preview.rows}
+            rowKey={(r) => r.name}
+            columns={[
+              { key: 'name', header: 'Item', optional: false, value: (r) => r.name, cell: (r) => <span className="font-medium">{r.name}</span> },
+              { key: 'unit', header: 'Unit', priority: 2, value: (r) => r.unit },
+              { key: 'qty', header: 'Opening quantity', align: 'right', priority: 2, value: (r) => Number(r.opening_qty), text: (r) => (r.opening_qty === '0' ? '' : r.opening_qty) },
+              { key: 'value', header: 'Opening value', align: 'right', priority: 2, value: (r) => r.opening_value_paise, text: (r) => (r.opening_value_paise ? formatPaise(r.opening_value_paise, { symbol: false }) : '') },
+              {
+                key: 'what',
+                header: 'What happens',
+                text: (r) => [ITEM_WORDS[r.item], OPENING_WORDS[r.opening], r.reason].filter(Boolean).join(' · '),
+                cell: (r) => (
+                  <>
+                    {ITEM_WORDS[r.item]}
+                    {OPENING_WORDS[r.opening] ? ` · ${OPENING_WORDS[r.opening]}` : ''}
+                    {r.reason ? <span className="block text-xs text-muted-foreground">{r.reason}</span> : null}
+                  </>
+                ),
+              },
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button loading={send.isPending} disabled={todo === 0} onClick={() => void bringIn()}>
               Bring in {plural(todo, 'item')}

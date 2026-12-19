@@ -1,20 +1,20 @@
 // The firm's clients, one line each: who is in charge, how far the statements run, what is waiting,
 // and the next thing to do. Comfortable density, because a CA scans this list rather than works in it.
 //
-// The list (paging, search, FY start) comes from /clients/; where each client stands comes from the
-// one firm overview request, joined by id, so a page costs two requests however many clients it has.
+// The list comes from /clients/, all of it, so it can be searched and sorted on any column; where each client stands comes from the
+// one firm overview request, joined by id.
 
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { GrowFill } from '@/components/charts/ProgressBar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { Input } from '@/components/ui/input'
-import { clientsList } from '@/api/queries/clients'
+import { allClients } from '@/api/queries/clients'
 import { firmOverview } from '@/api/queries/overview'
 import type { Client, OverviewClient } from '@/api/types'
 import { formatDate, plural } from '@/lib/format'
@@ -25,8 +25,6 @@ import { useSession } from '@/session/session'
 import { NewClientDialog } from './NewClientDialog'
 import { nextTarget, parseStage, STAGE_LABEL, STAGE_TONE } from '@/lib/overview'
 import { barPercent, filterCounts, initials } from './clientsView'
-
-const PAGE_SIZE = 50
 
 /** Status as a soft pill: the shape and the words, no icon, as the list is read at a glance. */
 const PILL = 'h-7 rounded-full px-3 text-[13px]'
@@ -53,28 +51,19 @@ interface Row {
 export function ClientsScreen() {
   const { can, me } = useSession()
   const [search, setSearch] = useState('')
-  const [term, setTerm] = useState('')
-  const [page, setPage] = useState(1)
+  const term = search.trim().toLowerCase()
   const [filter, setFilter] = useState<Filter>('all')
   const [creating, setCreating] = useState(false)
   const stage = parseStage((useSearch({ strict: false }) as { stage?: unknown }).stage)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setTerm(search.trim())
-      setPage(1)
-    }, 250)
-    return () => clearTimeout(t)
-  }, [search])
-
-  const clients = useQuery(clientsList(term, page))
+  const clients = useQuery(allClients())
   const canCreate = can('client.create')
   useHotkey('n', 'New client', () => canCreate && setCreating(true), 'Clients')
 
   const overview = useQuery(firmOverview())
   const byId = useMemo(() => new Map(overview.data?.clients.map((c) => [c.id, c])), [overview.data])
-  const list = clients.data?.results
+  const list = clients.data
   const rows: Row[] | undefined = useMemo(
     () =>
       list?.map((client) => {
@@ -91,6 +80,7 @@ export function ClientsScreen() {
     [list, byId, overview.isLoading],
   )
   const shown = rows?.filter((r) => {
+    if (term && !r.client.name.toLowerCase().includes(term)) return false
     if (stage && r.standing?.stage !== stage) return false
     if (filter === 'mine') return !!me?.membership_id && r.client.lead?.id === me.membership_id
     if (filter === 'unassigned') return !r.client.lead
@@ -99,11 +89,8 @@ export function ClientsScreen() {
     return true
   })
 
-  const total = clients.data?.count ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-
-  // Counts are read from the clients on this page, so they are only true when the whole list is on it.
-  const wholeList = pages === 1 && !!rows && !overview.isLoading
+  const total = list?.length ?? 0
+  const wholeList = !!rows && !overview.isLoading
   const counts = useMemo(
     () =>
       wholeList && rows
@@ -114,11 +101,13 @@ export function ClientsScreen() {
   const busiest = useMemo(() => Math.max(0, ...(rows ?? []).map((r) => r.unresolved + r.ready)), [rows])
   const withWork = rows?.filter((r) => r.unresolved + r.ready > 0).length ?? 0
 
-  const columns: Column<Row>[] = [
+  const columns: GridColumn<Row>[] = [
     {
       key: 'client',
       header: 'Client',
-      sortValue: (r) => r.client.name,
+      optional: false,
+      value: (r) => r.client.name,
+      text: (r) => normaliseName(r.client.name),
       cell: (r) => (
         <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-[13px] font-semibold text-muted-foreground">
@@ -137,14 +126,15 @@ export function ClientsScreen() {
       key: 'lead',
       header: 'Senior CA',
       priority: 2,
-      sortValue: (r) => r.client.lead?.name ?? '',
+      value: (r) => r.client.lead?.name,
+      text: (r) => r.client.lead?.name ?? 'Not assigned',
       cell: (r) => (r.client.lead ? <span className="text-muted-foreground">{r.client.lead.name}</span> : <Badge tone="attention" icon={false} className={PILL}>Not assigned</Badge>),
     },
     {
       key: 'stage',
       header: 'Stage',
       priority: 2,
-      sortValue: (r) => r.standing?.stage ?? '',
+      value: (r) => (r.standing ? STAGE_LABEL[r.standing.stage] : null),
       cell: (r) => (r.standing ? <Badge tone={r.standing.stage === 'ready_to_post' ? 'done' : STAGE_TONE[r.standing.stage]} icon={false} className={PILL}>{STAGE_LABEL[r.standing.stage]}</Badge> : <span className="text-faint">{r.loading ? '…' : '–'}</span>),
     },
     {
@@ -152,7 +142,8 @@ export function ClientsScreen() {
       header: 'Waiting',
       priority: 2,
       width: '15rem',
-      sortValue: (r) => r.unresolved * 100_000 + r.ready,
+      value: (r) => r.unresolved * 100_000 + r.ready,
+      text: (r) => (r.unresolved || r.ready ? `${r.unresolved} to place, ${r.ready} ready` : 'Nothing'),
       cell: (r) =>
         r.loading ? (
           <span className="text-faint">…</span>
@@ -172,13 +163,14 @@ export function ClientsScreen() {
           <span className="text-faint">Nothing</span>
         ),
     },
-    { key: 'next', header: 'Next step', cell: (r) => <NextStepLink row={r} /> },
+    { key: 'next', header: 'Next step', value: (r) => r.standing?.next_step.label, cell: (r) => <NextStepLink row={r} /> },
     {
       key: 'latest',
       header: 'Statements to',
       priority: 3,
       align: 'right',
-      sortValue: (r) => r.latest ?? '',
+      value: (r) => r.latest,
+      text: (r) => (r.latest ? formatDate(r.latest) : 'None'),
       cell: (r) => (r.loading ? <span className="text-faint">…</span> : r.latest ? <span className="num font-mono">{formatDate(r.latest)}</span> : <span className="text-faint">None</span>),
     },
   ]
@@ -241,19 +233,8 @@ export function ClientsScreen() {
 
       {clients.error ? (
         <ErrorState error={clients.error} retry={() => void clients.refetch()} />
-      ) : !clients.isPending && clients.data?.results.length === 0 ? (
-        term ? (
-          <EmptyState
-            title={`No client matches “${term}”`}
-            action={
-              <Button variant="secondary" onClick={() => setSearch('')}>
-                Clear search
-              </Button>
-            }
-          >
-            Check the spelling, or search for part of the name.
-          </EmptyState>
-        ) : canCreate ? (
+      ) : !clients.isPending && total === 0 ? (
+        canCreate ? (
           <EmptyState
             title="No clients yet"
             action={
@@ -267,38 +248,25 @@ export function ClientsScreen() {
         )
       ) : (
         <>
-          <DataTable
+          <GridTable
+            id="clients"
+            section="clients"
+            exportName="Clients"
             caption="Clients"
             columns={columns}
             rows={shown}
+            resetKey={`${filter}|${term}|${stage ?? ''}`}
             loading={clients.isPending}
             rowKey={(r) => r.client.id}
             defaultSort={{ key: 'client', dir: 'asc' }}
-            roomy
-            rowClassName={() => 'h-20'}
-            onRowClick={(r) => void navigate({ to: '/clients/$clientId', params: { clientId: r.client.id } })}
-            empty={
+            onOpen={(r) => void navigate({ to: '/clients/$clientId', params: { clientId: r.client.id } })}
+            instead={
               <EmptyState title="No client fits that filter">
                 {rows?.some((r) => r.loading) ? 'Still reading each client’s books.' : 'Try another filter, or show all clients.'}
               </EmptyState>
             }
           />
           <p className="mt-4 text-[13px] text-muted-foreground">Click a row to open that client. The teal link is the next piece of work.</p>
-          {pages > 1 && (
-            <div className="mt-3 flex items-center justify-between text-[13px] text-muted-foreground">
-              <span>
-                Page {page} of {pages}
-              </span>
-              <div className="flex gap-2">
-                <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                  Previous
-                </Button>
-                <Button variant="secondary" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
         </>
       )}
 

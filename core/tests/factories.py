@@ -43,7 +43,9 @@ from ledger.models import (
     AllocationKind,
     Bill,
     BillAllocation,
+    BillDetail,
     BillKind,
+    BillLine,
     BillOfMaterials,
     BooksAction,
     BooksEvent,
@@ -535,6 +537,16 @@ def _cheque(firm, **kw):
     )
 
 
+def _bill_line(firm, **kw):
+    bill = kw.get("bill") or _bill(firm)
+    return BillLine.objects.create(firm=firm, client=bill.client, bill=bill, position=0, description="Widget", quantity="2", amount_paise=100_00)
+
+
+def _bill_detail(firm, **kw):
+    bill = kw.get("bill") or _bill(firm)
+    return BillDetail.objects.create(firm=firm, client=bill.client, bill=bill, vehicle_no="MH12AB1234")
+
+
 def _bom(firm, **kw):
     client = kw.get("client") or _client(firm)
     return BillOfMaterials.objects.create(
@@ -659,6 +671,8 @@ FACTORIES = {
     MasterChange: _master_change,
     Bill: _bill,
     BillAllocation: _bill_allocation,
+    BillLine: _bill_line,
+    BillDetail: _bill_detail,
     InvoiceReading: _invoice_reading,
     CloseAcknowledgement: _close_acknowledgement,
     FixedAsset: _fixed_asset,

@@ -4,11 +4,11 @@
 import { useRef, useState } from 'react'
 import { CheckCircle2, FileUp } from 'lucide-react'
 import { useTrialBalanceCheck } from '@/api/queries/tallyImport'
-import { Money } from '@/components/ca/Money'
+import { GridTable } from '@/components/ca/GridTable'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useFy } from '@/features/shell/useFy'
-import { plural } from '@/lib/format'
+import { formatPaise, plural } from '@/lib/format'
 
 type Answer = NonNullable<ReturnType<typeof useTrialBalanceCheck>['data']>
 
@@ -66,25 +66,20 @@ export function TrialBalanceCheck({ clientId }: { clientId: string }) {
               <CheckCircle2 className="size-4" aria-hidden /> Everything matches.
             </p>
           ) : (
-            <table className="w-full text-left">
-              <caption className="sr-only">Ledgers whose closing balance differs from Tally</caption>
-              <thead>
-                <tr className="text-muted-foreground">
-                  <th scope="col">Ledger</th>
-                  <th scope="col" className="text-right">Tally</th>
-                  <th scope="col" className="text-right">Here</th>
-                </tr>
-              </thead>
-              <tbody>
-                {answer.differences.map((d) => (
-                  <tr key={d.name}>
-                    <td>{d.name}</td>
-                    <td className="num text-right"><Money paise={d.tally_paise} /></td>
-                    <td className="num text-right"><Money paise={d.ours_paise} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <GridTable
+              id="tb-differences"
+              section="ledgerList"
+              caption="Ledgers whose closing balance differs from Tally"
+              exportName="Differences from Tally"
+              rows={answer.differences}
+              rowKey={(d) => d.name}
+              columns={[
+                { key: 'name', header: 'Ledger', optional: false, value: (d) => d.name },
+                { key: 'tally', header: 'Tally', align: 'right', value: (d) => d.tally_paise, text: (d) => formatPaise(d.tally_paise) },
+                { key: 'here', header: 'Here', align: 'right', value: (d) => d.ours_paise, text: (d) => formatPaise(d.ours_paise) },
+                { key: 'gap', header: 'Difference', align: 'right', value: (d) => d.ours_paise - d.tally_paise, text: (d) => formatPaise(d.ours_paise - d.tally_paise) },
+              ]}
+            />
           )}
         </div>
       )}

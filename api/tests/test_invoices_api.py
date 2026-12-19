@@ -197,3 +197,21 @@ def test_a_read_only_member_may_read_but_not_upload_or_decide(client_record, api
     assert viewer.get(f"{base(client_record)}/invoices/").status_code == 200
     assert upload(viewer, client_record, invoice_text(number="X-1")).status_code == 403
     assert viewer.post(f"{base(client_record)}/invoices/{reading['id']}/discard/", format="json").status_code == 403
+
+
+def test_booking_a_file_with_no_gstin_remembers_how_it_spelled_the_party(api, client_record):
+    text = invoice_text().replace(f"GSTIN: {SUPPLIER}\n", "")
+    reading = upload(api, client_record, text).json()
+    party = make_party(api, client_record, name="Ravi Traders Nanded")
+    purchases = make_ledger(api, client_record)
+    body = voucher(
+        party, purchases, reference="RT/042", bill_date="2025-08-12", cgst_paise=900_00, sgst_paise=900_00,
+        heads=[{"ledger": purchases["id"], "amount_paise": 10_000_00}], document=reading["document"],
+    )
+    assert post_bill(api, client_record, body).status_code == 201
+    read_as = reading["read"]["supplier_name"]
+    assert read_as and read_as != party["canonical_name"]
+
+    again = upload(api, client_record, text.replace("RT/042", "RT/043")).json()
+
+    assert again["suggested_party"]["id"] == party["id"]

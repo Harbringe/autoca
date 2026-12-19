@@ -6,23 +6,23 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { auditLog } from '@/api/queries/audit'
 import { usePageSize } from '@/lib/pageSizes'
-import { PageJump } from '@/components/ca/Pager'
 import type { AuditRow } from '@/api/types'
 import { EmptyState, ErrorState, PageHeader } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/controls'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDateTime } from '@/lib/format'
 import { usePageTitle } from '@/lib/title'
 import { useSession } from '@/session/session'
 
-const columns: Column<AuditRow>[] = [
-  { key: 'at', header: 'When', cell: (r) => <span className="num whitespace-nowrap text-muted-foreground">{formatDateTime(r.at)}</span> },
-  { key: 'who', header: 'Who', cell: (r) => <span title={r.email ?? undefined}>{r.who}</span> },
+const columns: GridColumn<AuditRow>[] = [
+  { key: 'at', header: 'When', value: (r) => r.at, text: (r) => formatDateTime(r.at), cell: (r) => <span className="num whitespace-nowrap text-muted-foreground">{formatDateTime(r.at)}</span> },
+  { key: 'who', header: 'Who', value: (r) => r.who, cell: (r) => <span title={r.email ?? undefined}>{r.who}</span> },
   {
     key: 'action',
     header: 'What happened',
+    optional: false,
+    value: (r) => r.action,
     cell: (r) =>
       r.client_id ? (
         <Link to="/clients/$clientId" params={{ clientId: r.client_id }} className="hover:underline">
@@ -35,6 +35,7 @@ const columns: Column<AuditRow>[] = [
   {
     key: 'outcome',
     header: 'Outcome',
+    value: (r) => (r.succeeded ? 'Done' : `Refused (${r.status_code})`),
     priority: 2,
     cell: (r) => (r.succeeded ? <Badge tone="done">Done</Badge> : <Badge tone="danger">Refused ({r.status_code})</Badge>),
   },
@@ -61,25 +62,18 @@ export function ActivityScreen() {
           setPage(1)
         }}
       />
-      <DataTable
+      <GridTable
+        id="activity"
+        section="activity"
+        exportName="Activity log"
+        server={{ page: Math.min(page, pages), pages, total: log.data?.count ?? 0, size, setPage }}
         caption="Activity log"
         columns={columns}
         rows={log.data?.results}
         loading={log.isLoading}
         rowKey={(r) => r.id}
-        empty={<EmptyState title="Nothing recorded">{failed ? 'No refused requests.' : 'Changes made in the firm appear here.'}</EmptyState>}
+        instead={<EmptyState title="Nothing recorded">{failed ? 'No refused requests.' : 'Changes made in the firm appear here.'}</EmptyState>}
       />
-      {log.data && log.data.count > size && (
-        <nav aria-label="Activity log pages" className="flex items-center justify-between gap-3 text-sm">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Newer
-          </Button>
-          <PageJump page={page} pages={pages} onGo={setPage} />
-          <Button variant="outline" size="sm" disabled={!log.data.next} onClick={() => setPage(page + 1)}>
-            Older
-          </Button>
-        </nav>
-      )}
     </div>
   )
 }

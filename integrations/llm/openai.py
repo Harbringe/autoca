@@ -64,7 +64,7 @@ class OpenAILLMAdapter(GroqLLMAdapter):
         #: Off until a real call has shown the model accepts it: LLM_STRICT_SCHEMA=1.
         self.strict_schema = bool(strict_schema)
 
-    def _request(self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None) -> dict:
+    def _request(self, system: str, user, max_tokens: int, shared: str | None = None, schema: dict | None = None, effort: str = "") -> dict:
         # Reference material that is the same from call to call goes in its own message, ahead of what changes.
         # The provider caches a prompt up to a message boundary, so the second and later calls for a client pay
         # a fraction for it.
@@ -82,10 +82,12 @@ class OpenAILLMAdapter(GroqLLMAdapter):
             body["response_format"] = {"type": "json_schema", "json_schema": {"name": "reading", "strict": True, "schema": schema}}
         if self.temperature is not None:
             body["temperature"] = self.temperature
+        if effort:
+            body["reasoning_effort"] = effort
         return body
 
     def complete_json_with_images(
-        self, system: str, user: str, images: list[bytes], *, max_tokens: int = 4096, schema: dict | None = None
+        self, system: str, user: str, images: list[bytes], *, max_tokens: int = 4096, schema: dict | None = None, effort: str = ""
     ) -> LLMResponse:
         parts: list[dict] = [{"type": "text", "text": user}]
         for image in images:
@@ -99,4 +101,4 @@ class OpenAILLMAdapter(GroqLLMAdapter):
                     },
                 }
             )
-        return self._complete(system, parts, max_tokens, None, schema)
+        return self._complete(system, parts, max_tokens, None, schema, effort)

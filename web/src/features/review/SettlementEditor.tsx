@@ -52,7 +52,7 @@ export function SettlementEditor({
       </div>
 
       {bills.length > 0 ? (
-        <table className="w-full text-sm">
+        <table className="report-grid w-full text-sm">
           <caption className="sr-only">Open bills of {context.party.name}</caption>
           <thead className="text-left text-xs text-muted-foreground">
             <tr>

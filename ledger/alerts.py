@@ -29,7 +29,21 @@ ITEM_SCREEN = {
     "tds_payment_without_challan": "tds",
     "fixed_asset_unregistered": "assets",
     "invoice_unbooked": "invoices",
+    "client_gstin_missing": "gst",
 }
+
+
+def _where(kind: str, items: list) -> tuple[str, dict]:
+    """The screen that fixes these open items, opened on the one item when there is only one, else on their own kind."""
+    link = (items[0].item.link or {}) if len(items) == 1 else {}
+    if link.get("type") == "invoice":
+        return f"bills/{link['id']}", {"as": "reading"}
+    if link.get("type") == "bill":
+        return f"bills/{link['id']}", {"as": "bill"}
+    if kind in ITEM_SCREEN:
+        return ITEM_SCREEN[kind], {}
+    return "open-items", {"kind": kind}
+
 
 #: Due-soon TDS is called high when it is this close, medium before that.
 DUE_SOON_DAYS = 7
@@ -214,7 +228,7 @@ def client_alerts(
             items[0].title,
             f"{n} item(s): {items[0].item.summary}"
             + (" Blocks sealing until fixed or explained." if blocking else ""),
-            ITEM_SCREEN.get(kind, "open-items"),
+            *_where(kind, items),
             count=n,
         )
 

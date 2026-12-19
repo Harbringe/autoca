@@ -627,6 +627,16 @@ LLM_MONTHLY_BUDGET_USD = float(env("LLM_MONTHLY_BUDGET_USD", "0"))
 # clearer for small print and costs more.
 VISION_PAGES_PER_CALL = int(env("VISION_PAGES_PER_CALL", "3"))
 VISION_DPI = int(env("VISION_DPI", "150"))
+# Whether the client's product names go with an invoice being read, so handwritten lines are matched to them. Never party names.
+INVOICE_PRODUCT_HINTS = env_bool("INVOICE_PRODUCT_HINTS", True)
+# How long the model thinks over an invoice: "low" read 13 real bills as well as "medium" in under half the time (2026-12-19). Blank
+# leaves it to the model, for one that takes no such setting.
+INVOICE_READING_EFFORT = env("INVOICE_READING_EFFORT", "low")
+# Whether a name written by hand in an Indian script is read a second time, closer: one more model call for such a bill only.
+INVOICE_NAME_LOOK = env_bool("INVOICE_NAME_LOOK", True)
+# Whether two records that are surely one party, product or ledger are made one when a bill is booked (``ledger.consolidate``).
+AUTO_CONSOLIDATE = env_bool("AUTO_CONSOLIDATE", True)
+
 # The longest scan that will be read in one go. Each group of pages is a paid model call, so a very long file
 # is refused up front rather than costing a hundred calls.
 VISION_MAX_PAGES = int(env("VISION_MAX_PAGES", "40"))

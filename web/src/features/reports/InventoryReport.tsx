@@ -71,7 +71,7 @@ export function InventoryReport({ clientId, fy }: { clientId: string; fy: number
               <span>
                 <strong>{plural(report.bills_left_out, 'purchase or sale')}</strong> this year {report.bills_left_out === 1 ? 'has' : 'have'} no invoice
                 lines with a quantity, so {report.bills_left_out === 1 ? 'it adds' : 'they add'} nothing here
-                {report.left_out_examples.length ? ` (${report.left_out_examples.join(', ')})` : ''}. Upload the invoice, or key the quantities on its Itemizations tab.
+                {report.left_out_examples.length ? ` (${report.left_out_examples.join(', ')})` : ''}. Upload the invoice, or key the quantities in its items.
               </span>
             )}
             {report.lines_without_value > 0 && (
@@ -203,7 +203,7 @@ function ItemBlock({ item, quantitiesOnly }: { item: InventoryItem; quantitiesOn
         />
       </div>
       )}
-      <table className="w-full min-w-[44rem] text-sm" aria-label={`Monthly summary of ${item.name}`}>
+      <table className="report-grid w-full min-w-[44rem] text-sm" aria-label={`Monthly summary of ${item.name}`}>
         <thead className="border-b-2 text-left text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th rowSpan={2} scope="col" className="py-1 pr-2 font-semibold">Particulars</th>
@@ -249,7 +249,7 @@ function ItemBlock({ item, quantitiesOnly }: { item: InventoryItem; quantitiesOn
       {item.movements.length > 0 && (
         <details className="mt-3 text-sm">
           <summary className="no-print cursor-pointer font-medium">Movements ({item.movements.length})</summary>
-          <table className="mt-2 w-full min-w-[40rem]" aria-label={`Movements of ${item.name}`}>
+          <table className="report-grid mt-2 w-full min-w-[40rem]" aria-label={`Movements of ${item.name}`}>
             <thead className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th scope="col" className="py-1 pr-2 font-semibold">Date</th>

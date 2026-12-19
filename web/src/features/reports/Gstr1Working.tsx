@@ -18,7 +18,7 @@ function Invoices({ title, rows }: { title: string; rows: Gstr1Row[] }) {
   return (
     <div className="grid gap-1">
       <h4 className="font-medium">{title}</h4>
-      <table className="w-full" aria-label={title}>
+      <table className="report-grid w-full" aria-label={title}>
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
             <th className="py-1 font-medium">Number</th>
@@ -98,7 +98,7 @@ export function Gstr1Working({ clientId, fy }: { clientId: string; fy: number })
           {d.b2cs.rows.length > 0 && (
             <div className="grid gap-1">
               <h4 className="font-medium">7 · B2C other, by rate</h4>
-              <table className="w-full" aria-label="B2C other">
+              <table className="report-grid w-full" aria-label="B2C other">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">
                     <th className="py-1 font-medium">Supply</th>
@@ -137,7 +137,7 @@ export function Gstr1Working({ clientId, fy }: { clientId: string; fy: number })
           {d.hsn.length > 0 && (
             <div className="grid gap-1">
               <h4 className="font-medium">12 · HSN summary</h4>
-              <table className="w-full" aria-label="HSN summary">
+              <table className="report-grid w-full" aria-label="HSN summary">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">
                     <th className="py-1 font-medium">HSN</th>

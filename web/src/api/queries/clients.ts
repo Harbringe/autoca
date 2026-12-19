@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, data, raw } from '@/api/client'
 import type { components } from '@/api/schema'
+import { allPages } from './allPages'
 import type { BankAccount, BooksStatus, Client, Page, ReviewSummary, Statement } from '@/api/types'
 
 export type ClientRequest = components['schemas']['ClientRequest']
@@ -26,6 +27,9 @@ export const clientsList = (search: string, page = 1) =>
       data(await api.GET('/api/v1/clients/', { params: { query: { search: search || undefined, page } } })) as unknown as Page<Client>,
     placeholderData: keepPreviousData,
   })
+
+/** Every client, for the list that is searched and sorted in the browser. */
+export const allClients = () => queryOptions({ queryKey: [...clientKeys.all, 'every'] as const, queryFn: () => allPages<Client>(`${V1}/clients/`) })
 
 export const clientDetail = (id: string) =>
   queryOptions({

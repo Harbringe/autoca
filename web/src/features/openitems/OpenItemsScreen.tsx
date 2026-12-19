@@ -26,9 +26,9 @@ import { useSession } from '@/session/session'
 
 type Why = 'NO_INVOICE_EXPECTED' | 'NEEDS_INVOICE'
 
-export function OpenItemsScreen({ clientId }: { clientId: string }) {
+export function OpenItemsScreen({ clientId, initialKind = '' }: { clientId: string; initialKind?: string }) {
   const { can } = useSession()
-  const [kind, setKind] = useState('')
+  const [kind, setKind] = useState(initialKind)
   const list = useQuery(openItems(clientId, kind))
   const [settling, setSettling] = useState<string | null>(null)
   const [statement, setStatement] = useState<string | null>(null)
@@ -158,7 +158,7 @@ function Actions({
   if (link.type === 'invoice') {
     return (
       <Button size="sm" asChild>
-        <Link to="/clients/$clientId/invoices" params={{ clientId }}>Open invoices</Link>
+        <Link to="/clients/$clientId/bills/$itemId" params={{ clientId, itemId: link.id }} search={{ as: 'reading' }}>Open invoice</Link>
       </Button>
     )
   }

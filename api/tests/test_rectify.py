@@ -203,7 +203,7 @@ def test_a_long_product_name_keeps_its_whole_name_in_the_ledger(api, client_reco
     names = {line["ledger_name"] for line in api.get(f"{V1}/journal-entries/{response.json()['entry']}/").json()["lines"]}
     (named,) = [n for n in names if n.startswith("Purchases - ")]
     # it used to be cut at 60 characters, which could land two products on one ledger
-    assert len(named) > 60 and named.lower().endswith("special edition")
+    assert len(named) > 60 and named.lower().endswith("special edition 15 ltr")
 
 
 def test_each_invoice_line_is_given_a_ledger_of_its_own_before_anything_is_booked(api, client_record):
@@ -214,7 +214,7 @@ def test_each_invoice_line_is_given_a_ledger_of_its_own_before_anything_is_booke
 
     assert first.status_code == 200, first.content
     made = first.json()["ledgers"]
-    assert [m["ledger_name"] for m in made] == ["Purchases - Sample Oil 1 Ltr Pp (12 Pack)", "Purchases - Sample Oil 15 Ltr Tin"]
+    assert [m["ledger_name"] for m in made] == ["Purchases - Sample Oil 1 Ltr 12 Pack", "Purchases - Sample Oil Tin 15 Ltr"]
     assert all(m["created"] for m in made)
     # asking again finds the same ledgers and opens nothing new
     again = api.post(url, body, format="json").json()["ledgers"]

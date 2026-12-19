@@ -52,6 +52,7 @@ from api.views.documents import (
     DocumentTextView,
     FirmDocumentListView,
 )
+from api.views.duplicates import DuplicateViewSet
 from api.views.gst import (
     GstinCheckView,
     PortalConnectViewSet,
@@ -96,6 +97,7 @@ per_client.register("bank-accounts", BankAccountViewSet, basename="client-bank-a
 per_client.register("statements", StatementViewSet, basename="client-statement")
 per_client.register("ledgers", LedgerAccountViewSet, basename="client-ledger")
 per_client.register("parties", PartyViewSet, basename="client-party")
+per_client.register("duplicates", DuplicateViewSet, basename="client-duplicates")
 per_client.register("bills", BillViewSet, basename="client-bill")
 per_client.register("invoices", InvoiceReadingViewSet, basename="client-invoice")
 per_client.register("tds", TdsChallanViewSet, basename="client-tds")

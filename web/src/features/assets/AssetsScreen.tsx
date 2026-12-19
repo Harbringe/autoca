@@ -12,9 +12,9 @@ import { messageOf } from '@/api/errors'
 import { assetSchedule, assetsFromBooks, bills as billsQuery, depreciationStatus, useAssetAction, useBookDepreciation, useRegisterAsset, useRegisterFromBooks } from '@/api/queries/bills'
 import { ledgers as ledgersQuery } from '@/api/queries/books'
 import { clientDetail } from '@/api/queries/clients'
-import type { Asset, BookCost } from '@/api/types'
+import type { Asset, AssetSchedule, BookCost } from '@/api/types'
 import { Confirm } from '@/components/ca/Confirm'
-import { Money } from '@/components/ca/Money'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -25,9 +25,50 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useFy } from '@/features/shell/useFy'
-import { financialYearOf, formatDate, fyLabel, parseDate, parseRupees, plural } from '@/lib/format'
+import { financialYearOf, formatDate, formatPaise, fyLabel, parseDate, parseRupees, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
+
+type AssetRow = AssetSchedule['rows'][number]
+const money = (paise: number) => formatPaise(paise, { symbol: false })
+const terms = (r: AssetRow) => (r.asset.method === 'SLM' ? `${r.asset.life_years} years` : `${r.asset.rate_bp / 100}%`)
+
+const COLUMNS: GridColumn<AssetRow>[] = [
+  {
+    key: 'name',
+    header: 'Asset',
+    optional: false,
+    value: (r) => r.asset.name,
+    cell: (r) => (
+      <>
+        <span className="font-medium text-heading">{r.asset.name}</span>
+        {r.asset.disposed_on && <Badge tone="neutral" className="ml-2">Sold {formatDate(r.asset.disposed_on)}</Badge>}
+      </>
+    ),
+  },
+  { key: 'ledger', header: 'Ledger', value: (r) => r.asset.ledger_name },
+  { key: 'from', header: 'Used from', value: (r) => r.asset.put_to_use, text: (r) => formatDate(r.asset.put_to_use) },
+  { key: 'method', header: 'Method', value: (r) => r.asset.method_display },
+  { key: 'terms', header: 'Rate or life', value: terms },
+  { key: 'days', header: 'Days', align: 'right', value: (r) => r.days_in_use },
+  { key: 'opening', header: 'Opening (₹)', align: 'right', value: (r) => r.opening_paise, text: (r) => money(r.opening_paise) },
+  {
+    key: 'depreciation',
+    header: 'Depreciation (₹)',
+    align: 'right',
+    value: (r) => r.depreciation_paise,
+    text: (r) => money(r.depreciation_paise),
+    total: (rows) => money(rows.reduce((sum, r) => sum + r.depreciation_paise, 0)),
+  },
+  {
+    key: 'closing',
+    header: 'Closing (₹)',
+    align: 'right',
+    value: (r) => r.closing_paise,
+    text: (r) => money(r.closing_paise),
+    total: (rows) => money(rows.reduce((sum, r) => sum + r.closing_paise, 0)),
+  },
+]
 
 export function AssetsScreen({ clientId }: { clientId: string }) {
   const { can } = useSession()
@@ -124,65 +165,28 @@ export function AssetsScreen({ clientId }: { clientId: string }) {
         <div
           key={arrived.current}
           aria-busy={changing || undefined}
-          className={cn('fade-in overflow-x-auto rounded-xl border border-border-strong bg-card transition-opacity duration-200', changing && 'opacity-50')}
+          className={cn('fade-in transition-opacity duration-200', changing && 'opacity-50')}
         >
-          <table className="w-full min-w-[48rem] text-sm">
-            <caption className="sr-only">Depreciation for FY {fyLabel(year)}</caption>
-            <thead className="border-b border-border-strong text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-4 text-left font-semibold">Asset</th>
-                <th scope="col" className="px-4 py-4 text-left font-semibold">Method</th>
-                <th scope="col" className="px-4 py-4 text-right font-semibold">Days</th>
-                <th scope="col" className="px-4 py-4 text-right font-semibold">Opening (₹)</th>
-                <th scope="col" className="px-4 py-4 text-right font-semibold">Depreciation (₹)</th>
-                <th scope="col" className="px-4 py-4 text-right font-semibold">Closing (₹)</th>
-                <th scope="col" className="px-4 py-4" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((r, i) => (
-                <tr
-                  key={r.asset.id}
-                  className="fade-in border-b border-border-strong transition-colors last:border-0 hover:bg-hover"
-                  style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}
-                >
-                  <th scope="row" className="px-4 py-4 text-left font-medium text-heading">
-                    {r.asset.name}
-                    <div className="mt-0.5 text-xs font-normal text-muted-foreground">
-                      {r.asset.ledger_name} · from {formatDate(r.asset.put_to_use)}
-                      {r.asset.disposed_on && <Badge tone="neutral" className="ml-2">Sold {formatDate(r.asset.disposed_on)}</Badge>}
-                    </div>
-                  </th>
-                  <td className="px-4 py-4 text-xs">
-                    {r.asset.method_display}
-                    <div className="mt-0.5 text-muted-foreground">
-                      {r.asset.method === 'SLM' ? `${r.asset.life_years} years` : `${r.asset.rate_bp / 100}%`}
-                    </div>
-                  </td>
-                  <td className="px-4 py-4 text-right tabular-nums">{r.days_in_use}</td>
-                  <td className="px-4 py-4 text-right"><Money display={r.opening_display} symbol={false} /></td>
-                  <td className="px-4 py-4 text-right font-medium"><Money display={r.depreciation_display} symbol={false} /></td>
-                  <td className="px-4 py-4 text-right"><Money display={r.closing_display} symbol={false} /></td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    {mayEdit && !r.asset.disposed_on && (
-                      <Button variant="ghost" size="sm" onClick={() => setSelling(r.asset)}>Sold</Button>
-                    )}
-                    {mayEdit && (
+          <GridTable
+            id="assets"
+            caption={`Depreciation for FY ${fyLabel(year)}`}
+            section="registers"
+            columns={COLUMNS}
+            rows={data.rows}
+            rowKey={(r) => r.asset.id}
+            resetKey={String(year)}
+            exportName={`Fixed assets ${fyLabel(year)}`}
+            actions={
+              mayEdit
+                ? (r) => (
+                    <span className="whitespace-nowrap">
+                      {!r.asset.disposed_on && <Button variant="ghost" size="sm" onClick={() => setSelling(r.asset)}>Sold</Button>}
                       <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setRemoving(r.asset)}>Remove</Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 border-foreground bg-surface-2 font-semibold">
-              <tr>
-                <td className="px-4 py-4" colSpan={4}>Total</td>
-                <td className="px-4 py-4 text-right"><Money display={data.total_depreciation_display} symbol={false} /></td>
-                <td className="px-4 py-4 text-right"><Money display={data.total_closing_display} symbol={false} /></td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+                    </span>
+                  )
+                : undefined
+            }
+          />
         </div>
       )}
 
@@ -231,32 +235,23 @@ function FromBooks({ clientId, onAdd }: { clientId: string; onAdd: (cost: BookCo
           </Button>
         )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-sm">
-          <caption className="sr-only">Costs on fixed-asset ledgers not yet in the register</caption>
-          <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-2 text-left font-semibold">Ledger</th>
-              <th scope="col" className="px-4 py-2 text-left font-semibold">From</th>
-              <th scope="col" className="px-4 py-2 text-right font-semibold">Cost (₹)</th>
-              <th scope="col" className="px-4 py-2 text-right font-semibold">Suggested rate</th>
-              <th scope="col" className="px-4 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.ledger}|${r.source}|${r.entry ?? r.bill ?? r.date}`} className="border-t border-border-strong">
-                <th scope="row" className="px-4 py-2 text-left font-medium text-heading">{r.ledger_name}</th>
-                <td className="px-4 py-2 text-muted-foreground">{r.label} · {formatDate(r.date)}</td>
-                <td className="px-4 py-2 text-right"><Money display={r.cost_display} symbol={false} /></td>
-                <td className="px-4 py-2 text-right tabular-nums">{r.suggested_rate_bp ? `${r.suggested_rate_bp / 100}% WDV` : 'None (land)'}</td>
-                <td className="px-4 py-2 text-right">
-                  <Button size="sm" variant="ghost" onClick={() => onAdd(r)}>Register…</Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="p-3">
+        <GridTable
+          id="assets-from-books"
+          section="registers"
+          caption="Costs on fixed-asset ledgers not yet in the register"
+          exportName="Costs not in the asset register"
+          rows={rows}
+          rowKey={(r) => `${r.ledger}|${r.source}|${r.entry ?? r.bill ?? r.date}`}
+          columns={[
+            { key: 'ledger', header: 'Ledger', optional: false, value: (r) => r.ledger_name, cell: (r) => <span className="font-medium text-heading">{r.ledger_name}</span> },
+            { key: 'date', header: 'Date', value: (r) => r.date, text: (r) => formatDate(r.date) },
+            { key: 'from', header: 'From', priority: 2, value: (r) => r.label },
+            { key: 'cost', header: 'Cost ₹', align: 'right', value: (r) => r.cost_paise, text: (r) => formatPaise(r.cost_paise, { symbol: false }) },
+            { key: 'rate', header: 'Suggested rate', align: 'right', value: (r) => r.suggested_rate_bp, text: (r) => (r.suggested_rate_bp ? `${r.suggested_rate_bp / 100}% WDV` : 'None (land)') },
+          ]}
+          actions={(r) => <Button size="sm" variant="ghost" onClick={() => onAdd(r)}>Register…</Button>}
+        />
       </div>
       <Confirm
         open={confirming}

@@ -38,7 +38,7 @@ beforeEach(() => {
 describe('AuditTrailScreen', () => {
   it('lists each change with who made it and what it was about', async () => {
     renderScreen()
-    const list = await screen.findByRole('list', { name: 'Changes' })
+    const list = await screen.findByRole('table', { name: 'Changes' })
     expect(within(list).getByText(/Misc Costs 2/)).toBeInTheDocument()
     expect(within(list).getAllByText(/Asha Rao/)).toHaveLength(2)
     expect(within(list).getByText(/Sales no\. 4/)).toBeInTheDocument()
@@ -58,7 +58,7 @@ describe('AuditTrailScreen', () => {
 
   it('asks the server for one kind of change at a time', async () => {
     renderScreen()
-    await screen.findByRole('list', { name: 'Changes' })
+    await screen.findByRole('table', { name: 'Changes' })
     fireEvent.change(screen.getByLabelText('Kind of change'), { target: { value: 'LEDGER' } })
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.stringContaining('kind=LEDGER')))
   })
@@ -66,7 +66,7 @@ describe('AuditTrailScreen', () => {
   it('searches the text of the changes', async () => {
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByRole('list', { name: 'Changes' })
+    await screen.findByRole('table', { name: 'Changes' })
     await user.type(screen.getByLabelText('Search the changes'), 'Costs')
     await waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.stringContaining('q=Costs')))
   })
@@ -75,10 +75,10 @@ describe('AuditTrailScreen', () => {
     get.mockResolvedValue({ count: 120, results: [row()] })
     const user = userEvent.setup()
     renderScreen()
-    await screen.findByRole('list', { name: 'Changes' })
+    await screen.findByRole('table', { name: 'Changes' })
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    await waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.stringContaining('offset=50')))
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith(expect.stringContaining('offset=10')))
   })
 
   it('says so when nothing has been changed', async () => {

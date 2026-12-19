@@ -17,7 +17,7 @@ import { ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { saveFile } from '@/platform/download'
 import { formatDateTime, plural } from '@/lib/format'
 import { usePageTitle } from '@/lib/title'
@@ -394,7 +394,7 @@ function Steps({
 // --- GSTR-3B ----------------------------------------------------------------
 
 function Gstr3b({ lines }: { lines: GstGstr3bLine[] }) {
-  const columns: Column<GstGstr3bLine>[] = [
+  const columns: GridColumn<GstGstr3bLine>[] = [
     { key: 'code', header: 'Table', cell: (l) => <span className="num font-medium">{l.code}</span> },
     { key: 'label', header: 'Description', cell: (l) => <span className="block max-w-[44ch] truncate" title={l.label}>{l.label}</span> },
     { key: 'igst', header: 'IGST ₹', align: 'right', cell: (l) => <Money paise={l.igst_paise} symbol={false} dash /> },
@@ -410,7 +410,7 @@ function Gstr3b({ lines }: { lines: GstGstr3bLine[] }) {
         </h3>
         <p className="text-[13px] text-muted-foreground">Indicative, not the return: what this reconciliation supports. Verify against your ledgers before filing.</p>
       </div>
-      <DataTable caption="GSTR-3B Table 4 as supported by this reconciliation, in rupees" columns={columns} rows={lines} rowKey={(l) => l.code} />
+      <GridTable id="gst-table4" section="gst" compact whole caption="GSTR-3B Table 4 as supported by this reconciliation, in rupees" columns={columns} rows={lines} rowKey={(l) => l.code} />
     </section>
   )
 }

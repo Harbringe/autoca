@@ -32,7 +32,7 @@ export function GstTieOutReport({ clientId, fy }: { clientId: string; fy: number
           : 'The GST ledgers do not carry what the invoices say. The difference is a journal posted to a GST ledger by hand, or an invoice booked with other tax.'}
       </p>
 
-      <table className="w-full" aria-label="GST on the invoices against the books">
+      <table className="report-grid w-full" aria-label="GST on the invoices against the books">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
             <th className="py-1 font-medium">Tax</th>
@@ -61,7 +61,7 @@ export function GstTieOutReport({ clientId, fy }: { clientId: string; fy: number
         </tbody>
       </table>
 
-      <table className="w-full" aria-label="Month by month">
+      <table className="report-grid w-full" aria-label="Month by month">
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
             <th className="py-1 font-medium">Month</th>

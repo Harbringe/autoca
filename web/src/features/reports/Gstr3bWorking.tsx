@@ -116,7 +116,7 @@ export function Gstr3bWorking({ clientId, fy }: { clientId: string; fy: number }
               accounts for them.
             </p>
           )}
-          <table className="w-full" aria-label="GSTR-3B tables">
+          <table className="report-grid w-full" aria-label="GSTR-3B tables">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
                 <th className="py-1 font-medium">Table</th>

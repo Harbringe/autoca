@@ -19,7 +19,7 @@ from django.conf import settings
 
 from banking.scan import render_pages
 from integrations.llm.base import LLMError, LLMRateLimited, LLMUnavailable
-from ledger.invoice_reader import Reading, reading_from_fields
+from ledger.invoice_reader import Reading, doubts, reading_from_fields
 from usage.recorder import record
 
 SYSTEM = (
@@ -61,7 +61,8 @@ INSTRUCTION = (
     "licence numbers), \"supplier_state_code\" and \"buyer_state_code\" (the two digits), \"broker\" (the broker or agent named; "
     "empty if the page says \"Direct\" or names none), \"transport_name\" and \"transport_mode\" (for example \"By Road\"), "
     "\"lr_no\" (lorry or transport receipt number), \"do_no\" (delivery order number) and \"contact_person\".\n"
-    "\"items\": the invoice's lines, in order, each an object with \"description\", \"hsn_sac\" (digits, or empty), "
+    "\"items\": the invoice's lines, in order, each an object with \"as_written\" (first of all: the line letter for letter as "
+    "the page has it, in its own script, with its sizes, counts and units, before deciding what product it is; a spelling you would write differently stays as printed), \"description\", \"hsn_sac\" (digits, or empty), "
     "\"quantity\" (a number), \"unit\", \"rate\" (price per unit, a number), \"amount\" (the line's taxable amount, a "
     "number), \"gst_rate\" (the GST percentage on the line, a number, or null), and when printed per line \"discount\", "
     "\"cgst\", \"sgst\", \"igst\" (amounts) and \"total\" (the line total), each a number or null. An empty list if there are "
@@ -86,6 +87,13 @@ INSTRUCTION = (
     "the page writes before the buyer's name (\"To\", \"M/s\", \"Bill To\", ...), or an empty string when nothing is written. A bill that shows no tax: give its total and leave the taxes null. Copy every field you can make out, even when "
     "others are illegible, and list the ones you are unsure of in \"unsure\"; never leave the whole bill empty because part of "
     "it is hard to read.\n"
+    "A line written as pack size x count (\"1 litre x 25 box\", \"15 litre x 10 tin\") has quantity = the count, unit = box or "
+    "tin, and the pack size in \"pack_size\". "
+    "Give a line for every priced entry, even when you cannot read what it is for (leave "
+    "its description empty). The bill number is the number printed or written near the date, such as the page number of a bill "
+    "book. Every charge between the taxable value and the bill total (hamali, loading, insurance, cartage, packing) is added "
+    "into \"other_charges\". \"head_printed\": true when the name at the head of the bill is printed or stamped as the pad's own "
+    "letterhead, false when it is written by hand, null when there is no name at the head.\n"
     "Doubt: \"unsure\" is a list of the key names above that you could not read clearly or had to guess; an empty list if "
     "you are sure of everything."
 )
@@ -104,7 +112,7 @@ _TEXT_KEYS = (
     "transport_mode", "lr_no", "do_no", "contact_person", "supplier_name_original", "buyer_name_original", "buyer_label",
 )
 _AMOUNT_KEYS = ("taxable", "cgst", "sgst", "igst", "cess", "round_off", "total", "discount", "tcs", "freight", "other_charges")
-_ITEM_TEXT = ("description", "hsn_sac", "unit", "item_code", "pack_size", "batch_no")
+_ITEM_TEXT = ("as_written", "description", "hsn_sac", "unit", "item_code", "pack_size", "batch_no")
 _ITEM_NUMBERS = ("quantity", "rate", "amount", "gst_rate", "discount", "cgst", "sgst", "igst", "total", "boxes", "pieces", "weight")
 
 #: What a complete reply looks like: every key present, with its type. Sent to the provider so it can enforce the shape
@@ -116,6 +124,7 @@ INVOICE_SCHEMA = {
         **{k: _nullable("string") for k in _TEXT_KEYS},
         **{k: _nullable("number") for k in _AMOUNT_KEYS},
         "reverse_charge": _nullable("boolean"),
+        "head_printed": _nullable("boolean"),
         "client_role": _nullable("string"),
         "unsure": {"type": "array", "items": {"type": "string"}},
         "items": {
@@ -128,8 +137,22 @@ INVOICE_SCHEMA = {
             },
         },
     },
-    "required": [*_TEXT_KEYS, *_AMOUNT_KEYS, "reverse_charge", "client_role", "unsure", "items"],
+    "required": [*_TEXT_KEYS, *_AMOUNT_KEYS, "reverse_charge", "head_printed", "client_role", "unsure", "items"],
 }
+
+
+def products_hint(products) -> str:
+    """The client's own product names, so a handwritten line is matched to one and not spelled out by sound.
+
+    Product names only, never a customer's or a supplier's. Off with ``INVOICE_PRODUCT_HINTS``.
+    """
+    if not products or not getattr(settings, "INVOICE_PRODUCT_HINTS", True):
+        return ""
+    return (
+        " The products this business deals in are: " + "; ".join(products) + ". When a line is one of these, write its "
+        "description exactly as listed, choosing the entry whose pack size is the one in \"as_written\" (1 litre and 15 litre are two products); if the line is something else, or "
+        "you cannot tell which, write what the page says and list \"items\" in \"unsure\"."
+    )
 
 
 def instruction_for(client_name: str = "") -> str:
@@ -157,16 +180,56 @@ def enabled() -> bool:
     return bool(getattr(settings, "VISION_READING", False))
 
 
-def read_scanned_invoice(data: bytes, page_count: int, llm, *, client=None, page_images: list[bytes] | None = None) -> Reading:
+def read_scanned_invoice(data: bytes, page_count: int, llm, *, client=None, page_images: list[bytes] | None = None, products=()) -> Reading:
     limit = int(settings.VISION_MAX_PAGES)
     if page_count > limit:
         raise InvoiceVisionError(f"This scan has {page_count} pages; scans are read up to {limit} pages at a time.")
     pages = page_images if page_images is not None else render_pages(data)
+    question = instruction_for(getattr(client, "name", "")) + products_hint(products)
+    first = _ask(question, pages, llm, client)
+    wrong = doubts(first)
+    if not wrong:
+        return first
+    # The figures prove each other, so a misread one shows. The page is asked once more, told what does not add up; the bill may
+    # really be written wrong, so the model is not told to make it fit, and the second reading is used only when it is the better one.
+    again = (
+        " This page was read once and something did not add up: " + " ".join(wrong.values()) + " Look at each figure again, digit by digit (a "
+        "handwritten 4 can look like 5 or 9, a 1 like 7, a 0 like 6), and at every line and tax. Copy what is written, even if it still does not add up."
+    )
+    try:
+        second = _ask(question + again, pages, llm, client)
+    except InvoiceVisionError:
+        return first
+    # Never one kind of doubt traded for another: what is still wrong must be among what was wrong, and be less.
+    if not set(doubts(second)) < set(wrong):
+        return first
+    _keep_what_was_read(second, first)
+    return second
+
+
+def _keep_what_was_read(second: Reading, first: Reading) -> None:
+    """The second reading was asked about the figures. Who, when and which number stay as the first one read them, where it did."""
+    for field in ("invoice_no", "invoice_date", "supplier_name", "buyer_name", "supplier_gstin", "buyer_gstin"):
+        if not getattr(first, field):
+            continue
+        setattr(second, field, getattr(first, field))
+        if f"{field}_original" in first.details:
+            second.details[f"{field}_original"] = first.details[f"{field}_original"]
+        # What was said about the second one's own spelling, number or date is said about the first one's instead.
+        second.unsure = [k for k in second.unsure if k != field] + ([field] if field in first.unsure else [])
+    if first.gstins:
+        second.gstins = list(dict.fromkeys([*first.gstins, *second.gstins]))
+    about = ("invoice_no", "invoice_date", "gstin", "name_spelling")
+    of_first = [c for c in first.checks if c.name in about]
+    second.checks = [c for c in second.checks if c.name not in about] + [
+        next((d for d in second.checks if d.name == c.name and d.ok), c) if not c.ok and c.name != "name_spelling" else c for c in of_first
+    ]
+
+
+def _ask(question: str, pages: list[bytes], llm, client) -> Reading:
     started = time.monotonic()
     try:
-        reply = llm.complete_json_with_images(
-            SYSTEM, instruction_for(getattr(client, "name", "")), pages, max_tokens=8192, schema=INVOICE_SCHEMA
-        )
+        reply = llm.complete_json_with_images(SYSTEM, question, pages, max_tokens=8192, schema=INVOICE_SCHEMA, effort=settings.INVOICE_READING_EFFORT)
     except LLMUnavailable as exc:
         raise InvoiceVisionError("The model that reads scans is not set up. Set the model in the server settings.") from exc
     except LLMRateLimited as exc:

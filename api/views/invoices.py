@@ -52,12 +52,14 @@ class InvoiceReadingViewSet(
         return queryset.filter(status=wanted) if wanted else queryset
 
     def _payload(self, reading: InvoiceReading) -> dict:
+        party, how = invoice_intake.party_match(reading)
         return reading_payload(
             reading,
             invoice_intake.fields_of(reading),
-            invoice_intake.suggested_party(reading),
+            party,
             invoice_intake.matching_bill(reading),
             invoice_intake.payment_candidates(reading) if reading.status == "OPEN" or reading.auto_booked else (),
+            how,
         )
 
     def list(self, request, *args, **kwargs):

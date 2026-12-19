@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from ledger.item_names import parts
 from ledger.models import Godown, StockEntry, StockEntryKind, StockItem
 
 
@@ -102,16 +103,24 @@ class GodownSerializer(serializers.ModelSerializer):
 class StockItemSerializer(serializers.ModelSerializer):
     """A product the client buys or sells: its name, unit, HSN, GST rate, reorder level and the ledgers it is booked to."""
 
+    product = serializers.SerializerMethodField(help_text="The name without its size and packing.")
+    packing = serializers.SerializerMethodField(help_text="What one piece comes in: Tin, Jar.")
     purchase_ledger_name = serializers.CharField(source="purchase_ledger.name", read_only=True, default="")
     sales_ledger_name = serializers.CharField(source="sales_ledger.name", read_only=True, default="")
 
     class Meta:
         model = StockItem
         fields = [
-            "id", "name", "unit", "hsn_sac", "gst_rate", "reorder_level",
+            "id", "name", "product", "size", "packing", "packs_per_unit", "unit", "hsn_sac", "gst_rate", "reorder_level",
             "purchase_ledger", "purchase_ledger_name", "sales_ledger", "sales_ledger_name", "aliases",
         ]
         read_only_fields = ["id"]
+
+    def get_product(self, obj) -> str:
+        return parts(obj.name).product
+
+    def get_packing(self, obj) -> str:
+        return parts(obj.name).packing
 
     def validate_aliases(self, value):
         names, seen = [], set()

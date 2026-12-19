@@ -23,5 +23,8 @@ describe('what to do about an alert', () => {
     expect(actionLabel(alert({ to: '/clients/c1/tds' }))).toBe('Open TDS')
     expect(actionLabel(alert({ to: '/clients/c1/books' }))).toBe('Open Sign-off')
     expect(actionLabel(alert({ to: '/clients/c1/daybook' }))).toBe('Open Day Book')
+    expect(actionLabel(alert({ kind: 'client_gstin_missing', to: '/clients/c1/gst' }))).toBe('Add the GSTIN')
+    expect(actionLabel(alert({ kind: 'invoice_unbooked', count: 3, to: '/clients/c1/invoices' }))).toBe('Book the invoices')
+    expect(actionLabel(alert({ kind: 'money_on_account', to: '/clients/c1/open-items' }))).toBe('Open To fix')
   })
 })

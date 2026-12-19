@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from ledger import gstr3b
-from ledger.models import Bill, BillKind, InvoiceReading
+from ledger.models import Bill, BillKind
 
 HEADS = ("igst", "cgst", "sgst", "cess")
 B2CL_LIMIT_PAISE = 2_50_000 * 100
@@ -44,15 +44,14 @@ def _sum(rows: list[dict]) -> dict:
 
 
 def _hsn(client, bills: list[Bill]) -> tuple[list[dict], int]:
+    from ledger.bill_records import lines_for
     from ledger.inventory import parse_quantity
-    from ledger.invoice_intake import fields_of
 
-    readings = {r.bill_id: r for r in InvoiceReading.objects.filter(firm_id=client.firm_id, client=client, bill_id__in=[b.pk for b in bills])}
+    lines_by_bill = lines_for(client, bills)
     by_hsn: dict[tuple[str, str], dict] = defaultdict(lambda: {"quantity": 0, "taxable_paise": 0, **{f"{h}_paise": 0 for h in HEADS}})
     without = 0
     for bill in bills:
-        reading = readings.get(bill.pk)
-        lines = [line for line in ((fields_of(reading).get("items") or []) if reading else []) if line.get("amount_paise")]
+        lines = [line for line in lines_by_bill.get(bill.pk, []) if line.get("amount_paise")]
         total = sum(line["amount_paise"] for line in lines)
         if not lines or not total:
             without += 1

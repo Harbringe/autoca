@@ -12,7 +12,7 @@ import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
-import { DataTable, type Column } from '@/components/ui/table'
+import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { formatDateTime, plural } from '@/lib/format'
 import { describeEvent } from '@/lib/team'
 import { hasWork, needsAttention, nextTarget, STAGES, STAGE_LABEL, STAGE_TONE } from '@/lib/overview'
@@ -174,13 +174,13 @@ function AttentionSummary({ clients, actionClients }: { clients: OverviewClient[
 function NeedsAttention({ clients }: { clients: OverviewClient[] }) {
   const navigate = useNavigate()
   const rows = useMemo(() => needsAttention(clients), [clients])
-  const columns: Column<OverviewClient>[] = [
+  const columns: GridColumn<OverviewClient>[] = [
     { key: 'client', header: 'Client', cell: (c) => <Link to="/clients/$clientId" params={{ clientId: c.id }} className="block max-w-[26ch] truncate font-medium text-heading hover:underline" title={c.name} onClick={(e) => e.stopPropagation()}>{c.name}</Link> },
     { key: 'waiting', header: 'Next work', cell: (c) => <span className="num">{c.unresolved > 0 && <span className="text-accent-foreground">{c.unresolved} to place</span>}{c.unresolved > 0 && c.pending_approval > 0 && <span className="text-faint"> · </span>}{c.pending_approval > 0 && <span>{c.pending_approval} ready</span>}{!hasWork(c) && c.review_pending && <span>Sent for review</span>}{!hasWork(c) && !c.review_pending && c.ai_unchecked > 0 && <span>{c.ai_unchecked} assistant {c.ai_unchecked === 1 ? 'entry' : 'entries'} unchecked</span>}{!hasWork(c) && !c.review_pending && !c.ai_unchecked && c.months_missing.length > 0 && <span>{c.months_missing.length} missing {c.months_missing.length === 1 ? 'month' : 'months'}</span>}</span> },
     { key: 'lead', header: 'Senior CA', priority: 2, cell: (c) => c.lead ? <span className="text-muted-foreground">{c.lead.name}</span> : <Badge tone="attention">Not assigned</Badge> },
   ]
   const open = (c: OverviewClient) => { const target = nextTarget(c.next_step.code); void navigate({ to: target.to, params: { clientId: c.id }, search: target.search as never }) }
-  return <section aria-labelledby="needs" className="grid gap-3"><div className="flex items-baseline justify-between gap-3"><div><h2 id="needs" className="text-[15px] font-semibold text-heading">Clients needing a next step</h2><p className="mt-1 text-xs text-muted-foreground">Select a client to continue its next piece of work.</p></div><Link to="/clients" className="text-[13px] text-link underline underline-offset-2">All clients</Link></div><DataTable caption="Clients needing a next step" columns={columns} rows={rows} rowKey={(c) => c.id} onRowClick={open} empty={<EmptyState title="Nothing needs a next step">Every row is placed and posted, and nothing is waiting for a decision.</EmptyState>} /></section>
+  return <section aria-labelledby="needs" className="grid gap-3"><div className="flex items-baseline justify-between gap-3"><div><h2 id="needs" className="text-[15px] font-semibold text-heading">Clients needing a next step</h2><p className="mt-1 text-xs text-muted-foreground">Select a client to continue its next piece of work.</p></div><Link to="/clients" className="text-[13px] text-link underline underline-offset-2">All clients</Link></div><GridTable id="next-steps" section="clients" compact caption="Clients needing a next step" columns={columns} rows={rows} rowKey={(c) => c.id} onOpen={open} instead={<EmptyState title="Nothing needs a next step">Every row is placed and posted, and nothing is waiting for a decision.</EmptyState>} /></section>
 }
 
 function RecentActivity() {

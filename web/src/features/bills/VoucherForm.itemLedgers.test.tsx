@@ -6,7 +6,7 @@ import { ledgers as ledgersQuery, parties as partiesQuery } from '@/api/queries/
 import { bills as billsQuery } from '@/api/queries/bills'
 import { clientDetail } from '@/api/queries/clients'
 import type { Client, LedgerAccount, Party } from '@/api/types'
-import { VoucherForm, type VoucherPrefill } from './VoucherDialog'
+import { VoucherForm, type VoucherPrefill } from './VoucherForm'
 
 const post = vi.fn()
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), raw: { post: (...a: unknown[]) => post(...a), get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }))
@@ -41,7 +41,7 @@ function setup() {
   queryClient.setQueryData(clientDetail(CLIENT).queryKey, { id: CLIENT, name: 'Acme', can_post: true } as unknown as Client)
   render(
     <QueryClientProvider client={queryClient}>
-      <VoucherForm clientId={CLIENT} layout="page" formId="f" tab="items" onTabChange={() => {}} onClose={() => {}} prefill={PREFILL} />
+      <VoucherForm clientId={CLIENT} formId="f" onClose={() => {}} prefill={PREFILL} />
     </QueryClientProvider>,
   )
 }
@@ -58,11 +58,11 @@ describe('giving each invoice line a ledger of its own', () => {
     })
     const user = userEvent.setup()
     setup()
-    await user.click(await screen.findByRole('button', { name: 'Use one line per item' }))
+    await user.click(await screen.findByRole('button', { name: 'Use one ledger per item' }))
     await waitFor(() => expect(post).toHaveBeenCalled())
     expect(post.mock.calls[0]![0]).toBe('/api/v1/clients/c1/bills/item-ledgers/')
     expect(post.mock.calls[0]![1]).toMatchObject({ kind: 'PURCHASE', items: [{ description: 'Sample Oil 1 LTR' }, { description: 'Sample Oil 15 LTR' }] })
-    // the Details tab then shows a row per line, each already in its own ledger
+    // the Books page then shows a row per line, each already in its own ledger
     await waitFor(() => expect(screen.getAllByPlaceholderText(/Purchases - Sample Oil/).length).toBe(2))
   })
 })

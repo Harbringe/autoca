@@ -41,7 +41,7 @@ describe('the posted entries', () => {
   it('are shown a page at a time, with the pager the other lists have', async () => {
     setup(25)
     await screen.findByText('Showing 1–10 of 25')
-    expect(screen.getAllByRole('listitem').filter((li) => li.textContent?.includes('Posted entry')).length).toBe(10)
+    expect(screen.getAllByRole('row').filter((row) => row.textContent?.includes('Posted entry')).length).toBe(10)
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByText('Showing 11–20 of 25')
   })

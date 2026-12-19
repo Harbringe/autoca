@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { auditTrail, type AuditRow, type ChangeKind } from '@/api/queries/auditTrail'
+import { GridTable } from '@/components/ca/GridTable'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -11,8 +12,8 @@ import { Select } from '@/components/ui/controls'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDateTime } from '@/lib/format'
+import { usePageSize } from '@/lib/pageSizes'
 
-const PAGE = 50
 const KIND_LABEL: Record<string, string> = { ENTRY: 'Voucher', LEDGER: 'Ledger', PARTY: 'Party', RULE: 'Rule', SETTING: 'Setting', ITEM: 'Stock item', GODOWN: 'Godown' }
 
 const show = (value: unknown) => (value === undefined || value === null || value === '' ? '(none)' : typeof value === 'object' ? JSON.stringify(value) : String(value))
@@ -28,14 +29,15 @@ export function AuditTrailScreen({ clientId }: { clientId: string }) {
   const [q, setQ] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [offset, setOffset] = useState(0)
+  const size = usePageSize('activity')
+  const [page, setPage] = useState(1)
   const [open, setOpen] = useState<string | null>(null)
-  const list = useQuery(auditTrail(clientId, { kind, q, from, to, offset, limit: PAGE }))
+  const list = useQuery(auditTrail(clientId, { kind, q, from, to, offset: (page - 1) * size, limit: size }))
 
   // Any change to a filter starts again from the first page.
   function change<T>(set: (v: T) => void, value: T) {
     set(value)
-    setOffset(0)
+    setPage(1)
   }
 
   return (
@@ -66,65 +68,44 @@ export function AuditTrailScreen({ clientId }: { clientId: string }) {
       ) : list.data.results.length === 0 ? (
         <EmptyState title="Nothing has been changed">Vouchers made or changed, and changes to ledgers, parties, rules and settings are listed here as they happen.</EmptyState>
       ) : (
-        <>
-          <ul aria-label="Changes" className="divide-y divide-border-strong overflow-hidden rounded-xl border border-border-strong bg-card text-sm">
-            {list.data.results.map((r) => {
-              const fields = changedFields(r)
-              return (
-                <li key={r.id} className="grid gap-1 px-4 py-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p>
-                      <span className="text-muted-foreground">{KIND_LABEL[r.kind] ?? r.kind} · </span>
-                      <span className="font-medium">{r.action_display}</span> · {r.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {r.actor_name || 'The assistant'} · {formatDateTime(r.at)}
-                    </p>
+        <GridTable
+          id="audit-trail"
+          section="activity"
+          caption="Changes"
+          exportName="Audit trail"
+          rows={list.data.results}
+          rowKey={(r) => r.id}
+          server={{ page, pages: Math.max(1, Math.ceil(list.data.count / size)), total: list.data.count, size, setPage }}
+          columns={[
+            { key: 'at', header: 'When', className: 'whitespace-nowrap', value: (r) => r.at, text: (r) => formatDateTime(r.at) },
+            { key: 'who', header: 'Who', priority: 2, value: (r) => r.actor_name || 'The assistant' },
+            { key: 'kind', header: 'Kind', priority: 2, value: (r) => KIND_LABEL[r.kind] ?? r.kind },
+            { key: 'action', header: 'Change', value: (r) => r.action_display, cell: (r) => <span className="font-medium">{r.action_display}</span> },
+            { key: 'label', header: 'What', optional: false, value: (r) => r.label },
+            { key: 'note', header: 'Note', priority: 3, value: (r) => r.note, cell: (r) => <span className="text-muted-foreground">{r.note}</span> },
+          ]}
+          actions={(r) =>
+            changedFields(r).length > 0 ? (
+              <Button size="sm" variant="ghost" aria-expanded={open === r.id} aria-label={`Show what changed: ${r.label}`} onClick={() => setOpen(open === r.id ? null : r.id)}>
+                {open === r.id ? 'Hide' : 'What changed'}
+              </Button>
+            ) : null
+          }
+          detail={(r) =>
+            open === r.id ? (
+              <dl data-testid={`diff-${r.id}`} className="grid gap-1 px-4 py-3">
+                {changedFields(r).map((f) => (
+                  <div key={f.field} className="flex flex-wrap gap-x-2">
+                    <dt className="font-medium">{f.field}</dt>
+                    <dd className="text-muted-foreground">
+                      {show(f.before)} → {show(f.after)}
+                    </dd>
                   </div>
-                  {r.note && <p className="text-muted-foreground">{r.note}</p>}
-                  {fields.length > 0 && (
-                    <div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-expanded={open === r.id}
-                        aria-label={`Show what changed: ${r.label}`}
-                        onClick={() => setOpen(open === r.id ? null : r.id)}
-                      >
-                        {open === r.id ? 'Hide' : 'What changed'}
-                      </Button>
-                      {open === r.id && (
-                        <dl data-testid={`diff-${r.id}`} className="mt-1 grid gap-1 rounded-lg bg-hover p-2">
-                          {fields.map((f) => (
-                            <div key={f.field} className="flex flex-wrap gap-x-2">
-                              <dt className="font-medium">{f.field}</dt>
-                              <dd className="text-muted-foreground">
-                                {show(f.before)} → {show(f.after)}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>
-              {offset + 1}–{Math.min(offset + PAGE, list.data.count)} of {list.data.count}
-            </span>
-            <span className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
-                Previous
-              </Button>
-              <Button variant="outline" size="sm" disabled={offset + PAGE >= list.data.count} onClick={() => setOffset(offset + PAGE)}>
-                Next
-              </Button>
-            </span>
-          </div>
-        </>
+                ))}
+              </dl>
+            ) : undefined
+          }
+        />
       )}
     </div>
   )

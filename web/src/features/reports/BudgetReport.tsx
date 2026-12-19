@@ -82,7 +82,7 @@ export function BudgetReport({ clientId, fy }: { clientId: string; fy: number })
         <p className="text-muted-foreground">No budget is set for this year yet.</p>
       ) : (
         d.ledgers.map((l) => (
-          <table key={l.ledger_id} className="w-full" aria-label={`Budget for ${l.ledger}`}>
+          <table key={l.ledger_id} className="report-grid w-full" aria-label={`Budget for ${l.ledger}`}>
             <caption className="pb-1 text-left font-medium">
               {l.ledger} <span className="text-muted-foreground">({l.is_income ? 'income: above budget is good' : 'expense: above budget is overspending'})</span>
             </caption>

@@ -42,7 +42,7 @@ export function CostCentresReport({ clientId, fy }: { clientId: string; fy: numb
       {d.centres.length === 0 ? (
         <p className="text-muted-foreground">No cost centres yet. Add one, then tag income and expense lines to it from a voucher in the Day Book.</p>
       ) : (
-        <table className="w-full" aria-label="By cost centre">
+        <table className="report-grid w-full" aria-label="By cost centre">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
               <th className="py-1 font-medium">Cost centre</th>

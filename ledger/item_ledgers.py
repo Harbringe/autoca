@@ -14,6 +14,7 @@ from classify.models import LedgerAccount, LedgerGroup, LedgerStatus
 from core.names import normalise
 from ledger.billing import BillingError
 from ledger.item_memory import similar
+from ledger.item_names import tidy
 from ledger.models import BillKind, StockItem
 
 #: Printed lines are each rounded, so they can miss the invoice's taxable value by a paisa or two. A miss of up to this many paise is
@@ -26,17 +27,44 @@ PREFIX = {BillKind.PURCHASE: "Purchases", BillKind.SALES: "Sales", BillKind.DEBI
 GROUP = {BillKind.PURCHASE: LedgerGroup.PURCHASE, BillKind.SALES: LedgerGroup.SALES}
 
 
-def item_for(client, description: str, unit: str = "", hsn_sac: str = "") -> StockItem:
-    name = normalise(description)[:150] or "Item"
-    items = list(StockItem.objects.filter(firm_id=client.firm_id, client=client))
-    found = (
-        next((i for i in items if i.name.lower() == name.lower()), None)
-        or next((i for i in items if name.lower() in [str(a).strip().lower() for a in (i.aliases or [])]), None)
-        or next((i for i in items if similar(i.name, name)), None)
+class Finder:
+    """Which of the client's products a line's description names. Reads the list once, so a bill of many lines asks once."""
+
+    def __init__(self, client):
+        self.items = list(StockItem.objects.filter(firm_id=client.firm_id, client=client))
+
+    def __call__(self, description: str) -> StockItem | None:
+        if not str(description or "").strip():
+            return None
+        # As written first (a name brought from Tally keeps its own spelling), then both sides tidied.
+        for spell in (lambda text: normalise(text)[:150].lower(), lambda text: tidy(text).name.lower()):
+            name = spell(description)
+            found = next((i for i in self.items if spell(i.name) == name), None) or next(
+                (i for i in self.items if name in [spell(str(a)) for a in (i.aliases or [])]), None
+            )
+            if found is not None:
+                return found
+        return next((i for i in self.items if similar(i.name, description)), None)
+
+
+def item_for(client, description: str, unit: str = "", hsn_sac: str = "", gst_rate=None, per_box="") -> StockItem:
+    """The client's product for a line, made from the line when there is none. A product already there only has its blanks filled."""
+    found = Finder(client)(description)
+    holds = int(per_box) if str(per_box or "").isdigit() and 1 < int(per_box) < 10_000 else None
+    if found is not None:
+        # Never over something a person or Tally put there, and not its GST rate: a blank one is a choice.
+        blanks = {"unit": unit[:16], "hsn_sac": hsn_sac[:8], "packs_per_unit": holds}
+        filled = [field for field, value in blanks.items() if value and not getattr(found, field)]
+        for field in filled:
+            setattr(found, field, blanks[field])
+        if filled:
+            found.save(update_fields=filled)
+        return found
+    name = tidy(description)
+    return StockItem.objects.create(
+        firm_id=client.firm_id, client=client, name=name.name[:150] or "Item", unit=unit[:16], hsn_sac=hsn_sac[:8],
+        gst_rate=gst_rate, size=name.size[:24], packs_per_unit=name.packs or holds,
     )
-    if found is None:
-        found = StockItem.objects.create(firm_id=client.firm_id, client=client, name=name, unit=unit[:16], hsn_sac=hsn_sac[:8])
-    return found
 
 
 def ledger_for(client, item: StockItem, kind: str) -> LedgerAccount:
@@ -73,7 +101,7 @@ def heads_from_items(client, kind: str, items: list[dict], taxable_paise: int) -
         amounts[amounts.index(max(amounts))] += gap
     by_ledger: dict = {}
     for line, amount in zip(lines, amounts, strict=True):
-        item = item_for(client, line["description"], line.get("unit", ""), line.get("hsn_sac", ""))
+        item = item_for(client, line["description"], line.get("unit", ""), line.get("hsn_sac", ""), line.get("gst_rate"), line.get("per_box", ""))
         ledger = ledger_for(client, item, kind)
         by_ledger[ledger] = by_ledger.get(ledger, 0) + amount
     return list(by_ledger.items())

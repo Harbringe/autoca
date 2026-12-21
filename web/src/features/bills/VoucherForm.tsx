@@ -4,7 +4,7 @@
 // changes a line (billLines.ts). The total is a preview worked out as you type (src/lib/vouchers.ts): the server re-does the arithmetic
 // and is the authority, and what it refuses, it says in words that are shown as they are.
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Plus, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { raw } from '@/api/client'
@@ -27,12 +27,12 @@ import { advanceOnEnter } from '@/lib/enterToAdvance'
 import { formatDate, formatPaise, parseDate, parseRupees } from '@/lib/format'
 import { normaliseName, sameBusiness, sharesAWord } from '@/lib/names'
 import { toast } from '@/lib/toast'
-import { isPurchaseSide, NOT_A_HEAD, previewVoucher, rolesFor, suggestedHeadGroup, VOUCHER_KINDS, type VoucherKind } from '@/lib/vouchers'
+import { isPurchaseSide, NOT_A_HEAD, previewVoucher, rolesFor, suggestedHeadGroup, tdsOn, VOUCHER_KINDS, type VoucherKind } from '@/lib/vouchers'
 import { useSession } from '@/session/session'
 import { BillDetailsPanel, BOOKS } from './BillDetailsPanel'
 import { BillTotals, type ChargeKey, type TaxKey } from './BillTotals'
 import { detailsToSend, detailsToShow } from './billDetails'
-import { blankLine, changeOf, editedLine, lineToSend, type ReadItem } from './billLines'
+import { blankLine, changeOf, editedLine, linesTax, lineToSend, type ReadItem } from './billLines'
 import { onSide } from '@/features/purchases/model'
 import { ItemsGrid } from './ItemsGrid'
 import { NameCheck } from './NameCheck'
@@ -70,6 +70,10 @@ export interface ReceiptFacts {
   paymentMode?: string
   currency?: string
   reverseCharge?: boolean
+  /** The bill has no value before GST, so its lines were added up. */
+  valueFrom?: 'lines' | 'total'
+  /** The GST rate its tax comes to, when that is not a usual one. */
+  oddRate?: number
   /** Values the reader saw but could not use, with why, so a blank field is not a mystery. */
   rejected?: { field: string; value: string; why: string }[]
 }
@@ -145,6 +149,7 @@ function findParty(parties: Party[], name: string, gstin: string): Party | undef
 const asRupees = (paise: number | null | undefined) => (paise ? (paise / 100).toFixed(2) : '')
 let nextKey = 1
 const blankHead = (): Head => ({ key: nextKey++, ledger: null, amount: '' })
+const CHARGE_LINE: Record<(typeof CHARGES_IN_TOTAL)[number], string> = { freight: 'Freight', hamali: 'Hamali', insurance: 'Insurance', other: 'Other charges' }
 
 /** A typed rupee amount: empty is zero, anything that is not an amount is flagged rather than guessed. */
 function amountOf(text: string): { paise: number; ok: boolean } {
@@ -206,7 +211,7 @@ export function VoucherForm({
     igst: asRupees(prefill?.igstPaise),
     cess: asRupees(prefill?.cessPaise),
   })
-  const [charges, setCharges] = useState<Record<ChargeKey, string>>(() => {
+  const [typedCharges, setCharges] = useState<Record<ChargeKey, string>>(() => {
     const from = prefill?.charges ?? {}
     return {
       freight: asRupees(from.freight), hamali: asRupees(from.hamali), insurance: asRupees(from.insurance), other: asRupees(from.other),
@@ -216,7 +221,9 @@ export function VoucherForm({
   const [roundText, setRoundText] = useState(prefill?.roundOffPaise ? (prefill.roundOffPaise / 100).toFixed(2) : '')
   // Printed or typed, the rounding stands. Once a line or a charge is changed it is worked out, to the nearest rupee, as bills do.
   const [roundBy, setRoundBy] = useState<'bill' | 'person' | 'sum'>('bill')
-  const [tdsSection, setTdsSection] = useState(prefill?.tdsSection ?? '')
+  // Until a person chooses, the section kept for the party.
+  const [tdsChoice, setTdsSection] = useState<string | null>(prefill?.tdsSection || null)
+  const [tdsRate, setTdsRate] = useState<number | null>(null)
   const [rcm, setRcm] = useState(prefill?.rcm ?? false)
   const [narration, setNarration] = useState(prefill?.narration ?? '')
   // Where the money went: null until a person chooses, so a bill read as paid in cash starts on the cash ledger.
@@ -231,6 +238,8 @@ export function VoucherForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [goTo, setGoTo] = useState<{ page: string } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [addingParty, setAddingParty] = useState(false)
+  const queryClient = useQueryClient()
 
   const facts = prefill?.facts
   const purchaseSide = isPurchaseSide(kind)
@@ -265,9 +274,13 @@ export function VoucherForm({
   // ---- The figures ------------------------------------------------------------------------------------------------------------------
 
   const headAmounts = heads.map((h) => amountOf(h.amount))
+  const headsTotal = headAmounts.reduce((sum, h) => sum + h.paise, 0)
+  // TDS chosen by its rate follows the value before GST; an amount typed stands.
+  const charges = tdsRate == null ? typedCharges : { ...typedCharges, tds: asRupees(tdsOn(headsTotal, tdsRate)) }
+  const partyRecord = (parties.data ?? []).find((p) => p.id === partyId)
+  const tdsSection = tdsChoice ?? (prefill?.reviseBill && purchase ? '' : (partyRecord?.tds_section ?? ''))
   const taxAmounts = { cgst: amountOf(tax.cgst), sgst: amountOf(tax.sgst), igst: amountOf(tax.igst), cess: amountOf(tax.cess) }
   const chargeAmounts = Object.fromEntries(Object.entries(charges).map(([key, text]) => [key, amountOf(text)])) as Record<ChargeKey, { paise: number; ok: boolean }>
-  const headsTotal = headAmounts.reduce((sum, h) => sum + h.paise, 0)
   const taxTotal = Object.values(taxAmounts).reduce((sum, t) => sum + t.paise, 0)
   const otherCharges = purchase ? CHARGES_IN_TOTAL.reduce((sum, key) => sum + chargeAmounts[key].paise, 0) : 0
   const tcs = purchase ? chargeAmounts.tcs.paise : 0
@@ -302,16 +315,39 @@ export function VoucherForm({
   const canItemwise = allPriced && itemsTie && items.some((i) => i.description.trim())
   const itemwise = !itemwiseOff && canItemwise
 
-  const partyGstin = (parties.data ?? []).find((p) => p.id === partyId)?.gstin || newParty?.gstin || ''
+  const partyGstin = partyRecord?.gstin || newParty?.gstin || ''
   const interState =
     taxAmounts.igst.paise > 0 ||
     (!taxAmounts.cgst.paise && !taxAmounts.sgst.paise && !!partyGstin && !!ownGstin.trim() && partyGstin.slice(0, 2) !== ownGstin.trim().slice(0, 2))
 
   /** Lines changed by the person: the bill's value and tax move by the difference, when the lines are what its value is made of. */
-  function changeLines(next: ReadItem[]) {
+  /** On a bill other than a purchase, charges are part of the value: they go to the first head, and a line of their own when there are lines. */
+  function chargesIntoValue() {
+    const moved = CHARGES_IN_TOTAL.filter((key) => chargeAmounts[key].ok && chargeAmounts[key].paise > 0)
+    const sum = moved.reduce((total, key) => total + chargeAmounts[key].paise, 0)
+    if (!sum) return
+    setHeads(heads.map((h, i) => (i === 0 ? { ...h, amount: asRupees(amountOf(h.amount).paise + sum) } : h)))
+    if (items.length) setItems([...items, ...moved.map((key) => ({ ...blankLine(), description: CHARGE_LINE[key], amount_paise: chargeAmounts[key].paise }))])
+    setCharges({ ...typedCharges, ...Object.fromEntries(moved.map((key) => [key, ''])) })
+  }
+
+  function changeLines(next: ReadItem[], rateTyped = false) {
     const by = changeOf(items, next, interState)
+    const rated = linesTax(items, interState)
     setItems(next)
-    const followed = heads.length === 1 && itemsTie
+    // With no value yet, the lines are it.
+    const followed = heads.length === 1 && (itemsTie || !headsTotal)
+    if (followed && !headsTotal) by.taxable = next.reduce((sum, i) => sum + (i.amount_paise ?? 0), 0)
+    if (followed && rateTyped) {
+      // A GST rate somebody typed is the bill's: with no tax yet it makes it, and tax already there that the rates did not make stands.
+      if (!taxTotal) {
+        const made = linesTax(next, interState)
+        setTax({ ...tax, cgst: asRupees(made.cgst), sgst: asRupees(made.sgst), igst: asRupees(made.igst) })
+        if (roundBy === 'bill') setRoundBy('sum')
+        return
+      }
+      if (Math.abs(rated.cgst + rated.sgst + rated.igst - taxTotal) > 100) return
+    }
     if (!followed || !(by.taxable || by.cgst || by.sgst || by.igst)) return
     setHeads(heads.map((h) => ({ ...h, amount: asRupees(Math.max(0, headsTotal + by.taxable)) })))
     // A bill that prints no tax is not given any because its product usually has some.
@@ -346,7 +382,8 @@ export function VoucherForm({
     setPartyId('')
     setRcm(false)
     setCharges((c) => ({ ...c, tds: '' }))
-    setTdsSection('')
+    setTdsSection(null)
+    setTdsRate(null)
     setNewParty(null)
     setMatchedNote('')
     setErrors({})
@@ -379,6 +416,27 @@ export function VoucherForm({
     }
   }, [parties.data, suitable, partyId, newParty])
 
+  // The party is on file on the other side (a supplier now being sold to, say): offered as both, never added a second time.
+  const otherSide = useMemo(() => {
+    if (partyId) return partyRecord && !rolesFor(kind).includes(partyRecord.role as string) ? partyRecord : undefined
+    if (!newParty?.name.trim()) return undefined
+    return findParty((parties.data ?? []).filter((p) => p.is_active && !rolesFor(kind).includes(p.role as string)), newParty.name, newParty.gstin)
+  }, [partyId, partyRecord, newParty, parties.data, kind])
+  const [makingBoth, setMakingBoth] = useState(false)
+  async function makeBoth(party: Party) {
+    setMakingBoth(true)
+    try {
+      showParty(await raw.patch<Party>(`${V1}/clients/${clientId}/parties/${party.id}/`, { role: 'BOTH', expected_version: party.version }))
+      setPartyId(party.id)
+      setNewParty(null)
+      setMatchedNote(`${normaliseName(party.canonical_name)} is now both a supplier and a customer.`)
+    } catch (e) {
+      toast.error(messageOf(e))
+    } finally {
+      setMakingBoth(false)
+    }
+  }
+
   // A party picked because its name is only close to the one read is said, never taken silently.
   const readName = counterFacts?.name ?? ''
   const picked = partyId && partyId === prefill?.partyId ? (parties.data ?? []).find((p) => p.id === partyId) : undefined
@@ -401,6 +459,34 @@ export function VoucherForm({
     if (firstWord(was) && firstWord(now)) setReference((no) => (/^CS-\d{6}-/.test(no) && no.endsWith(`-${firstWord(was)}`) ? no.slice(0, -firstWord(was).length) + firstWord(now) : no))
   }
 
+  /** The new party's own Save: puts them on file now, before the bill is. */
+  async function saveParty() {
+    const found: Record<string, string> = {}
+    if (!kindChosen) found.kind = 'Say whether this is a purchase or a sale.'
+    if (!newParty?.name.trim()) found.newPartyName = `Enter the ${partyLabel.toLowerCase()}’s name.`
+    else if (nameByHand && !nameChecked) found.nameCheck = 'Compare the name with the bill, then tick this.'
+    setErrors(found)
+    if (Object.keys(found).length) return
+    setAddingParty(true)
+    try {
+      await createParty()
+    } finally {
+      setAddingParty(false)
+    }
+  }
+
+  /** A party just saved, in the list at once; everything else refreshes behind it. */
+  function showParty(saved: Party) {
+    queryClient.setQueryData(partiesQuery(clientId).queryKey, (list: Party[] | undefined) => list && [...list.filter((p) => p.id !== saved.id), saved])
+    void invalidate()
+  }
+
+  /** On a sale the section belongs to the customer: their receipts are looked for less the tax it allows. */
+  async function keepCustomersTds(id: string) {
+    if (kind !== 'SALES' || tdsChoice == null || !partyRecord || tdsChoice === (partyRecord.tds_section ?? '')) return
+    showParty(await raw.patch<Party>(`${V1}/clients/${clientId}/parties/${id}/`, { tds_section: tdsChoice, expected_version: partyRecord.version }))
+  }
+
   async function createParty(): Promise<string | undefined> {
     if (!newParty) return undefined
     try {
@@ -408,8 +494,9 @@ export function VoucherForm({
         canonical_name: newParty.name.trim(),
         role: purchaseSide ? 'VENDOR' : 'CUSTOMER',
         gstin: newParty.gstin.trim().toUpperCase(),
+        ...(kind === 'SALES' && tdsChoice ? { tds_section: tdsChoice } : {}),
       })
-      await invalidate()
+      showParty(made)
       setPartyId(made.id)
       setNewParty(null)
       toast.success(`${made.canonical_name} added`)
@@ -461,6 +548,7 @@ export function VoucherForm({
       if (!h.ledger) found[`head-${h.key}-ledger`] = 'Choose where this goes.'
       if (!headAmounts[i]?.ok || !h.amount.trim()) found[`head-${h.key}-amount`] = 'Enter the taxable value, like 10,000.00.'
     })
+    if (purchase && tds && !tdsSection) found.root = 'Choose the section the TDS is deducted under.'
     if (unreadable) found.root = 'One of the amounts is not a number. Use rupees and at most two decimals, like 1,18,000.50.'
     if (!Object.keys(found).length && preview.error) found.root = preview.error
     setErrors(found)
@@ -509,6 +597,7 @@ export function VoucherForm({
     }
     setSaving(true)
     try {
+      await keepCustomersTds(party)
       const made = prefill?.reviseBill ? await revise.mutateAsync({ id: prefill.reviseBill, body }) : await post.mutateAsync(body)
       toast.success(`${made.voucher_type} No. ${made.entry_no} ${prefill?.reviseBill ? 'changed' : 'booked'} · ${made.reference}`)
       onClose()
@@ -538,11 +627,16 @@ export function VoucherForm({
         ' Otherwise check it is the right client’s invoice.',
     )
   }
+  if (facts?.oddRate) notes.push(`The tax comes to ${facts.oddRate}% of the value, which is not a usual GST rate. Check the tax and the rate on each line.`)
+  if (facts?.valueFrom) notes.push(`The bill shows no value before GST, so ${facts.valueFrom === 'total' ? 'it is the total less the GST' : 'its lines were added up'}. Check it against the bill.`)
+  if (purchase && !prefill?.reviseBill && partyRecord?.tds_section && !tds) notes.push(`TDS under ${partyRecord.tds_section} usually applies to ${normaliseName(partyRecord.canonical_name)}. Enter it under Totals if it does here.`)
   if (facts?.ownGstinGuess) notes.push(`The client’s side shows GSTIN ${facts.ownGstinGuess}. Add it under GST and every file is told apart exactly.`)
   if (facts?.reverseCharge && purchase && !rcm) notes.push('The bill says reverse charge applies. Tick it under Books if it does.')
   if (facts?.currency && facts.currency !== 'INR') notes.push(`The receipt is in ${facts.currency}. Vouchers are booked in rupees: enter the rupee amounts.`)
-  const unbooked = purchase ? 0 : CHARGES_IN_TOTAL.reduce((sum, key) => sum + chargeAmounts[key].paise, 0) + chargeAmounts.tcs.paise
-  if (unbooked) notes.push(`The bill prints ${formatPaise(unbooked)} of freight or other charges. On this kind of bill they are booked as a line of their own: add one.`)
+  const unbookedCharges = purchase ? 0 : CHARGES_IN_TOTAL.reduce((sum, key) => sum + chargeAmounts[key].paise, 0)
+  if (!purchase && chargeAmounts.tcs.paise) {
+    notes.push(`The bill prints ${formatPaise(chargeAmounts.tcs.paise)} of TCS. TCS is booked on purchases only for now: enter the TCS collected as a journal.`)
+  }
   for (const r of facts?.rejected ?? []) notes.push(`${FIELD_NAMES[r.field] ?? r.field.replaceAll('_', ' ')}: the reader saw “${r.value}”, which ${r.why}. It was left out; check the receipt.`)
 
   const printed = prefill?.printedTotal
@@ -668,9 +762,15 @@ export function VoucherForm({
           )}
         </div>
 
-        {notes.length > 0 && (
+        {(notes.length > 0 || unbookedCharges > 0) && (
           <ul aria-label="To check" className="grid gap-1 rounded-md border border-accent-edge bg-accent px-3 py-2 text-sm text-warning">
             {notes.map((note) => <li key={note}>{note}</li>)}
+            {unbookedCharges > 0 && (
+              <li className="flex flex-wrap items-center gap-2">
+                <span>The bill charges {formatPaise(unbookedCharges)} of freight or other charges. On this kind of bill they are part of the value before GST.</span>
+                <Button type="button" size="sm" variant="outline" className="h-7" onClick={chargesIntoValue}>Add to the value</Button>
+              </li>
+            )}
           </ul>
         )}
 
@@ -693,6 +793,7 @@ export function VoucherForm({
                 {suitable.map((p) => (
                   <option key={p.id} value={p.id}>{normaliseName(p.canonical_name)}</option>
                 ))}
+                {partyId && otherSide?.id === partyId && <option value={partyId}>{normaliseName(otherSide.canonical_name)} (on the other side)</option>}
                 <option value={NEW_PARTY}>+ Add a new {partyLabel.toLowerCase()}…</option>
               </Select>
             )}
@@ -724,12 +825,20 @@ export function VoucherForm({
           <PartyPanel
             label={partyLabel}
             read={counterFacts}
-            party={picked ? { name: picked.canonical_name, gstin: picked.gstin ?? '' } : undefined}
-            how={picked && picked.id === facts?.matched?.id ? facts?.matched?.how : undefined}
+            party={partyRecord ? { name: partyRecord.canonical_name, gstin: partyRecord.gstin ?? '' } : undefined}
+            how={partyRecord && partyRecord.id === facts?.matched?.id ? facts?.matched?.how : undefined}
             isNew={!!newParty}
           />
         )}
         {matchedNote && <p className="text-xs text-success">{matchedNote}</p>}
+        {otherSide && (
+          <p role="status" className="flex flex-wrap items-center gap-2 text-xs text-warning">
+            {normaliseName(otherSide.canonical_name)} is on file as a {purchaseSide ? 'customer' : 'supplier'}.
+            <Button type="button" size="sm" variant="outline" className="h-7" disabled={makingBoth} onClick={() => void makeBoth(otherSide)}>
+              Make them a {purchaseSide ? 'supplier' : 'customer'} too
+            </Button>
+          </p>
+        )}
         {similar && !(picked?.id === facts?.matched?.id) && (
           <p className="text-xs text-warning">
             Matched to {normaliseName(similar.party)} by a similar name; the page was read as {similar.read}. Change it if this is someone else.
@@ -741,7 +850,12 @@ export function VoucherForm({
             <Field label="GSTIN (blank if unregistered)" error={errors.newPartyGstin} mask="gstin">
               {(props, m) => <Input {...props} {...m} value={newParty.gstin} onChange={(e) => setNewParty({ ...newParty, gstin: e.target.value })} />}
             </Field>
-            <p className="max-w-40 self-center text-xs text-muted-foreground">Not on file yet. Saving the bill adds them.</p>
+            {!otherSide && (
+              <div className="grid max-w-48 gap-1 @xl:mt-5">
+                <Button type="button" variant="outline" loading={addingParty} disabled={saving} onClick={() => void saveParty()}>Save {partyLabel.toLowerCase()}</Button>
+                <p className="text-xs text-muted-foreground">Not on file yet. Saving the bill adds them too.</p>
+              </div>
+            )}
             {nameByHand && (
               <NameCheck
                 documentId={prefill?.document}
@@ -760,8 +874,8 @@ export function VoucherForm({
           <ItemsGrid
             items={items}
             products={products.data ?? []}
-            onEdit={(index, patch) => changeLines(items.map((line, i) => (i === index ? editedLine(line, patch, interState) : line)))}
-            onChange={changeLines}
+            onEdit={(index, patch) => changeLines(items.map((line, i) => (i === index ? editedLine(line, patch, interState) : line)), Object.keys(patch).join() === 'gst_rate')}
+            onChange={(next) => changeLines(next)}
           />
           {!itemsTie && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-warning">
@@ -805,11 +919,18 @@ export function VoucherForm({
           }}
           charges={charges}
           onCharge={(key, value) => {
+            if (key === 'tds') setTdsRate(null)
             setCharges({ ...charges, [key]: value })
             if (key !== 'discount' && key !== 'tds' && roundBy === 'bill') setRoundBy('sum')
           }}
           tdsSection={tdsSection}
-          onTdsSection={setTdsSection}
+          onTdsSection={(value) => {
+            setTdsSection(value)
+            setTdsRate(null)
+            if (tdsRate != null || !value) setCharges({ ...typedCharges, tds: '' })
+          }}
+          tdsRate={tdsRate}
+          onTdsRate={setTdsRate}
           rcm={rcm}
           roundOff={roundOff}
           onRoundOff={(value) => {

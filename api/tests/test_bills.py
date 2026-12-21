@@ -244,6 +244,9 @@ def test_a_partys_role_cannot_change_once_it_has_bills(api, client_record, ravi,
     response = api.patch(f"{base(client_record)}/parties/{ravi['id']}/", {"role": "CUSTOMER"}, format="json")
 
     assert response.status_code == 400 and "role" in response.json()["fields"]
+    # It can always become both: what is booked to it stays on its side.
+    both = api.patch(f"{base(client_record)}/parties/{ravi['id']}/", {"role": "BOTH"}, format="json")
+    assert both.status_code == 200 and both.json()["role"] == "BOTH"
 
 
 # ---------------------------------------------------------------------------

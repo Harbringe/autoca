@@ -302,6 +302,23 @@ describe('one purchase or sale on its own page', () => {
     expect(status).toHaveTextContent('₹630.00 more than the bill’s total')
   })
 
+  it('makes the tax from a GST rate typed on the lines of a bill that shows none', async () => {
+    const untaxed = { ...READING, read: { ...READ, total_paise: 100000, items: READ.items.map((i) => ({ ...i, gst_rate: null })) } } as unknown as InvoiceReading
+    renderIt({}, [untaxed])
+    await userEvent.type(await screen.findByLabelText('GST % of line 1'), '5')
+    const totals = screen.getByRole('region', { name: 'What this comes to' })
+    expect(totals).toHaveTextContent('Before GST₹1,000.00')
+    expect(totals).toHaveTextContent('Total₹1,030.00')
+  })
+
+  it('shows a total for a bill read with no value before GST, and says where it came from', async () => {
+    const bare = { ...READING, proved: false, checks: [{ name: 'amounts_found', ok: false, detail: 'The taxable value or the total could not be found.' }], read: { ...READ, taxable_paise: null, cgst_paise: 2500, sgst_paise: 2500, total_paise: 105000 } } as unknown as InvoiceReading
+    renderIt({}, [bare])
+    expect(await screen.findByRole('region', { name: 'What this comes to' })).toHaveTextContent('Total₹1,050.00')
+    expect(screen.getByText(/its lines were added up/)).toBeInTheDocument()
+    expect(screen.queryByText(/could not be found/)).not.toBeInTheDocument()
+  })
+
   it('turns the lines ten at a time, and shows a line just added', async () => {
     const many = { ...READING, read: { ...READ, items: Array.from({ length: 20 }, (_, n) => ({ ...READ.items[1], description: `Item ${n + 1}`, amount_paise: 5000 })) } } as unknown as InvoiceReading
     renderIt({}, [many])

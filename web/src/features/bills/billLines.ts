@@ -117,6 +117,16 @@ export function editedLine(before: ReadItem, patch: Partial<ReadItem>, interStat
   return line
 }
 
+/** The GST the lines' own rates make, all lines together. */
+export const linesTax = (items: ReadItem[], interState: boolean): LineTax =>
+  items.reduce(
+    (t, i) => {
+      const tax = lineTax(i, interState)
+      return { cgst: t.cgst + tax.cgst, sgst: t.sgst + tax.sgst, igst: t.igst + tax.igst }
+    },
+    { cgst: 0, sgst: 0, igst: 0 },
+  )
+
 /** What going from one set of lines to another does to the bill: the change in value before GST and in each tax. */
 export function changeOf(before: ReadItem[], after: ReadItem[], interState: boolean): LineTax & { taxable: number } {
   const sum = (items: ReadItem[]) =>

@@ -281,7 +281,7 @@ def party_of_posted_payment(entry):
         raise billing.BillingError(
             f"{party.canonical_name} is recorded as {party.get_role_display().lower()}, so a payment "
             f"{'to' if paid_out else 'from'} them cannot go on their account as a "
-            f"{'supplier' if paid_out else 'customer'}. Change the party's role first."
+            f"{'supplier' if paid_out else 'customer'}. Make them both a supplier and a customer first."
         )
     return party
 

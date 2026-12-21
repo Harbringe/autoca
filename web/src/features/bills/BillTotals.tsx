@@ -1,12 +1,14 @@
 // What the bill comes to, added up the way the paper does it: before GST, the taxes it carries, its charges, the rounding, the total.
 // Only what applies to this bill has a line; the rest is under "Add charge or discount".
 
+import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Money } from '@/components/ca/Money'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/controls'
 import { Input } from '@/components/ui/input'
-import { TDS_SECTIONS, type VoucherKind } from '@/lib/vouchers'
+import { formatPaise } from '@/lib/format'
+import { TDS_RATES, TDS_SECTIONS, tdsOn, type VoucherKind } from '@/lib/vouchers'
 import { AddMenu } from './BillDetailsPanel'
 
 export type TaxKey = 'cgst' | 'sgst' | 'igst' | 'cess'
@@ -20,7 +22,6 @@ const CHARGES: [ChargeKey, string, 'purchase' | 'any'][] = [
   ['other', 'Other charges', 'purchase'],
   ['tcs', 'TCS', 'purchase'],
   ['discount', 'Discount', 'any'],
-  ['tds', 'TDS deducted', 'purchase'],
 ]
 
 function Line({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -41,6 +42,8 @@ export function BillTotals({
   onCharge,
   tdsSection,
   onTdsSection,
+  tdsRate,
+  onTdsRate,
   rcm,
   roundOff,
   onRoundOff,
@@ -59,6 +62,9 @@ export function BillTotals({
   onCharge: (key: ChargeKey, value: string) => void
   tdsSection: string
   onTdsSection: (value: string) => void
+  /** The rate the amount is being worked out at; null when it was typed. */
+  tdsRate: number | null
+  onTdsRate: (value: number) => void
   rcm: boolean
   roundOff: string
   onRoundOff: (value: string) => void
@@ -88,6 +94,9 @@ export function BillTotals({
   const amount = (key: string, label: string, value: string, set: (value: string) => void) => (
     <Input data-line={key} aria-label={label} inputMode="decimal" className="h-8 w-32 text-right tabular-nums" value={value} onChange={(e) => set(e.target.value)} />
   )
+  const canTds = kind === 'PURCHASE' || kind === 'SALES'
+  const showTds = canTds && (added.includes('tds') || !!tdsSection || !!charges.tds.trim())
+  const rates = TDS_RATES[tdsSection] ?? []
   const charge = (key: ChargeKey) => offered.some(([k]) => k === key) && showCharge(key)
 
   return (
@@ -102,7 +111,7 @@ export function BillTotals({
       {TAXES.filter(([key]) => showTax(key)).map(([key, label]) => (
         <Line key={key} label={label}>{amount(key, label, taxes[key], (v) => onTax(key, v))}</Line>
       ))}
-      {offered.filter(([key]) => key !== 'discount' && key !== 'tds' && charge(key)).map(([key, label]) => (
+      {offered.filter(([key]) => key !== 'discount' && charge(key)).map(([key, label]) => (
         <Line key={key} label={label}>{amount(key, label, charges[key], (v) => onCharge(key, v))}</Line>
       ))}
       <Line label="Round off">
@@ -117,17 +126,44 @@ export function BillTotals({
         <span>Total</span>
         <Money paise={total} />
       </div>
-      {charge('tds') && (
+      {showTds && (
         <>
-          <Line label="Less: TDS deducted">{amount('tds', 'TDS deducted', charges.tds, (v) => onCharge('tds', v))}</Line>
           <Line label="TDS section">
-            <Select aria-label="TDS section" className="h-8 w-44" value={tdsSection} onChange={(e) => onTdsSection(e.target.value)}>
-              <option value="">None</option>
-              {TDS_SECTIONS.map(([code, label]) => (
+            <Select data-line="tds" aria-label="TDS section" className="h-8 w-44" value={tdsSection} onChange={(e) => onTdsSection(e.target.value)}>
+              <option value="">{kind === 'SALES' ? 'No TDS' : 'Choose…'}</option>
+              {TDS_SECTIONS.filter(([code]) => kind === 'PURCHASE' || TDS_RATES[code]).map(([code, label]) => (
                 <option key={code} value={code}>{label}</option>
               ))}
             </Select>
           </Line>
+          {kind === 'PURCHASE' && (
+            <>
+              {rates.length > 0 && taxable > 0 && (
+                <Line label="Work it out at">
+                  <span className="flex gap-1">
+                    {rates.map((rate) => (
+                      <Button key={rate} type="button" size="sm" variant="outline" aria-pressed={tdsRate === rate} className="h-7 px-2 aria-pressed:bg-accent" onClick={() => onTdsRate(rate)}>{rate}%</Button>
+                    ))}
+                  </span>
+                </Line>
+              )}
+              <Line label="Less: TDS deducted">{amount('tds', 'TDS deducted', charges.tds, (v) => onCharge('tds', v))}</Line>
+              {tdsSection && !charges.tds.trim() && <p className="text-xs text-muted-foreground">Nothing is deducted until there is an amount.</p>}
+              {tdsSection === '194Q' && <p className="text-xs text-muted-foreground">194Q is only on purchases above ₹50 lakh in the year from one supplier.</p>}
+            </>
+          )}
+          {kind === 'SALES' && tdsSection && taxable > 0 && (
+            <div className="grid gap-1" role="group" aria-label="TDS the customer deducts">
+              {rates.map((rate) => (
+                <Line key={rate} label={`At ${rate}%: less ${formatPaise(tdsOn(taxable, rate))}`}>
+                  <Money paise={total - tdsOn(taxable, rate)} className="font-medium" />
+                </Line>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                What you should receive. The full bill is booked now; the TDS goes to TDS Receivable when the payment arrives less the tax. Kept for this customer’s later bills too.
+              </p>
+            </div>
+          )}
         </>
       )}
       {error ? (
@@ -137,7 +173,12 @@ export function BillTotals({
           <Line label={`${partyLabel} is owed${rcm ? ' (GST is ours to pay)' : ''}`}><Money paise={party} className="font-medium" /></Line>
         )
       )}
-      <div className="-ml-2">
+      <div className="-ml-2 flex flex-wrap">
+        {canTds && !showTds && (
+          <Button type="button" size="sm" variant="ghost" className="text-link" onClick={() => { setAdded([...added, 'tds']); setFocus('tds') }}>
+            <Plus /> Add TDS
+          </Button>
+        )}
         <AddMenu
           label="Add charge or discount"
           groups={[

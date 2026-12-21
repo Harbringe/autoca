@@ -120,7 +120,13 @@ def outstanding(client, as_of: datetime.date, side: str) -> Outstanding:
 
     bills = (
         Bill.objects.filter(firm_id=client.firm_id, client=client, bill_date__lte=as_of)
-        .filter(Q(kind__in=rules["kinds"]) | Q(kind=BillKind.OPENING, party__ledger__group=rules["group"]))
+        # A bill is on the side its party's account is: a sale to a supplier (a party that is both, kept under Creditors) is on that
+        # account and so reduces what the supplier is owed, as Tally shows it, instead of being owed to us as well.
+        .filter(
+            Q(party__ledger__group=rules["group"])
+            | (Q(kind__in=rules["kinds"]) & ~Q(party__ledger__group__in=(LedgerGroup.CREDITOR, LedgerGroup.DEBTOR)))
+            | Q(kind__in=rules["kinds"], party__ledger__isnull=True)
+        )
         .select_related("party")
         .annotate(
             settled=Coalesce(

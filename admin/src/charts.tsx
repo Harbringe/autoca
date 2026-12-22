@@ -2,13 +2,15 @@
 // says its figures to a pointer, to the keyboard and to a screen reader, and has the same figures in a table on its page.
 
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { rupees, shortRupees } from './words'
+import { dollars, rupees, shortRupees } from './words'
 
 export interface Part {
   key: string
   name: string
   color: string
   paise: number
+  /** The same amount in US cents, where the bill has one. */
+  cents?: number
 }
 const paint = (color: string) => ({ '--c': color }) as CSSProperties
 const total = (parts: Part[]) => parts.reduce((n, p) => n + p.paise, 0)
@@ -104,6 +106,9 @@ const TipRow = ({ part }: { part: Part }) => (
 )
 
 /** What a whole is made of: one bar, and under it every part with its figure, closed off by the total. */
+/** The same amount in dollars, small, under the rupees. */
+const Usd = ({ parts }: { parts: Part[] }) => (parts.some((p) => p.cents !== undefined) ? <span className="usd">{dollars(parts.reduce((n, p) => n + (p.cents ?? 0), 0))}</span> : null)
+
 export function Split({ parts, empty }: { parts: Part[]; empty: string }) {
   const some = parts.filter((p) => p.paise > 0)
   const all = total(parts)
@@ -120,14 +125,14 @@ export function Split({ parts, empty }: { parts: Part[]; empty: string }) {
           <li key={p.key}>
             <i className="key" style={paint(p.color)} />
             <span>{p.name}</span>
-            <b>{rupees(p.paise)}</b>
+            <b>{rupees(p.paise)}<Usd parts={[p]} /></b>
             <small>{share(p.paise, all)}</small>
           </li>
         ))}
         <li className="last">
           <i />
           <span>Total</span>
-          <b>{rupees(all)}</b>
+          <b>{rupees(all)}<Usd parts={parts} /></b>
           <small />
         </li>
       </ul>
@@ -140,7 +145,7 @@ export function Ranks({ rows, limit = 8 }: { rows: { key: string; name: string; 
   const order = rows.filter((r) => total(r.parts) > 0).sort((a, b) => total(b.parts) - total(a.parts))
   const shown: { key: string; name: string; parts: Part[]; open?: () => void }[] = order.slice(0, limit)
   const rest = order.slice(limit)
-  if (rest.length) shown.push({ key: 'rest', name: `${rest.length} more`, parts: shown[0]!.parts.map((p, i) => ({ ...p, paise: rest.reduce((n, r) => n + r.parts[i]!.paise, 0) })) })
+  if (rest.length) shown.push({ key: 'rest', name: `${rest.length} more`, parts: shown[0]!.parts.map((p, i) => ({ ...p, paise: rest.reduce((n, r) => n + r.parts[i]!.paise, 0), cents: rest.reduce((n, r) => n + (r.parts[i]!.cents ?? 0), 0) })) })
   if (!shown.length) return null
   const most = Math.max(...shown.map((r) => total(r.parts)))
   const present = shown[0]!.parts.filter((_p, i) => shown.some((r) => r.parts[i]!.paise > 0))
@@ -156,7 +161,7 @@ export function Ranks({ rows, limit = 8 }: { rows: { key: string; name: string; 
                 <i key={p.key} title={`${p.name}: ${rupees(p.paise)}`} style={{ ...paint(p.color), flexGrow: p.paise }} />
               ))}
             </div>
-            <b>{rupees(total(r.parts))}</b>
+            <b>{rupees(total(r.parts))}<Usd parts={r.parts} /></b>
           </div>,
         ])}
       </div>

@@ -9,7 +9,7 @@ import { shortRupees } from './words'
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), get: vi.fn(), post: vi.fn() }))
 
 const CATEGORIES = [{ key: 'ai', name: 'AI' }, { key: 'server', name: 'Server' }]
-const amounts = (ai: number, server: number, credit = 0) => ({ gross_paise: ai + server, credit_paise: credit, net_paise: ai + server - credit, by: { ai, server } })
+const amounts = (ai: number, server: number, credit = 0) => ({ gross_paise: ai + server, credit_paise: credit, net_paise: ai + server - credit, by: { ai, server }, gross_cents: Math.round((ai + server) / 90), credit_cents: Math.round(credit / 90), net_cents: Math.round((ai + server - credit) / 90), by_cents: { ai: Math.round(ai / 90), server: Math.round(server / 90) } })
 const COSTS = {
   month: '2026-12', total: amounts(3000, 7001, 7001), unsplit: amounts(0, 1), invoiced_paise: 50_000, open: true, since: '2026-12-10', rate: '90', aws: 'running', aws_taken_at: null,
   firms: [{ firm_id: 'f1', name: 'Sample Firm', invoiced_paise: 50_000, ...amounts(3000, 7000) }],
@@ -19,7 +19,10 @@ const COSTS = {
 }
 const ALERT = { key: 'k1', tone: 'bad', title: 'Invoice overdue', detail: 'AC/1 was due', firm_id: 'f1', firm_name: 'Sample Firm', go: 'invoices/i1' }
 
+const CREDITS = { left: { cents: 4598, paise: 413_820 }, used: { cents: 12264, paise: 1_103_760 }, daily: { cents: 97, paise: 8730 }, pace_month: '2026-12', until: '2027-02-07' }
+
 function serve(path: string) {
+  if (path === '/admin-api/costs/credits') return Promise.resolve(CREDITS)
   if (path.startsWith('/admin-api/costs?')) return Promise.resolve(COSTS)
   if (path === '/admin-api/costs/bills') return Promise.resolve({ bills: [], rules: { none: 'not divided', firm: 'one firm' }, categories: CATEGORIES.map((c) => ({ ...c, split: 'none' })), vendors: ['Example AI'], models: ['example-model'] })
   if (path === '/admin-api/firms') return Promise.resolve({ firms: [{ id: 'f1', name: 'Sample Firm' }] })
@@ -43,6 +46,23 @@ describe('costs', () => {
     expect(within(table.querySelector('tfoot')!).getAllByText('₹100.01')).toHaveLength(1)
     fireEvent.click(within(table).getByRole('button', { name: 'Sample Firm' }))
     expect(open).toHaveBeenCalledWith('f1/costs')
+  })
+
+  it('gives the dollars under the rupees, and what is left of the credits', async () => {
+    render(<Costs openFirm={vi.fn()} />)
+    expect(await screen.findByText('$1.11 so far this month')).toBeInTheDocument()
+    expect(await screen.findByText('₹4,138.20')).toBeInTheDocument()
+    expect(screen.getByText('$45.98')).toBeInTheDocument()
+    expect(screen.getByText('7 Feb 2027')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'By firm' }))
+    expect(within(screen.getByRole('table').querySelector('tfoot')!).getAllByText('$1.11')).toHaveLength(1)
+  })
+
+  it('says so when AWS does not give the credits, and still shows the costs', async () => {
+    vi.mocked(get).mockImplementation(((path: string) => (path === '/admin-api/costs/credits' ? Promise.resolve({ ...CREDITS, left: null, daily: null, until: null }) : serve(path))) as never)
+    render(<Costs openFirm={vi.fn()} />)
+    expect(await screen.findByText('AWS did not say')).toBeInTheDocument()
+    expect(await screen.findByText(/make the whole/)).toBeInTheDocument()
   })
 
   it('sends a bill as typed, and reads the AWS bill only when asked', async () => {

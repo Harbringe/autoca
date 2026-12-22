@@ -34,8 +34,15 @@ def _firms():
     return list(PlatformFirmStats.objects.all().order_by("name"))
 
 
+def _cents(amount: Decimal) -> float:
+    """Kept to a fraction of a cent, so a column of them adds up to the total before it is rounded to be shown."""
+    return float(round(amount, 4))
+
+
 def _net(row: dict) -> dict:
-    return {"gross_paise": row["gross"], "credit_paise": row["credit"], "net_paise": row["gross"] - row["credit"], "by": row["by"]}
+    return {"gross_paise": row["gross"], "credit_paise": row["credit"], "net_paise": row["gross"] - row["credit"], "by": row["by"],
+            "gross_cents": _cents(row["usd"]), "credit_cents": _cents(row["usd_credit"]), "net_cents": _cents(row["usd"] - row["usd_credit"]),
+            "by_cents": {k: _cents(v) for k, v in row["usd_by"].items()}}
 
 
 def _trend(month: str, firm_id=None) -> list[dict]:
@@ -74,6 +81,11 @@ def overview(request):
         "aws_taken_at": running.taken_at.isoformat() if running else None,
         "categories": [{"key": k, "name": name} for k, (name, _rule) in costs.CATEGORIES.items()],
     })
+
+
+@endpoint("GET")
+def aws_credits(request):
+    return JsonResponse(costs.credits())
 
 
 @endpoint("GET")

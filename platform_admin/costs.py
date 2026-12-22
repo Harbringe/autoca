@@ -92,6 +92,7 @@ class Line:
     reference: str = ""
     firm: str = ""
     rate: str = ""  # what a dollar was taken as, when that is a guess
+    dollar: Decimal = Decimal(1)  # rupees to a dollar for this line: the bill's own rate, or the usual one for a bill in rupees
     models: list = field(default_factory=list)
     replaces: bool = False  # its days and models are no longer estimated
     weights: dict = field(default_factory=dict)
@@ -169,6 +170,7 @@ def lines(month: str, window: Window | None = None) -> list[Line]:
             id=str(r.pk), vendor=r.vendor, service=r.service, category=r.category, split=r.split, kind="billed", start=r.start, end=r.end,
             gross=portion(r.gross_paise, r.start, r.end, start, end), credit=portion(r.credit_paise, r.start, r.end, start, end),
             original=_money(r.currency, r.gross), reference=r.reference, firm=str(r.target_firm or ""), models=r.ai_models,
+            dollar=r.rate if r.currency == "USD" and r.rate else rate,
             rate=f"{r.rate.normalize():f}" if r.rate_assumed else "", replaces=r.reverses_id is None and r.pk not in undone)
         out.append(line)
     if not any(r.source == "aws" for r in rows):
@@ -177,7 +179,7 @@ def lines(month: str, window: Window | None = None) -> list[Line]:
             category = aws_category(service)
             if Decimal(gross) or Decimal(credit):
                 out.append(Line(
-                    id=f"aws:{service}", vendor="AWS", replaces=True, models=["bedrock"] if category == "ai" else [], rate=f"{rate.normalize():f}", service=service, category=category, split=CATEGORIES[category][1], kind="running",
+                    id=f"aws:{service}", vendor="AWS", replaces=True, models=["bedrock"] if category == "ai" else [], rate=f"{rate.normalize():f}", dollar=rate, service=service, category=category, split=CATEGORIES[category][1], kind="running",
                     gross=nearest(Decimal(gross) * rate * 100), credit=nearest(Decimal(credit) * rate * 100),
                     original=_money("USD", Decimal(gross)), start=start, end=min(end - datetime.timedelta(days=1), today)))
     models: dict[str, dict] = defaultdict(dict)
@@ -191,7 +193,7 @@ def lines(month: str, window: Window | None = None) -> list[Line]:
     for model, weights in sorted(models.items()):
         micro = sum(weights.values())
         out.append(Line(
-            id=f"ai:{model}", vendor="AI calls", service=model or "Unnamed model", category="ai", split="ai", kind="estimated", weights=weights, rate=f"{rate.normalize():f}",
+            id=f"ai:{model}", vendor="AI calls", service=model or "Unnamed model", category="ai", split="ai", kind="estimated", weights=weights, rate=f"{rate.normalize():f}", dollar=rate,
             gross=nearest(Decimal(micro) * rate / 10_000), credit=0, original=_money("USD", Decimal(micro) / 1_000_000), start=start,
             end=min(end - datetime.timedelta(days=1), today)))
     return out
@@ -237,20 +239,25 @@ def divided(month: str, window: Window | None = None) -> list[Line]:
 
 
 def _tally():
-    return {"gross": 0, "credit": 0, "by": dict.fromkeys(CATEGORIES, 0)}
+    return {"gross": 0, "credit": 0, "by": dict.fromkeys(CATEGORIES, 0),
+            "usd": Decimal(0), "usd_credit": Decimal(0), "usd_by": dict.fromkeys(CATEGORIES, Decimal(0))}
 
 
-def _put(row: dict, category: str, gross: int, credit: int) -> None:
+def _put(row: dict, line: Line, gross: int, credit: int) -> None:
     row["gross"] += gross
     row["credit"] += credit
-    row["by"][category] += gross
+    row["by"][line.category] += gross
+    # Paise over rupees to the dollar is cents. Each line has its own rate, so a corrected one still gives back what the provider wrote.
+    row["usd"] += gross / line.dollar
+    row["usd_credit"] += credit / line.dollar
+    row["usd_by"][line.category] += gross / line.dollar
 
 
 def by_firm(month_lines: list[Line]) -> dict[str, dict]:
     rows: dict[str, dict] = {}
     for line in month_lines:
         for (firm, _client), (gross, credit) in line.shares.items():
-            _put(rows.setdefault(firm, _tally()), line.category, gross, credit)
+            _put(rows.setdefault(firm, _tally()), line, gross, credit)
     return rows
 
 
@@ -259,7 +266,7 @@ def by_client(month_lines: list[Line], firm_id) -> dict[str, dict]:
     for line in month_lines:
         for (firm, client), (gross, credit) in line.shares.items():
             if firm == str(firm_id):
-                _put(rows.setdefault(client, _tally()), line.category, gross, credit)
+                _put(rows.setdefault(client, _tally()), line, gross, credit)
     return rows
 
 
@@ -270,14 +277,14 @@ def leftover(line: Line) -> tuple[int, int]:
 def whole(month_lines: list[Line]) -> dict:
     row = _tally()
     for line in month_lines:
-        _put(row, line.category, line.gross, line.credit)
+        _put(row, line, line.gross, line.credit)
     return row
 
 
 def unsplit(month_lines: list[Line]) -> dict:
     row = _tally()
     for line in month_lines:
-        _put(row, line.category, *leftover(line))
+        _put(row, line, *leftover(line))
     return row
 
 
@@ -369,6 +376,42 @@ def fetch_aws(month: str) -> tuple[dict, bool]:
         code = getattr(exc, "response", {}).get("Error", {}).get("Code", exc.__class__.__name__)
         raise Refused(f"AWS did not give the bill ({code}). The AWS account used here needs permission to read Cost Explorer.") from exc
     return {k: (g, c) for k, (g, c) in services.items() if g or c}, still_open
+
+
+def fetch_credits() -> Decimal | None:
+    """Dollars of credit AWS says are left on the account, or None if it does not say. Free to ask, unlike the bill."""
+    import boto3
+    from botocore.config import Config
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        client = boto3.Session(profile_name=getattr(settings, "COST_AWS_PROFILE", "") or None).client(
+            "freetier", region_name="us-east-1", config=Config(connect_timeout=5, read_timeout=8, retries={"total_max_attempts": 2}))
+        left = client.get_account_plan_state().get("accountPlanRemainingCredits")
+    except (BotoCoreError, ClientError):
+        return None
+    return Decimal(str(left["amount"])) if left and left.get("unit") == "USD" else None
+
+
+def credits() -> dict:
+    """What is left of the AWS credits, what has been used, and when they would run out at the latest pace."""
+    today, rate, left = timezone.localdate(), usd_rate(), fetch_credits()
+    this = today.replace(day=1)
+    before = (this - datetime.timedelta(days=1)).replace(day=1)
+    used = {r["start"]: r["c"] for r in CostLine.objects.filter(source="aws").order_by().values("start").annotate(c=Sum("credit"))}
+    running = {r.month: r for r in CostRunning.objects.all() if r.month not in used}
+    used.update({m: sum((Decimal(c) for _g, c in r.services.values()), Decimal(0)) for m, r in running.items()})
+    # The first days of a month say little, so until a week of it has been read the month before gives the pace.
+    days = timezone.localdate(running[this].taken_at).day if this in running else 0
+    month, days = (this, days) if days >= 7 else (before, (this - before).days)
+    pace = used.get(month, Decimal(0)) / days
+    lasts = int(left / pace) if left is not None and pace > 0 else None
+
+    def both(usd):
+        return None if usd is None else {"cents": nearest(usd * 100), "paise": nearest(usd * rate * 100)}
+
+    return {"left": both(left), "used": both(sum(used.values(), Decimal(0))), "daily": both(pace) if pace > 0 else None,
+            "pace_month": f"{month:%Y-%m}", "until": (today + datetime.timedelta(days=lasts)).isoformat() if lasts is not None and lasts < 3650 else None}
 
 
 def _share_out(values: dict[str, Decimal], rate: Decimal) -> dict[str, int]:

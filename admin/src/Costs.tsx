@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { get, post, type Firm } from './api'
 import { Ranks } from './charts'
-import { categoryColumns, CostTrend, Guess, IncomeTrend, lineColumns, partsOf, WhereItWent, type Category, type Line, type Overview } from './costing'
+import { categoryColumns, CostTrend, Credits, Guess, IncomeTrend, lineColumns, partsOf, WhereItWent, type Category, type Line, type Overview } from './costing'
 import { money, monthName } from './money'
 import { DataTable } from './table'
 import { Figures, Form, Page, Panel, Problem, Section, Tabs, Tag, useLoad, useRun } from './ui'
 import { count, DailyChart, MonthPicker, thisMonth } from './usage'
-import { day, plain, rupees, when } from './words'
+import { day, dollars, plain, rupees, when } from './words'
 
 const TABS = [['overview', 'Overview'], ['firms', 'By firm'], ['lines', 'Line by line'], ['ai', 'AI'], ['bills', 'Bills entered']] as const
 type FirmRow = Overview['firms'][number]
@@ -61,14 +61,15 @@ export function Costs({ openFirm }: { openFirm: (id: string) => void }) {
       {data && (
         <Figures
           items={[
-            ['Cost', rupees(data.total.gross_paise), data.open ? 'so far this month' : 'before credits'],
-            ['Covered by credits', rupees(data.total.credit_paise), 'you would pay this without them'],
-            ['You pay', rupees(data.total.net_paise), 'after credits'],
+            ['Cost', rupees(data.total.gross_paise), `${dollars(data.total.gross_cents)} ${data.open ? 'so far this month' : 'before credits'}`],
+            ['Covered by credits', rupees(data.total.credit_paise), `${dollars(data.total.credit_cents)} you would otherwise pay`],
+            ['You pay', rupees(data.total.net_paise), `${dollars(data.total.net_cents)} after credits`],
             ['Invoiced', rupees(data.invoiced_paise), 'for the month, before tax'],
             ['Invoiced less cost', rupees(data.invoiced_paise - data.total.gross_paise), 'as if there were no credits'],
           ]}
         />
       )}
+      <Credits turn={turn} />
       <Tabs tabs={TABS} at={tab} go={setTab} />
       {!data && !error && <p className="muted">Adding it up…</p>}
 
@@ -77,7 +78,7 @@ export function Costs({ openFirm }: { openFirm: (id: string) => void }) {
           <div className="halves">
             <WhereItWent total={data.total} categories={data.categories} />
             <Panel title="Who it was spent on">
-              {data.firms.some((f) => f.gross_paise > 0) ? <Ranks rows={data.firms.map((f) => ({ key: f.firm_id, name: f.name, parts: partsOf(f.by, data.categories), open: () => openFirm(`${f.firm_id}/costs`) }))} /> : <p className="muted">Nothing could be divided between firms this month.</p>}
+              {data.firms.some((f) => f.gross_paise > 0) ? <Ranks rows={data.firms.map((f) => ({ key: f.firm_id, name: f.name, parts: partsOf(f, data.categories), open: () => openFirm(`${f.firm_id}/costs`) }))} /> : <p className="muted">Nothing could be divided between firms this month.</p>}
               <Adds data={data} />
             </Panel>
           </div>
@@ -98,8 +99,8 @@ export function Costs({ openFirm }: { openFirm: (id: string) => void }) {
           columns={[
             { key: 'name', label: 'Firm', value: (f) => f.name, cell: (f) => (f.firm_id ? <button className="link" onClick={() => openFirm(`${f.firm_id}/costs`)}>{f.name}</button> : <span className="muted">{f.name}</span>) },
             ...categoryColumns<FirmRow>(data.categories.filter((c) => data.total.by[c.key])),
-            money<FirmRow>('gross', 'Cost', (f) => f.gross_paise),
-            money<FirmRow>('credit', 'Credits', (f) => f.credit_paise),
+            money<FirmRow>('gross', 'Cost', (f) => f.gross_paise, (f) => f.gross_cents),
+            money<FirmRow>('credit', 'Credits', (f) => f.credit_paise, (f) => f.credit_cents),
             money<FirmRow>('invoiced', 'Invoiced', (f) => f.invoiced_paise),
             money<FirmRow>('margin', 'Invoiced less cost', (f) => f.invoiced_paise - f.gross_paise),
           ]}
@@ -147,7 +148,7 @@ export function Costs({ openFirm }: { openFirm: (id: string) => void }) {
                 { key: 'work', label: 'Work', value: (r) => WORK[r.purpose] ?? plain(r.purpose), cell: (r) => WORK[r.purpose] ?? plain(r.purpose) },
                 { key: 'model', label: 'Model', value: (r) => r.model, cell: (r) => r.model || '—' },
                 ...([['calls', 'Calls'], ['failed', 'Failed'], ['unpriced', 'No price known'], ['tokens_in', 'Tokens in'], ['tokens_out', 'Tokens out']] as const).map(([key, label]) => ({ key, label, kind: 'number' as const, value: (r: Work) => r[key], cell: (r: Work) => count(r[key]), total: (all: Work[]) => count(all.reduce((n, r) => n + r[key], 0)) })),
-                money<Work>('cost', 'Cost', (r) => r.cost_paise),
+                money<Work>('cost', 'Cost', (r) => r.cost_paise, (r) => r.cost_paise / Number(data.rate)),
               ]}
               note="From list prices. A failed call, or one with no known price, shows as ₹0.00 here, but the provider may still charge for it."
             />

@@ -12,12 +12,13 @@ const STAFF = { ...OWNER, membership_id: 'm2', user_id: 'u2', email: 'staff@exam
 const ZERO = { requests: 0, errors: 0, cpu_ms: 0, db_ms: 0, db_queries: 0, bytes_in: 0, bytes_out: 0, jobs: 0, jobs_failed: 0, job_ms: 0, job_cpu_ms: 0, uploads: 0, edits: 0, deletes: 0, ai_calls: 0, ai_failed: 0, ai_tokens: 0, ai_cost_micro_usd: 0, storage_bytes: 0 }
 const USAGE = { ...ZERO, firm_id: 'f1', name: 'Sample Firm', billable_clients: 2, ai_cost_micro_usd: 1_500_000, requests: 1234 }
 
-const NONE = { gross_paise: 0, credit_paise: 0, net_paise: 0, by: {} }
+const NONE = { gross_paise: 0, credit_paise: 0, net_paise: 0, by: {}, gross_cents: 0, credit_cents: 0, net_cents: 0, by_cents: {} }
 
 function serve(path: string) {
   if (path === '/admin-api/me') return Promise.resolve({ email: 'op@example.test', id: 'me', role: 'owner' })
   if (path === '/admin-api/firms') return Promise.resolve({ firms: [FIRM] })
   if (path.startsWith('/admin-api/usage')) return Promise.resolve({ month: '2026-12', since: '2026-12-01', firms: [USAGE], days: [] })
+  if (path === '/admin-api/costs/credits') return Promise.resolve({ left: null, used: { cents: 0, paise: 0 }, daily: null, pace_month: '2026-11', until: null })
   if (path.startsWith('/admin-api/costs')) return Promise.resolve({ month: '2026-12', total: NONE, unsplit: NONE, invoiced_paise: 0, firms: [], lines: [], trend: [], categories: [] })
   if (path === '/admin-api/income') return Promise.resolve({ recurring_paise: 250_000, from_month: '2026-11', paying: 1, trials: 0, no_plan: 0, trials_ended: 0, trials_kept: 0, lost: 0 })
   if (path === '/admin-api/alerts') return Promise.resolve({ alerts: [] })

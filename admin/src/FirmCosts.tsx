@@ -5,7 +5,7 @@ import { money } from './money'
 import { DataTable } from './table'
 import { Figures, Problem, Section, useLoad } from './ui'
 import { MonthPicker, thisMonth } from './usage'
-import { rupees } from './words'
+import { dollars, rupees } from './words'
 
 interface Costs {
   total: Amounts
@@ -29,8 +29,8 @@ export function FirmCosts({ id, name }: { id: string; name: string }) {
         <>
           <Figures
             items={[
-              ['Cost', rupees(data.total.gross_paise), 'its share of every bill'],
-              ['Covered by credits', rupees(data.total.credit_paise)],
+              ['Cost', rupees(data.total.gross_paise), `${dollars(data.total.gross_cents)}, its share of every bill`],
+              ['Covered by credits', rupees(data.total.credit_paise), dollars(data.total.credit_cents)],
               ['Invoiced', rupees(data.invoiced_paise), 'for the month, before tax'],
               ['Invoiced less cost', rupees(data.invoiced_paise - data.total.gross_paise)],
             ]}
@@ -42,7 +42,7 @@ export function FirmCosts({ id, name }: { id: string; name: string }) {
           <CostTrend trend={data.trend} categories={data.categories} />
           <Section title="By client">
             <DataTable name={`${name} cost by client ${month}`} rows={data.clients} rowKey={(c) => c.client_id} start={{ key: 'gross', down: true }} empty="Nothing was spent on this firm’s clients this month."
-              columns={[{ key: 'name', label: 'Client', value: (c) => c.name, cell: (c) => c.name }, ...categoryColumns<Costs['clients'][number]>(used), money<Costs['clients'][number]>('gross', 'Cost', (c) => c.gross_paise)]} />
+              columns={[{ key: 'name', label: 'Client', value: (c) => c.name, cell: (c) => c.name }, ...categoryColumns<Costs['clients'][number]>(used), money<Costs['clients'][number]>('gross', 'Cost', (c) => c.gross_paise, (c) => c.gross_cents)]} />
           </Section>
           <Section title="Its share of each bill">
             <DataTable name={`${name} share of bills ${month}`} rows={data.lines} rowKey={(r) => r.id} start={{ key: 'share', down: true }} empty="It has no share in any bill this month."

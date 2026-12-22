@@ -317,3 +317,52 @@ def test_months_read_together_are_the_same_as_read_one_by_one(post, admin, firm,
     # The page asks a fixed number of questions, however many months it draws.
     with django_assert_max_num_queries(60):
         assert admin.get("/admin-api/costs?month=2026-11").status_code == 200
+
+
+def test_dollars_are_what_the_provider_wrote_whatever_the_rate(post, admin, aws, firm, clients):
+    used(clients[0], "cpu_ms", 3)
+    used(clients[2], "cpu_ms", 1)
+    aws["answer"] = ({"Amazon Elastic Compute Cloud - Compute": (Decimal("40"), Decimal("30"))}, False)
+    post("costs/aws", month="2026-11", rate="95")
+    assert bill(post, gross="900", split="none").status_code == 201  # rupees, so at the usual 90
+    page = admin.get("/admin-api/costs?month=2026-11").json()
+    assert (page["total"]["gross_cents"], page["total"]["credit_cents"], page["total"]["net_cents"]) == (5000, 3000, 2000)
+    assert sorted(f["gross_cents"] for f in page["firms"]) == [1000, 3000] and page["unsplit"]["gross_cents"] == 1000
+    assert page["total"]["by_cents"]["server"] == 5000 and page["trend"][-1]["gross_cents"] == 5000
+    assert admin.get(f"/admin-api/firms/{firm.pk}/costs?month=2026-11").json()["total"]["gross_cents"] == 3000
+
+
+def test_dollar_shares_add_up_to_the_dollar_total(post, admin, aws, clients):
+    for c in clients:
+        used(c, "cpu_ms", 1)
+    aws["answer"] = ({"Amazon Elastic Compute Cloud - Compute": (Decimal("10"), Decimal("10"))}, False)
+    post("costs/aws", month="2026-11")
+    page = admin.get("/admin-api/costs?month=2026-11").json()
+    assert sum(f["gross_cents"] for f in page["firms"]) == pytest.approx(page["total"]["gross_cents"], abs=0.01) == 1000
+
+
+def test_credits_left_and_how_long_they_last(post, admin, aws, monkeypatch):
+    monkeypatch.setattr(costs, "fetch_credits", lambda: Decimal("45.98"))
+    aws["answer"] = ({"Example Service": (Decimal("60"), Decimal("60"))}, False)
+    post("costs/aws", month="2026-11")
+    # Two days into a month say little, so November's $2 a day is the pace.
+    CostRunning.objects.create(month=datetime.date(2026, 12, 1), taken_at=timezone.make_aware(datetime.datetime(2026, 12, 2, 12)), services={"Example Service": ["3", "3"]})
+    monkeypatch.setattr(billing.timezone, "localdate", lambda value=None, *a: value.date() if value else TODAY)
+    said = admin.get("/admin-api/costs/credits").json()
+    assert said["left"] == {"cents": 4598, "paise": 413_820} and said["used"]["cents"] == 6300
+    assert said["daily"]["cents"] == 200 and said["pace_month"] == "2026-11" and said["until"] == "2027-01-13"
+    CostRunning.objects.update(taken_at=timezone.make_aware(datetime.datetime(2026, 12, 20, 12)), services={"Example Service": ["20", "20"]})
+    said = admin.get("/admin-api/costs/credits").json()
+    assert said["daily"]["cents"] == 100 and said["pace_month"] == "2026-12" and said["until"] == "2027-02-05"
+
+
+def test_credits_unknown_are_said_not_guessed(admin, monkeypatch):
+    import boto3
+    from botocore.exceptions import NoCredentialsError
+
+    def refuse(**_):
+        raise NoCredentialsError
+
+    monkeypatch.setattr(boto3, "Session", refuse)
+    said = admin.get("/admin-api/costs/credits")
+    assert said.status_code == 200 and said.json()["left"] is None and said.json()["until"] is None and said.json()["daily"] is None

@@ -58,6 +58,7 @@ urlpatterns = [
     path("admin-api/costs/bills", money.bills),
     path("admin-api/costs/bills/<uuid:line_id>/reverse", money.bill_reverse),
     path("admin-api/costs/aws", money.read_aws),
+    path("admin-api/costs/credits", money.aws_credits),
     path("admin-api/income", money.income),
     path("admin-api/health", money.health),
     path("admin-api/alerts", money.alerts),

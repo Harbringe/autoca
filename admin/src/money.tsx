@@ -1,7 +1,7 @@
 import type { InvoiceRow, PaymentRow } from './api'
 import type { Column } from './table'
 import { Tag } from './ui'
-import { day, rupees, type Tone } from './words'
+import { day, dollars, rupees, type Tone } from './words'
 
 export const STATES: Record<InvoiceRow['state'], [string, Tone]> = {
   due: ['Due', 'warn'],
@@ -22,8 +22,8 @@ export const modeName = (mode: string) => MODES.find(([key]) => key === mode)?.[
 export const monthName = (first: string | null) => (first ? new Date(`${first}T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) : 'One-off')
 export const State = ({ of }: { of: InvoiceRow['state'] }) => <Tag tone={STATES[of][1]}>{STATES[of][0]}</Tag>
 
-/** Rupees in a column that adds up at the foot. */
-export const money = <T,>(key: string, label: string, pick: (r: T) => number | null): Column<T> => ({
+/** Rupees in a column that adds up at the foot, with the dollars under them where the cost has them. */
+export const money = <T,>(key: string, label: string, pick: (r: T) => number | null, cents?: (r: T) => number): Column<T> => ({
   key,
   label,
   kind: 'number',
@@ -34,9 +34,12 @@ export const money = <T,>(key: string, label: string, pick: (r: T) => number | n
   },
   cell: (r) => {
     const paise = pick(r)
-    return paise === null ? '—' : rupees(paise)
+    return paise === null ? '—' : cents ? <>{rupees(paise)}<div className="cell-sub">{dollars(cents(r))}</div></> : rupees(paise)
   },
-  total: (rows) => rupees(rows.reduce((sum, r) => sum + (pick(r) ?? 0), 0)),
+  total: (rows) => {
+    const sum = rupees(rows.reduce((n, r) => n + (pick(r) ?? 0), 0))
+    return cents ? <>{sum}<div className="cell-sub">{dollars(rows.reduce((n, r) => n + cents(r), 0))}</div></> : sum
+  },
 })
 
 /** A credit note takes away from what was invoiced, so it counts as a minus in the column. */

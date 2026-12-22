@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { get, post } from './api'
-import { CostTrend, IncomeTrend, WhereItWent, type Overview } from './costing'
+import { CostTrend, Credits, IncomeTrend, WhereItWent, type Overview } from './costing'
 import { monthName } from './money'
 import { DataTable } from './table'
 import { Figures, Form, Page, Problem, Section, Tag, useLoad, useRun } from './ui'
 import { count, thisMonth } from './usage'
-import { rupees } from './words'
+import { dollars, rupees } from './words'
 
 export interface Alert {
   key: string
@@ -42,12 +42,13 @@ export function Home({ go }: { go: (path: string) => void }) {
       <Figures
         items={[
           ['Monthly income', i ? rupees(i.recurring_paise) : '…', i ? `from ${count(i.paying)} on a plan, by ${monthName(`${i.from_month}-01`)} work` : ''],
-          ['Cost this month', c ? rupees(c.total.gross_paise) : '…', c ? `so far. You pay ${rupees(c.total.net_paise)}` : ''],
+          ['Cost this month', c ? rupees(c.total.gross_paise) : '…', c ? `${dollars(c.total.gross_cents)} so far. You pay ${rupees(c.total.net_paise)}` : ''],
           ['On trial', i ? count(i.trials) : '…', i ? (i.trials_ended ? `${count(i.trials_kept)} of ${count(i.trials_ended)} ended trials stayed` : 'no trial has ended yet') : ''],
           ['No plan', i ? count(i.no_plan) : '…', 'in service, not charged'],
           ['Firms lost', i ? count(i.lost) : '…', 'disabled in the last year'],
         ]}
       />
+      <Credits />
       <Section title="Needs you">
         {closing && (
           <Form key={closing.key} title={`Put away: ${closing.title}${closing.firm_name ? `, ${closing.firm_name}` : ''}`} about="It comes back only if it happens again." reason submit="Put away" onCancel={() => setClosing(null)}

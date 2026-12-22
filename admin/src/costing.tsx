@@ -4,13 +4,19 @@ import { useState } from 'react'
 import { Columns, Split, type Group, type Part } from './charts'
 import { money, monthName } from './money'
 import { DataTable, type Column } from './table'
-import { Panel, Tag } from './ui'
+import { get } from './api'
+import { Figures, Panel, Tag, useLoad } from './ui'
+import { day, dollars, rupees } from './words'
 
 export interface Amounts {
   gross_paise: number
   credit_paise: number
   net_paise: number
   by: Record<string, number>
+  gross_cents: number
+  credit_cents: number
+  net_cents: number
+  by_cents: Record<string, number>
 }
 export type MonthCost = Amounts & { month: string; invoiced_paise: number }
 export interface Category {
@@ -57,7 +63,7 @@ export interface Overview {
   categories: Category[]
 }
 
-export const partsOf = (by: Record<string, number>, categories: Category[]): Part[] => categories.map((c) => ({ key: c.key, name: c.name, color: `var(--${c.key})`, paise: by[c.key] ?? 0 }))
+export const partsOf = (of: Amounts, categories: Category[]): Part[] => categories.map((c) => ({ key: c.key, name: c.name, color: `var(--${c.key})`, paise: of.by[c.key] ?? 0, cents: of.by_cents[c.key] ?? 0 }))
 
 const monthOf = (m: string) => monthName(`${m}-01`)
 const group = (m: MonthCost, parts: Part[]): Group => ({ key: m.month, short: new Date(`${m.month}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'short' }), long: monthOf(m.month), parts })
@@ -73,8 +79,8 @@ function Months({ title, name, trend, groups, side, columns, empty }: { title: s
 }
 
 export const CostTrend = ({ trend, categories }: { trend: MonthCost[]; categories: Category[] }) => (
-  <Months title="Cost each month" name="Cost by month" trend={trend} groups={trend.map((m) => group(m, partsOf(m.by, categories)))} empty="No costs in these twelve months."
-    columns={[...categoryColumns<MonthCost>(categories), money('gross', 'Cost', (m) => m.gross_paise), money('credit', 'Credits', (m) => m.credit_paise), money('net', 'You pay', (m) => m.net_paise)]} />
+  <Months title="Cost each month" name="Cost by month" trend={trend} groups={trend.map((m) => group(m, partsOf(m, categories)))} empty="No costs in these twelve months."
+    columns={[...categoryColumns<MonthCost>(categories), money('gross', 'Cost', (m) => m.gross_paise, (m) => m.gross_cents), money('credit', 'Credits', (m) => m.credit_paise, (m) => m.credit_cents), money('net', 'You pay', (m) => m.net_paise, (m) => m.net_cents)]} />
 )
 
 export const IncomeTrend = ({ trend }: { trend: MonthCost[] }) => (
@@ -85,11 +91,39 @@ export const IncomeTrend = ({ trend }: { trend: MonthCost[] }) => (
 
 export const WhereItWent = ({ total, categories, title = 'Where the money went' }: { total: Amounts; categories: Category[]; title?: string }) => (
   <Panel title={title}>
-    <Split parts={partsOf(total.by, categories)} empty="No costs recorded for this month yet." />
+    <Split parts={partsOf(total, categories)} empty="No costs recorded for this month yet." />
   </Panel>
 )
 
 export const categoryColumns = <T extends Amounts>(categories: Category[]): Column<T>[] => categories.map((c) => money<T>(c.key, c.name, (r) => r.by[c.key] ?? 0))
+
+interface Both {
+  cents: number
+  paise: number
+}
+export interface CreditsLeft {
+  left: Both | null
+  used: Both
+  daily: Both | null
+  pace_month: string
+  until: string | null
+}
+
+/** What is left of the AWS credits. Asked of AWS on its own, so the page never waits for it. */
+export function Credits({ turn = 0 }: { turn?: number }) {
+  const { data, error } = useLoad(() => get<CreditsLeft>('/admin-api/costs/credits'), `credits${turn}`)
+  const waiting = error ? '—' : '…'
+  return (
+    <Figures
+      items={[
+        ['AWS credits left', data?.left ? rupees(data.left.paise) : data ? '—' : waiting, data?.left ? dollars(data.left.cents) : data || error ? 'AWS did not say' : ''],
+        ['Credits used', data ? rupees(data.used.paise) : waiting, data ? `${dollars(data.used.cents)} in the AWS bills read in` : ''],
+        ['Credits used a day', data ? (data.daily ? rupees(data.daily.paise) : '—') : waiting, data ? (data.daily ? `${dollars(data.daily.cents)}, from ${monthOf(data.pace_month)}` : 'read the AWS bill to see') : ''],
+        ['Credits would last until', data ? day(data.until) : waiting, data?.until ? 'at that pace, if none expire sooner' : ''],
+      ]}
+    />
+  )
+}
 
 const KINDS = { billed: ['Billed', 'good'], running: ['So far', 'info'], estimated: ['Estimated', 'warn'] } as const
 export const KindTag = ({ kind }: { kind: Line['kind'] }) => <Tag tone={KINDS[kind][1]}>{KINDS[kind][0]}</Tag>

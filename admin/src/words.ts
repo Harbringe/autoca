@@ -75,11 +75,13 @@ const at = (iso: string) => new Date(iso)
 export const when = (iso: string | null) => (iso ? at(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
 export const day = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 
-/** Paise to rupees, with Indian grouping. Two decimals always, so a column lines up. */
 /** For an axis, where there is no room for paise. */
 export const shortRupees = (paise: number) => {
   const n = Math.abs(paise) / 100
   const cut = (v: number, unit: string) => `₹${Number(v.toFixed(v < 10 ? 1 : 0))}${unit}`
   return `${paise < 0 ? '−' : ''}${n >= 1e7 ? cut(n / 1e7, ' Cr') : n >= 1e5 ? cut(n / 1e5, ' L') : n >= 1000 ? cut(n / 1000, 'k') : cut(n, '')}`
 }
+/** US cents to dollars. A cost under a cent says so instead of $0.00. */
+export const dollars = (cents: number) => (cents !== 0 && Math.abs(cents) < 1 ? 'under $0.01' : `${cents < 0 ? '−' : ''}$${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+/** Paise to rupees, with Indian grouping. Two decimals always, so a column lines up. */
 export const rupees = (paise: number) => `${paise < 0 ? '−' : ''}₹${(Math.abs(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

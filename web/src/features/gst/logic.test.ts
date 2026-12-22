@@ -52,6 +52,7 @@ const row = (over: Partial<GstRow> = {}): GstRow => ({
   book: inv(),
   portal: inv(),
   decision: null,
+  edits: [],
   ...over,
 })
 

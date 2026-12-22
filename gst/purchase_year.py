@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
-from gst import filing, matching, services
+from gst import corrections, filing, matching, report, services
 from gst.books import rows_from_books
 from gst.matching import TAX_HEADS, TOLERANCE_PAISE, MatchKind, Section
 from gst.models import (
@@ -214,7 +214,13 @@ def _names(months: list[str]) -> str:
 def _decisions(periods: list[_Period]) -> dict[str, ReconDecision]:
     """The latest decision on each invoice in any of the year's runs."""
     made = ReconDecision.objects.filter(run__in=[p.run for p in periods if p.run]).exclude(match_key="").exclude(kind=DecisionKind.NOTE)
-    return {d.match_key: d for d in made.order_by("created_at", "id")}
+    latest: dict[str, ReconDecision] = {}
+    for d in made.order_by("created_at", "id"):
+        if d.kind == DecisionKind.EDIT:
+            latest.pop(d.match_key, None)
+        else:
+            latest[d.match_key] = d
+    return latest
 
 
 def _status(match: matching.Match, book, portal, decision, book_period: _Period | None, portal_month: str, fetched: set[str]) -> str:
@@ -274,6 +280,17 @@ def _remark(status: str, match, book, portal, decision, periods: list[_Period], 
     return " ".join(s for s in said if s)
 
 
+def _ways(reg: GstRegistration, open_rows: list, periods: list[_Period], uploaded) -> None:
+    """Put on each open line how the books' side of it is corrected, with both sides' figures to do it from."""
+    bills = corrections.bills_of(reg.client, [book for _line, _p, book, _theirs in open_rows if book is not None])
+    for line, period, book, theirs in open_rows:
+        if book is None and theirs.invoice_date:
+            # A bill missing from the books goes into the month it is dated in, not the month it was reported in.
+            period = next((p for p in periods if not p.after_year and p.covers[0] <= theirs.invoice_date < p.covers[1]), period)
+        way = corrections.way(book, theirs, bills, uploaded=period.month in uploaded, run=period.run)
+        line["edit"] = way and {**way, "book": report.invoice_dict(book), "portal": report.invoice_dict(theirs)}
+
+
 def year_view(reg: GstRegistration, start: int) -> dict:
     """The year beginning in April ``start``: each return period's totals, every status's totals, and the documents."""
     first, after = datetime.date(start, 4, 1), datetime.date(start + 1, 4, 1)
@@ -296,7 +313,7 @@ def year_view(reg: GstRegistration, start: int) -> dict:
     decisions = _decisions(periods)
     at = {p.month: i for i, p in enumerate(periods)}
 
-    lines = []
+    lines, open_rows = [], []
 
     def add(match, book_ref, portal_ref, status=None):
         book_month, book = booked.get(book_ref, (None, None))
@@ -328,13 +345,17 @@ def year_view(reg: GstRegistration, start: int) -> dict:
             "remark": _remark(status, match, book, theirs, decision, periods, fetched, at[month]),
             "run": str(run.pk) if run else None,
             "month": month,
+            "edit": None,
         })
+        if status in OPEN:
+            open_rows.append((lines[-1], period, book, theirs))
 
     for match in result.matches:
         add(match, match.book and match.book.ref, match.portal and match.portal.ref)
     for ref, (_month, row) in reported.items():
         if row.pk in previous:
             add(None, None, ref, PREVIOUS_YEAR)
+    _ways(reg, open_rows, periods, uploaded)
     lines.sort(key=lambda x: (STATUSES.index(x["status"]), x["supplier"].casefold(), x["month"], x["number"]))
 
     rows = []

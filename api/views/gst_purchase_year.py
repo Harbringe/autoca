@@ -7,7 +7,14 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from api.throttles import enforce
-from api.views.gst import _ERRORS, _RULE, _FilingBase, _responses
+from api.views.gst import (
+    _ERRORS,
+    _RULE,
+    CorrectionWaySerializer,
+    ReportInvoiceSerializer,
+    _FilingBase,
+    _responses,
+)
 from api.views.gst_sales import _FY, _XLSX, FySerializer, SalesTotalSerializer, _xlsx
 from gst import purchase_year, purchase_year_workbook
 
@@ -38,6 +45,11 @@ class PurchaseYearTotalSerializer(serializers.Serializer):
     portal_tax = serializers.IntegerField()
 
 
+class PurchaseYearEditSerializer(CorrectionWaySerializer):
+    book = ReportInvoiceSerializer(allow_null=True)
+    portal = ReportInvoiceSerializer(allow_null=True)
+
+
 class PurchaseYearLineSerializer(serializers.Serializer):
     """One document; amounts in paise, a credit note's negative."""
 
@@ -59,6 +71,7 @@ class PurchaseYearLineSerializer(serializers.Serializer):
     portal_tax = serializers.IntegerField(allow_null=True)
     remark = serializers.CharField(allow_blank=True)
     run = serializers.UUIDField(allow_null=True, help_text="The monthly reconciliation to open for it.")
+    edit = PurchaseYearEditSerializer(allow_null=True, help_text="For an open difference: how the books' side is corrected, with both sides' figures.")
 
 
 class PurchaseYearRegistrationSerializer(serializers.Serializer):

@@ -13,9 +13,12 @@ import { prefillOfBill } from './prefill'
 vi.mock('@/api/client', () => ({ raw: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ me: { permissions: [] }, can: () => true }) }))
 const navigate = vi.fn()
+/** What the page before left in the browser's history for this one. */
+let historyState: object = {}
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => navigate,
+  useRouterState: ({ select }: { select: (s: object) => unknown }) => select({ location: { state: historyState } }),
   Link: ({ children, ...rest }: { children: React.ReactNode }) => <a {...(rest as object)}>{children}</a>,
 }))
 
@@ -92,6 +95,7 @@ function renderIt(props: Partial<React.ComponentProps<typeof ExpensePage>> = {},
 
 beforeEach(() => {
   navigate.mockReset()
+  historyState = {}
   vi.mocked(raw.post).mockReset()
   vi.mocked(raw.get).mockImplementation(async () => ({ pages: 1, filename: 'lunch.jpeg' }))
 })
@@ -357,6 +361,19 @@ describe('one purchase or sale on its own page', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { clientId: 'c1', itemId: 'r7' }, search: { as: 'reading' }, replace: true })))
     const form = vi.mocked(raw.post).mock.calls[0]![1] as FormData
     expect(form.get('book')).toBe('false')
+  })
+
+  it('opened from a GST difference, is filled in from the portal and keeps the way back when a receipt is added', async () => {
+    historyState = { billFromGst: { kind: 'PURCHASE', name: 'New Mills', gstin: '27AAAPL1234C1ZE', own: '', reference: 'KP-95', date: '2025-06-14', taxable: 3000000, igst: 0, cgst: 270000, sgst: 270000, cess: 0 } }
+    vi.mocked(raw.post).mockResolvedValue({ ...READING, id: 'r7' })
+    renderIt({ as: 'new', itemId: 'new', kind: 'PURCHASE', back: 'run=g1', run: 'g1' }, [])
+
+    expect(await screen.findByDisplayValue('KP-95')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('New Mills')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('30000.00')).toBeInTheDocument()
+    expect(screen.getByText('GST reconciliation')).toBeInTheDocument()
+    await userEvent.upload(screen.getByLabelText('Choose a receipt'), new File(['x'], 'bill.pdf', { type: 'application/pdf' }))
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { as: 'reading', back: 'run=g1', run: 'g1' } })))
   })
 
   it('shows a booked bill with what is on the books and a Save changes button', async () => {

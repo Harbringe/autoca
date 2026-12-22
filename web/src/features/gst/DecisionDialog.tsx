@@ -49,6 +49,7 @@ export function DecisionDialog({
   busy,
   onDecide,
   onClose,
+  edit,
 }: {
   group: GstGroup
   row: GstRow
@@ -58,6 +59,8 @@ export function DecisionDialog({
   /** Rejects with the server's error; the dialog shows it and stays open. */
   onDecide: (kind: GstDecisionKind, note: string) => Promise<unknown>
   onClose: () => void
+  /** Correcting the books' side; no label where it is not offered, with why when there is a reason to give. */
+  edit?: { label: string; why?: string; start: () => void }
 }) {
   const ref = invoiceOf(row)
   const options = allowedDecisions(group.kind, row)
@@ -165,6 +168,22 @@ export function DecisionDialog({
             <>
               <dt className="text-muted-foreground">Books minus GSTR-2B</dt>
               <dd>{[differenceWords(diff.taxable) && `Taxable: ${differenceWords(diff.taxable)}`, differenceWords(diff.tax) && `Tax: ${differenceWords(diff.tax)}`].filter(Boolean).join('. ')}</dd>
+            </>
+          )}
+          {row.edits.length > 0 && (
+            <>
+              <dt className="text-muted-foreground">Corrected</dt>
+              <dd className="grid gap-1">
+                {row.edits.map((e) => (
+                  <span key={e.at}>{e.note} <span className="num text-muted-foreground">{formatDateTime(e.at)}</span></span>
+                ))}
+              </dd>
+            </>
+          )}
+          {edit && (edit.label || edit.why) && (
+            <>
+              <dt className="text-muted-foreground">Our side wrong?</dt>
+              <dd>{edit.label ? <Button size="sm" variant="secondary" onClick={edit.start}>{edit.label}</Button> : edit.why}</dd>
             </>
           )}
           <dt className="text-muted-foreground">Decision so far</dt>

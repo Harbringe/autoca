@@ -105,6 +105,12 @@ def test_a_return_filed_elsewhere_is_compared_invoice_by_invoice(api, client_rec
     assert "table 9A of a later GSTR-1, by 30-11-2026" in line(got, "Invoice S-2")["action"]
     assert line(got, "Invoice S-4")["action"].startswith("Add it, with its own date, to a later GSTR-1")
     assert line(got, "Invoice S-1")["party"] == "Mehta Stores" and got["undecided"] == 6
+    # Each difference says how the books are corrected: the sale's own bill, or a new one for a sale they do not have.
+    ways = {x["what"]: x["edit"] and x["edit"]["how"] for x in got["lines"] if x["group"] == "document"}
+    assert ways == {
+        "Invoice S-1": None, "Invoice S-2": "bill", "Invoice S-3": "bill", "Invoice S-4": "bill", "Invoice INV/007": "bill", "Invoice S-9": "bill", "Invoice X-1": "new_bill",
+    }
+    assert api.get(f"{base(client_record)}/bills/{line(got, 'Invoice S-2')['edit']['id']}/").json()["reference"] == "S-2"
     assert got["totals"]["ours"] == {"taxable": 54_000_00, "tax": 9_720_00} and got["totals"]["gstr1"] == {"taxable": 50_000_00, "tax": 9_000_00}
     with firm_context(client_record.firm_id):
         assert not GstReturnFiling.objects.exists()  # reading records no filing

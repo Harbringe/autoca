@@ -5,6 +5,7 @@
 
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { raw } from '@/api/client'
+import type { components } from '@/api/schema'
 import type { GstReport, GstRegistration, GstRun, GstinCheck, Page } from '@/api/types'
 import { V1 } from './clients'
 
@@ -102,6 +103,17 @@ export function useGstActions(clientId: string) {
       mutationFn: ({ runId, ...body }: { runId: string; match: string; kind: string; note: string }) =>
         raw.post<GstReport>(`${base(clientId)}/runs/${runId}/decisions/`, body),
       onSuccess: keep,
+    }),
+    /** Correct a bill of the uploaded register (`rowId`), or add one it left out. Answers with the run matched again. */
+    changeRow: useMutation({
+      mutationFn: ({ runId, rowId, body }: { runId: string; rowId: string | null; body: components['schemas']['RegisterRowRequest'] & { credit_note?: boolean } }) => {
+        const url = `${base(clientId)}/runs/${runId}/register-rows/`
+        return rowId ? raw.put<GstReport>(`${url}${rowId}/`, body) : raw.post<GstReport>(url, body)
+      },
+      onSuccess: (report) => {
+        void queryClient.invalidateQueries({ queryKey: ['client', clientId, 'gst', 'purchase-year'] })
+        return keep(report)
+      },
     }),
     signOff: useMutation({
       mutationFn: (runId: string) => raw.post<GstReport>(`${base(clientId)}/runs/${runId}/sign-off/`),

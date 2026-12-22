@@ -25,6 +25,8 @@ import { mayFinalise, periodName } from './logic'
 import { Gstr1aCard } from './Gstr1aCard'
 import { SignIn } from './PortalFetch'
 import { DECISION, periodLabel, STATUS_LABEL, STATUS_TONE, taxOf, type SalesStatus } from './sales'
+import { fromSale } from './billFromGst'
+import { useCorrectBill } from './Correct'
 import { SalesDecision } from './SalesDecision'
 
 type Gstr3bRow = SalesRecon['gstr3b'][number]
@@ -38,6 +40,7 @@ export function SalesPeriod({ clientId, registration, month }: { clientId: strin
   const [status, setStatus] = useState<SalesStatus | 'all'>('all')
   const [deciding, setDeciding] = useState<string | null>(null)
   const [signing, setSigning] = useState(false)
+  const correct = useCorrectBill(clientId)
   const [signingIn, setSigningIn] = useState(false)
   const [error, setError] = useState('')
   usePageTitle(`Sales reconciliation, ${periodName(month)}`)
@@ -108,6 +111,7 @@ export function SalesPeriod({ clientId, registration, month }: { clientId: strin
   const of = (group: SalesLine['group']) => data.lines.filter((l) => l.group === group)
   const documents = of('document')
   const line = data.lines.find((l) => l.id === deciding)
+  const startEdit = (l: SalesLine) => l.edit && correct.openBill(l.edit, fromSale((l.portal ?? l.ours)!, l.party, l.what.startsWith('Credit note'), data.registration.gstin))
 
   async function exportXlsx() {
     try {
@@ -179,7 +183,7 @@ export function SalesPeriod({ clientId, registration, month }: { clientId: strin
             </button>
           ))}
         </div>
-        <Lines id="gst-sales-lines" caption="Invoices and notes" rows={documents.filter((l) => status === 'all' || l.status === status)} ours={ours} canPrepare={canPrepare} onOpen={setDeciding} resetKey={status} empty="No invoices or notes in this period." />
+        <Lines id="gst-sales-lines" caption="Invoices and notes" rows={documents.filter((l) => status === 'all' || l.status === status)} ours={ours} canPrepare={canPrepare} editLabel={(l) => correct.label(l.edit)} onEdit={startEdit} onOpen={setDeciding} resetKey={status} empty="No invoices or notes in this period." />
       </section>
 
       {of('total').length > 0 && (
@@ -203,7 +207,7 @@ export function SalesPeriod({ clientId, registration, month }: { clientId: strin
 
       {line && (
         <SalesDecision
-          key={line.id} line={line} ours={line.group === 'gstr3b' ? 'By the GSTR-1' : ours} theirs={line.group === 'gstr3b' ? 'GSTR-3B' : 'Portal'} canDecide={canPrepare} busy={actions.decide.isPending}
+          key={line.id} line={line} ours={line.group === 'gstr3b' ? 'By the GSTR-1' : ours} theirs={line.group === 'gstr3b' ? 'GSTR-3B' : 'Portal'} canDecide={canPrepare} busy={actions.decide.isPending} editLabel={correct.label(line.edit)} onEdit={() => startEdit(line)}
           onDecide={(kind, note) => actions.decide.mutateAsync({ month, line: line.id, kind, note })} onClose={() => setDeciding(null)}
         />
       )}
@@ -234,13 +238,15 @@ function Side({ side }: { side: SalesLine['ours'] }) {
   )
 }
 
-function Lines({ id, caption, rows, ours, theirs = 'Portal', canPrepare, onOpen, resetKey, empty }: {
+function Lines({ id, caption, rows, ours, theirs = 'Portal', canPrepare, editLabel, onEdit, onOpen, resetKey, empty }: {
   id: string
   caption: string
   rows: SalesLine[]
   ours: string
   theirs?: string
   canPrepare: boolean
+  editLabel?: (l: SalesLine) => string
+  onEdit?: (l: SalesLine) => void
   onOpen: (id: string) => void
   resetKey?: string
   empty?: string
@@ -262,6 +268,11 @@ function Lines({ id, caption, rows, ours, theirs = 'Portal', canPrepare, onOpen,
           ) : (
             <Badge tone="attention">To decide</Badge>
           ))}
+          {editLabel?.(l) && (
+            <Button size="sm" variant="secondary" aria-label={`${editLabel(l)}: ${l.what}`} onClick={(e) => { e.stopPropagation(); onEdit?.(l) }}>
+              {editLabel(l)}
+            </Button>
+          )}
         </span>
       ),
     },

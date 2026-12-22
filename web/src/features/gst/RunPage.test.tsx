@@ -17,7 +17,7 @@ vi.mock('@/lib/title', () => ({ usePageTitle: () => {} }))
 const line = (over: Partial<GstLine>): GstLine => ({
   match: 'm1', status: 'Matched', note: false, supplier: 'North Textiles', supplier_key: 'NORTH TEXTILES', gstin: '27AAAPL1234C1ZE', number: '402',
   portal_date: '2026-08-03', books_date: '2026-08-03', portal_taxable_paise: 100000, portal_tax_paise: 5000, books_taxable_paise: 100000, books_tax_paise: 5000,
-  remarks: '', source: 'Purchase register', portal_rcm: false, decision: null, needs_decision: false, ...over,
+  remarks: '', source: 'Purchase register', portal_rcm: false, decision: null, needs_decision: false, edit: null, ...over,
 })
 
 const LINES = [

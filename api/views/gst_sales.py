@@ -10,7 +10,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from api.throttles import enforce
-from api.views.gst import _ERRORS, _RULE, _FilingBase, _responses
+from api.views.gst import _ERRORS, _RULE, CorrectionWaySerializer, _FilingBase, _responses
 from gst import gstr1_return, sales_recon, sales_workbook
 from gst.models import SalesDecisionKind
 
@@ -50,6 +50,7 @@ class SalesLineSerializer(serializers.Serializer):
     differences = serializers.ListField(child=serializers.CharField())
     cause = serializers.CharField(allow_blank=True)
     action = serializers.CharField(allow_blank=True)
+    edit = CorrectionWaySerializer(allow_null=True, help_text="How our side is corrected: the sale's own bill, or a new one.")
     kinds = serializers.ListField(child=serializers.ChoiceField(choices=_KINDS), help_text="The decisions that apply.")
     decision = SalesDecisionSerializer(allow_null=True)
     decision_stale = serializers.BooleanField(help_text="It was decided before, but the figures have changed since.")

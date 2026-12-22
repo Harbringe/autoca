@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from '@/lib/toast'
 import { isApiError, messageOf } from '@/api/errors'
 import { gstRegistrations, gstRuns, useGstActions } from '@/api/queries/gst'
@@ -46,8 +46,32 @@ const FILING_OPTIONS = (Object.keys(FILING_LABEL) as GstRegistration['filing_fre
   </option>
 ))
 
-export function ClientGst({ clientId, runId, sales, purchases, registration }: { clientId: string; runId?: string; sales?: string; purchases?: 'year'; registration?: string }) {
+/** After a bill was corrected in the books: the reconciliation it came from takes its register from the books again and matches. */
+function useRefreshed(clientId: string, refresh?: string) {
+  const navigate = useNavigate()
+  const { fromBooks, match } = useGstActions(clientId)
+  const done = useRef('')
+  useEffect(() => {
+    // Forgotten only once the address has let go of it, so one correction is never brought up to date twice.
+    if (!refresh) done.current = ''
+    if (!refresh || done.current === refresh) return
+    done.current = refresh
+    void (async () => {
+      try {
+        const { run } = await fromBooks.mutateAsync(refresh)
+        if (run.has_portal) await match.mutateAsync(refresh)
+        toast.success('Matched again with the corrected bill')
+      } catch (e) {
+        toast.error(`The bill is saved, but the reconciliation was not brought up to date. ${messageOf(e)}`)
+      }
+      void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId } as never, replace: true, search: ((prev: Record<string, unknown>) => ({ ...prev, refresh: undefined })) as never })
+    })()
+  }, [clientId, refresh, fromBooks, match, navigate])
+}
+
+export function ClientGst({ clientId, runId, sales, purchases, registration, refresh }: { clientId: string; runId?: string; sales?: string; purchases?: 'year'; registration?: string; refresh?: string }) {
   usePageTitle('GST reconciliation')
+  useRefreshed(clientId, refresh)
   if (runId) return <RunPage clientId={clientId} runId={runId} />
   if (sales && sales !== 'year' && registration) return <SalesPeriod key={`${registration}/${sales}`} clientId={clientId} registration={registration} month={sales} />
   const tab = (name: string, search: object, on: boolean) => (

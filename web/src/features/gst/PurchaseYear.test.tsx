@@ -21,7 +21,7 @@ const sum = (tax: number) => ({ taxable: tax * 10, tax })
 const period = (month: string, over: object = {}) => ({ month, covers: [month], after_year: false, ready: true, fetched: false, signed_off: false, run: null, source: 'books', books: sum(18000), portal: null, timing: 0, open: 0, ...over })
 const line = (over: object) => ({
   id: '1', status: 'not_in_2b', open: true, supplier: 'Mehta Stores', gstin: '24AAACS1234A1Z8', number: 'INV-9', note: false, month: '2025-06', books_month: '2025-06', portal_month: null, books_date: '2025-06-10', portal_date: null,
-  books_taxable: 100000, books_tax: 18000, portal_taxable: null, portal_tax: null, remark: 'Not in any GSTR-2B yet.', run: 'run1', ...over,
+  books_taxable: 100000, books_tax: 18000, portal_taxable: null, portal_tax: null, remark: 'Not in any GSTR-2B yet.', run: 'run1', edit: null, ...over,
 })
 const total = (status: string, label: string, open: boolean, count: number) => ({ status, label, open, count, books_tax: 0, portal_tax: 0 })
 const year = (periods: object[], over: object = {}) => ({ start: 2025, registration: { id: 'r1', gstin: REG.gstin }, periods, missing: [], last_month: '2026-10', unassigned: 0, totals: [], lines: [], ...over })

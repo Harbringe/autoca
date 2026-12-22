@@ -25,7 +25,7 @@ const period = (month: string, over: object = {}) => ({
 const side = (taxable: number, over: object = {}) => ({ taxable, igst: taxable * 0.18, cgst: 0, sgst: 0, cess: 0, gstin: '24AAACS1234A1Z8', date: '2025-10-05', ...over })
 const line = (over: object) => ({
   id: 'l1', group: 'document', what: 'Invoice S-1', party: 'Mehta Stores', status: 'differs', ours: side(1000000), portal: side(900000), differences: ['Taxable value: 9,000.00 on the portal, 10,000.00 in the books.'],
-  cause: '', action: 'Amend it.', kinds: ['amend', 'fix_books', 'accept'], decision: null, decision_stale: false, remark: '', needs_decision: true, ...over,
+  cause: '', action: 'Amend it.', kinds: ['amend', 'fix_books', 'accept'], edit: null, decision: null, decision_stale: false, remark: '', needs_decision: true, ...over,
 })
 const report = (over: object = {}) => ({
   month: '2025-10', registration: { id: 'r1', gstin: REG.gstin }, fetched: true, source: 'books', covers: ['2025-10'], filed: { ack_num: 'AA1', filed_on: '2025-11-11' }, filed_3b: null, gstr3b_unread: false, iff: [],

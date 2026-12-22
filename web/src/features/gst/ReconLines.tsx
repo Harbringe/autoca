@@ -27,6 +27,8 @@ export function ReconLines({
   report,
   canPrepare,
   onOpen,
+  editLabel,
+  onEdit,
   onRemark,
   table4,
 }: {
@@ -34,6 +36,9 @@ export function ReconLines({
   canPrepare: boolean
   /** Open a line's decision dialog. */
   onOpen: (match: string) => void
+  /** What the button that corrects the books' side says; blank for none. */
+  editLabel: (line: GstLine) => string
+  onEdit: (match: string) => void
   onRemark: (match: string, note: string) => Promise<unknown>
   /** The GSTR-3B table, shown under the summary. */
   table4: ReactNode
@@ -46,7 +51,7 @@ export function ReconLines({
     lines.length === 0 ? (
       <Empty>Nothing with this status.</Empty>
     ) : (
-      <LineTable lines={lines} resetKey={status} label={label} noun={noun} canPrepare={canPrepare} onOpen={onOpen} onRemark={onRemark} />
+      <LineTable lines={lines} resetKey={status} label={label} noun={noun} canPrepare={canPrepare} onOpen={onOpen} editLabel={editLabel} onEdit={onEdit} onRemark={onRemark} />
     )
 
   return (
@@ -229,6 +234,8 @@ function LineTable({
   noun,
   canPrepare,
   onOpen,
+  editLabel,
+  onEdit,
   onRemark,
 }: {
   lines: GstLine[]
@@ -237,6 +244,9 @@ function LineTable({
   noun: string
   canPrepare: boolean
   onOpen: (match: string) => void
+  /** What the button that corrects the books' side says; blank for none. */
+  editLabel: (line: GstLine) => string
+  onEdit: (match: string) => void
   onRemark: (match: string, note: string) => Promise<unknown>
 }) {
   const dates = (l: GstLine) => {
@@ -270,6 +280,11 @@ function LineTable({
           ) : l.decision ? (
             <Badge tone="done">{DECISION_BADGE[l.decision as keyof typeof DECISION_BADGE]}</Badge>
           ) : null}
+          {l.status !== 'Matched' && editLabel(l) && (
+            <Button size="sm" variant="secondary" aria-label={`${editLabel(l)}: ${l.number}`} onClick={(e) => { e.stopPropagation(); onEdit(l.match) }}>
+              {editLabel(l)}
+            </Button>
+          )}
         </span>
       ),
     },

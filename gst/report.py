@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import datetime
 
-from gst import lines, services
+from gst import corrections, lines, services
 from gst.matching import TAX_HEADS, ItcStatus, MatchKind, Section
 from gst.models import DecisionKind, ReconRun
 
@@ -45,7 +45,7 @@ GROUP_TITLES = {
 }
 
 
-def _row(inv) -> dict | None:
+def invoice_dict(inv) -> dict | None:
     if inv is None:
         return None
     return {
@@ -65,6 +65,7 @@ def _row(inv) -> dict | None:
 
 def run_report(run: ReconRun) -> dict:
     standings = services.standings(run)
+    edits = corrections.by_document(run)
     groups = []
     for kind in GROUP_ORDER:
         items = [s for s in standings if s.match.kind == kind.value]
@@ -85,8 +86,8 @@ def run_report(run: ReconRun) -> dict:
                         "action": s.match.action,
                         "timing": s.match.timing,
                         "differences": s.match.differences,
-                        "book": _row(s.match.register_invoice),
-                        "portal": _row(s.match.portal_invoice),
+                        "book": invoice_dict(s.match.register_invoice),
+                        "portal": invoice_dict(s.match.portal_invoice),
                         "decision": None
                         if s.decision is None
                         else {
@@ -94,6 +95,7 @@ def run_report(run: ReconRun) -> dict:
                             "note": s.decision.note,
                             "at": s.decision.created_at.isoformat(),
                         },
+                        "edits": edits.get(services.decision_key(s.match), []),
                     }
                     for s in items
                 ],

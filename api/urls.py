@@ -614,6 +614,8 @@ urlpatterns = [
         RunViewSet.as_view({"post": "register_from_books"}),
         name="gst-run-register-from-books",
     ),
+    path("clients/<uuid:client_id>/gst/runs/<uuid:pk>/register-rows/", RunViewSet.as_view({"post": "add_row"}), name="gst-run-row-add"),
+    path("clients/<uuid:client_id>/gst/runs/<uuid:pk>/register-rows/<uuid:row_id>/", RunViewSet.as_view({"put": "change_row"}), name="gst-run-row"),
     path(
         "clients/<uuid:client_id>/gst/runs/<uuid:pk>/portal/",
         RunViewSet.as_view({"post": "portal"}),

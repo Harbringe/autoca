@@ -785,6 +785,7 @@ def report(reg: GstRegistration, month: str, periods: _Periods | None = None) ->
     body = json.loads(decrypt_text_for_firm(bytes(row.signed_enc), reg.firm_id, PURPOSE)) if signed else live
     if not signed:
         _decided(row, body["lines"])
+    _ways(reg, body["lines"], live["source"], signed)
     counts: dict[str, int] = defaultdict(int)
     for line in body["lines"]:
         if line["group"] != "info":
@@ -796,6 +797,33 @@ def report(reg: GstRegistration, month: str, periods: _Periods | None = None) ->
         # After sign-off: whether our side is still what was signed.
         "changed_since_sign_off": signed and _our_side(live["lines"]) != _our_side(body["lines"]),
     }
+
+
+def _ways(reg: GstRegistration, lines: list[dict], source: str, signed: bool) -> None:
+    """Put on each line how our side of it is corrected: the sale's own bill, a new bill for one the books do not have, or None."""
+    from gst.corrections import BILL, NEW_BILL
+
+    for line in lines:
+        line["edit"] = None
+    if signed or source != "books":
+        return
+    open_lines = [x for x in lines if x["group"] == "document" and x["status"] not in (MATCHED, AMENDED)]
+    kinds = {"Invoice": BillKind.SALES, "Debit note": BillKind.SALES, "Credit note": BillKind.CREDIT_NOTE}
+    numbers = {(x["ours"] or x["portal"])["number"] for x in open_lines}
+    found = defaultdict(list)
+    for pk, kind, number, date in Bill.objects.filter(
+        firm_id=reg.firm_id, client=reg.client, reference__in=numbers, kind__in=set(kinds.values())
+    ).values_list("pk", "kind", "reference", "bill_date"):
+        found[(kind, number)].append((pk, date.isoformat()))
+    for line in open_lines:
+        doc = line["ours"] or line["portal"]
+        fits = found.get((kinds.get(doc["kind"]), doc["number"]), [])
+        if len(fits) > 1:
+            fits = [f for f in fits if f[1] == doc["date"]]
+        if len(fits) == 1:
+            line["edit"] = {"how": BILL, "id": str(fits[0][0]), "run": None}
+        elif not fits and line["status"] == PORTAL_ONLY:
+            line["edit"] = {"how": NEW_BILL, "id": None, "run": None}
 
 
 def _our_side(lines: list[dict]) -> list[str]:

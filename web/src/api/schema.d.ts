@@ -2948,6 +2948,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/gst/runs/{id}/register-rows/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a bill to the uploaded register
+         * @description For a bill in GSTR-2B that the uploaded register left out. Matches again. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_runs_register_rows_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/runs/{id}/register-rows/{row_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct a bill in the uploaded register
+         * @description Changes one row of the register uploaded to this run, writes down what it was, and matches again. The file it came from is not changed, and uploading a register again replaces the correction. A decision made on the old figures ends. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (the register comes from the books, the GSTIN is not valid, or nothing was changed).
+         */
+        put: operations["clients_gst_runs_register_rows_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/gst/runs/{id}/sign-off/": {
         parameters: {
             query?: never;
@@ -7955,6 +7999,26 @@ export interface components {
             /** @description Defaults to the original entry's narration. */
             narration?: string;
         };
+        CorrectionWay: {
+            /**
+             * @description row: change the uploaded register's row (`id`); add_row: add it to that register; bill: change the booked bill (`id`); new_bill: book it; entry: booked as a journal or payment, changed there; changed: the bill has changed in the books since the register was taken from them.
+             *
+             *     * `row` - row
+             *     * `add_row` - add_row
+             *     * `bill` - bill
+             *     * `new_bill` - new_bill
+             *     * `entry` - entry
+             *     * `changed` - changed
+             */
+            how: components["schemas"]["HowB09Enum"];
+            /** Format: uuid */
+            id: string | null;
+            /**
+             * Format: uuid
+             * @description The reconciliation whose register it is.
+             */
+            run: string | null;
+        };
         CostCentre: {
             /** Format: uuid */
             readonly id: string;
@@ -8032,9 +8096,10 @@ export interface components {
          *     * `defer` - Defer to a later month
          *     * `note` - Note
          *     * `sign_off` - Signed off the run
+         *     * `edit` - Corrected the register
          * @enum {string}
          */
-        DecisionKindEnum: "accept_match" | "claim_itc" | "disallow_itc" | "defer" | "note" | "sign_off";
+        DecisionKindEnum: "accept_match" | "claim_itc" | "disallow_itc" | "defer" | "note" | "sign_off" | "edit";
         DecisionRequest: {
             /** Format: uuid */
             match: string;
@@ -9142,14 +9207,15 @@ export interface components {
          */
         HealthEnum: "on_track" | "at_risk" | "overdue";
         /**
-         * @description * `gstin` - gstin
-         *     * `exact` - exact
-         *     * `sound` - sound
-         *     * `reading` - reading
-         *     * `alike` - alike
+         * @description * `row` - row
+         *     * `add_row` - add_row
+         *     * `bill` - bill
+         *     * `new_bill` - new_bill
+         *     * `entry` - entry
+         *     * `changed` - changed
          * @enum {string}
          */
-        HowEnum: "gstin" | "exact" | "sound" | "reading" | "alike";
+        HowB09Enum: "row" | "add_row" | "bill" | "new_bill" | "entry" | "changed";
         Inventory: {
             footer: components["schemas"]["ReportFooter"];
             items: components["schemas"]["InventoryItem"][];
@@ -11414,10 +11480,19 @@ export interface components {
              *     * `reading` - reading
              *     * `alike` - alike
              */
-            how: components["schemas"]["HowEnum"];
+            how: components["schemas"]["PartyHintHowEnum"];
             /** @description The GSTIN on the party's record, if it has one. */
             gstin: string;
         };
+        /**
+         * @description * `gstin` - gstin
+         *     * `exact` - exact
+         *     * `sound` - sound
+         *     * `reading` - reading
+         *     * `alike` - alike
+         * @enum {string}
+         */
+        PartyHintHowEnum: "gstin" | "exact" | "sound" | "reading" | "alike";
         PartyRef: {
             /** Format: uuid */
             id: string;
@@ -12325,6 +12400,28 @@ export interface components {
             /** @description Every document except the plainly matched ones. */
             lines: components["schemas"]["PurchaseYearLine"][];
         };
+        PurchaseYearEdit: {
+            /**
+             * @description row: change the uploaded register's row (`id`); add_row: add it to that register; bill: change the booked bill (`id`); new_bill: book it; entry: booked as a journal or payment, changed there; changed: the bill has changed in the books since the register was taken from them.
+             *
+             *     * `row` - row
+             *     * `add_row` - add_row
+             *     * `bill` - bill
+             *     * `new_bill` - new_bill
+             *     * `entry` - entry
+             *     * `changed` - changed
+             */
+            how: components["schemas"]["HowB09Enum"];
+            /** Format: uuid */
+            id: string | null;
+            /**
+             * Format: uuid
+             * @description The reconciliation whose register it is.
+             */
+            run: string | null;
+            book: components["schemas"]["ReportInvoice"] | null;
+            portal: components["schemas"]["ReportInvoice"] | null;
+        };
         PurchaseYearFetched: {
             month: string;
             rows: number;
@@ -12358,6 +12455,8 @@ export interface components {
              * @description The monthly reconciliation to open for it.
              */
             run: string | null;
+            /** @description For an open difference: how the books' side is corrected, with both sides' figures. */
+            edit: components["schemas"]["PurchaseYearEdit"] | null;
         };
         PurchaseYearPeriod: {
             /** @description The return month, 2025-06; a quarterly filer's is the quarter's last. */
@@ -12624,6 +12723,44 @@ export interface components {
              */
             date?: string;
         };
+        /** @description One bill of an uploaded register as it should read. Amounts in paise, positive for a credit note too. */
+        RegisterRowAddRequest: {
+            supplier_name: string;
+            gstin: string;
+            invoice_no: string;
+            /** Format: date */
+            invoice_date: string;
+            /** Format: int64 */
+            taxable_paise: number;
+            /** Format: int64 */
+            igst_paise: number;
+            /** Format: int64 */
+            cgst_paise: number;
+            /** Format: int64 */
+            sgst_paise: number;
+            /** Format: int64 */
+            cess_paise: number;
+            /** @default false */
+            credit_note: boolean;
+        };
+        /** @description One bill of an uploaded register as it should read. Amounts in paise, positive for a credit note too. */
+        RegisterRowRequest: {
+            supplier_name: string;
+            gstin: string;
+            invoice_no: string;
+            /** Format: date */
+            invoice_date: string;
+            /** Format: int64 */
+            taxable_paise: number;
+            /** Format: int64 */
+            igst_paise: number;
+            /** Format: int64 */
+            cgst_paise: number;
+            /** Format: int64 */
+            sgst_paise: number;
+            /** Format: int64 */
+            cess_paise: number;
+        };
         Registration: {
             /** Format: uuid */
             readonly id: string;
@@ -12749,6 +12886,12 @@ export interface components {
          * @enum {string}
          */
         ReportDecisionKindEnum: "accept_match" | "claim_itc" | "disallow_itc" | "defer" | "note";
+        ReportEdit: {
+            /** @description What was corrected. */
+            note: string;
+            /** Format: date-time */
+            at: string;
+        };
         /**
          * @description What a reader needs in order to trust, or distrust, the figures above.
          *
@@ -12860,6 +13003,8 @@ export interface components {
             decision: string | null;
             /** @description Sign-off is waiting for a decision on this line. */
             needs_decision: boolean;
+            /** @description How the books' side is corrected; null when it is not. */
+            edit: components["schemas"]["CorrectionWay"] | null;
         };
         ReportReady: {
             key: components["schemas"]["KeyEnum"];
@@ -12912,6 +13057,8 @@ export interface components {
             portal: components["schemas"]["ReportInvoice"] | null;
             /** @description The latest decision on this invoice; null if none. Notes do not count. */
             decision: components["schemas"]["ReportDecision"] | null;
+            /** @description Corrections made to the books' side here, oldest first. */
+            edits: components["schemas"]["ReportEdit"][];
         };
         ReportSummary: {
             /** @description Rows per group `kind`; groups with no rows are absent. */
@@ -13309,6 +13456,8 @@ export interface components {
             differences: string[];
             cause: string;
             action: string;
+            /** @description How our side is corrected: the sale's own bill, or a new one. */
+            edit: components["schemas"]["CorrectionWay"] | null;
             /** @description The decisions that apply. */
             kinds: components["schemas"]["KindsEnum"][];
             decision: components["schemas"]["SalesDecision"] | null;
@@ -22376,6 +22525,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BooksLoadResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_runs_register_rows_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRowAddRequest"];
+                "multipart/form-data": components["schemas"]["RegisterRowAddRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegisterRowAddRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_runs_register_rows_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRowRequest"];
+                "multipart/form-data": components["schemas"]["RegisterRowRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegisterRowRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
                 };
             };
             400: {

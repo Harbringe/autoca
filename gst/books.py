@@ -21,6 +21,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from classify.models import LedgerGroup
+from gst import corrections
 from gst.matching import Section
 from gst.models import GstRegistration, ReconRun, RegisterInvoice
 from gst.services import _require_open
@@ -36,12 +37,14 @@ class BooksLoad:
 
 
 @transaction.atomic
-def load_register_from_books(run: ReconRun) -> BooksLoad:
+def load_register_from_books(run: ReconRun, user=None) -> BooksLoad:
     """Replace the run's register rows with the return's purchase bills (the month, or a quarterly filer's quarter) and the debit notes that reverse purchases."""
     _require_open(run)
     rows, unassigned = rows_from_books(run)
+    before = list(run.register_rows.all())
     run.register_rows.all().delete()
     RegisterInvoice.objects.bulk_create(rows)
+    corrections.register_replaced(run, before, rows, user)
     # The books are the source, so there is no uploaded file to point at: the run records that its register is the books.
     run.register_document = None
     run.register_from_books = True

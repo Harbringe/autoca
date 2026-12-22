@@ -235,8 +235,13 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
                 editing.require_editable(line.entry)
             for allocation in bill.allocations.all():
                 allocation.delete()
+            # What was said about it for the GST return (its state, its kind of supply, whose GSTIN), and a cancelled e-invoice, go with it.
+            beside = [x for x in (getattr(bill, "supply_detail", None), getattr(bill, "e_document", None)) if x is not None and data["kind"] == bill.kind]
             billing.remove_bill(bill, membership=request.membership, note="Changed by a person.")
             fresh = self._book(request, data)
+            for record in beside:
+                record.bill = fresh
+                record.save(force_insert=True)
             for line, amount in settled:
                 try:
                     with transaction.atomic():

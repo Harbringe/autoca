@@ -8285,6 +8285,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/GstError'
           description: ''
+  /api/v1/clients/{client_id}/gst/runs/{id}/register-rows/:
+    post:
+      operationId: clients_gst_runs_register_rows_create
+      description: |-
+        For a bill in GSTR-2B that the uploaded register left out. Matches again. Requires `gst.prepare`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+      summary: Add a bill to the uploaded register
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRowAddRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRowAddRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRowAddRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReport'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+  /api/v1/clients/{client_id}/gst/runs/{id}/register-rows/{row_id}/:
+    put:
+      operationId: clients_gst_runs_register_rows_update
+      description: |-
+        Changes one row of the register uploaded to this run, writes down what it was, and matches again. The file it came from is not changed, and uploading a register again replaces the correction. A decision made on the old figures ends. Requires `gst.prepare`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (the register comes from the books, the GSTIN is not valid, or nothing was changed).
+      summary: Correct a bill in the uploaded register
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: row_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRowRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRowRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRowRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunReport'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
   /api/v1/clients/{client_id}/gst/runs/{id}/sign-off/:
     post:
       operationId: clients_gst_runs_sign_off_create
@@ -19379,6 +19521,34 @@ components:
           description: Defaults to the original entry's narration.
       required:
       - treatment
+    CorrectionWay:
+      type: object
+      properties:
+        how:
+          allOf:
+          - $ref: '#/components/schemas/HowB09Enum'
+          description: |-
+            row: change the uploaded register's row (`id`); add_row: add it to that register; bill: change the booked bill (`id`); new_bill: book it; entry: booked as a journal or payment, changed there; changed: the bill has changed in the books since the register was taken from them.
+
+            * `row` - row
+            * `add_row` - add_row
+            * `bill` - bill
+            * `new_bill` - new_bill
+            * `entry` - entry
+            * `changed` - changed
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        run:
+          type: string
+          format: uuid
+          nullable: true
+          description: The reconciliation whose register it is.
+      required:
+      - how
+      - id
+      - run
     CostCentre:
       type: object
       properties:
@@ -19554,6 +19724,7 @@ components:
       - defer
       - note
       - sign_off
+      - edit
       type: string
       description: |-
         * `accept_match` - Accept as a match
@@ -19562,6 +19733,7 @@ components:
         * `defer` - Defer to a later month
         * `note` - Note
         * `sign_off` - Signed off the run
+        * `edit` - Corrected the register
     DecisionRequest:
       type: object
       properties:
@@ -21752,20 +21924,22 @@ components:
         * `on_track` - on_track
         * `at_risk` - at_risk
         * `overdue` - overdue
-    HowEnum:
+    HowB09Enum:
       enum:
-      - gstin
-      - exact
-      - sound
-      - reading
-      - alike
+      - row
+      - add_row
+      - bill
+      - new_bill
+      - entry
+      - changed
       type: string
       description: |-
-        * `gstin` - gstin
-        * `exact` - exact
-        * `sound` - sound
-        * `reading` - reading
-        * `alike` - alike
+        * `row` - row
+        * `add_row` - add_row
+        * `bill` - bill
+        * `new_bill` - new_bill
+        * `entry` - entry
+        * `changed` - changed
     Inventory:
       type: object
       properties:
@@ -26242,7 +26416,7 @@ components:
           type: string
         how:
           allOf:
-          - $ref: '#/components/schemas/HowEnum'
+          - $ref: '#/components/schemas/PartyHintHowEnum'
           description: |-
             How it was told: its GSTIN, its name or a confirmed spelling, a name said the same, another way the handwriting reads, or a name only close.
 
@@ -26259,6 +26433,20 @@ components:
       - how
       - id
       - name
+    PartyHintHowEnum:
+      enum:
+      - gstin
+      - exact
+      - sound
+      - reading
+      - alike
+      type: string
+      description: |-
+        * `gstin` - gstin
+        * `exact` - exact
+        * `sound` - sound
+        * `reading` - reading
+        * `alike` - alike
     PartyRef:
       type: object
       properties:
@@ -28178,6 +28366,44 @@ components:
       - start
       - totals
       - unassigned
+    PurchaseYearEdit:
+      type: object
+      properties:
+        how:
+          allOf:
+          - $ref: '#/components/schemas/HowB09Enum'
+          description: |-
+            row: change the uploaded register's row (`id`); add_row: add it to that register; bill: change the booked bill (`id`); new_bill: book it; entry: booked as a journal or payment, changed there; changed: the bill has changed in the books since the register was taken from them.
+
+            * `row` - row
+            * `add_row` - add_row
+            * `bill` - bill
+            * `new_bill` - new_bill
+            * `entry` - entry
+            * `changed` - changed
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        run:
+          type: string
+          format: uuid
+          nullable: true
+          description: The reconciliation whose register it is.
+        book:
+          allOf:
+          - $ref: '#/components/schemas/ReportInvoice'
+          nullable: true
+        portal:
+          allOf:
+          - $ref: '#/components/schemas/ReportInvoice'
+          nullable: true
+      required:
+      - book
+      - how
+      - id
+      - portal
+      - run
     PurchaseYearFetched:
       type: object
       properties:
@@ -28245,11 +28471,18 @@ components:
           format: uuid
           nullable: true
           description: The monthly reconciliation to open for it.
+        edit:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseYearEdit'
+          nullable: true
+          description: 'For an open difference: how the books'' side is corrected,
+            with both sides'' figures.'
       required:
       - books_date
       - books_month
       - books_tax
       - books_taxable
+      - edit
       - gstin
       - id
       - month
@@ -28729,6 +28962,115 @@ components:
       - from_ledger
       - reason
       - to_ledger
+    RegisterRowAddRequest:
+      type: object
+      description: One bill of an uploaded register as it should read. Amounts in
+        paise, positive for a credit note too.
+      properties:
+        supplier_name:
+          type: string
+          maxLength: 255
+        gstin:
+          type: string
+          maxLength: 15
+        invoice_no:
+          type: string
+          minLength: 1
+          maxLength: 64
+        invoice_date:
+          type: string
+          format: date
+        taxable_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        igst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        cgst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        sgst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        cess_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        credit_note:
+          type: boolean
+          default: false
+      required:
+      - cess_paise
+      - cgst_paise
+      - gstin
+      - igst_paise
+      - invoice_date
+      - invoice_no
+      - sgst_paise
+      - supplier_name
+      - taxable_paise
+    RegisterRowRequest:
+      type: object
+      description: One bill of an uploaded register as it should read. Amounts in
+        paise, positive for a credit note too.
+      properties:
+        supplier_name:
+          type: string
+          maxLength: 255
+        gstin:
+          type: string
+          maxLength: 15
+        invoice_no:
+          type: string
+          minLength: 1
+          maxLength: 64
+        invoice_date:
+          type: string
+          format: date
+        taxable_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        igst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        cgst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        sgst_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+        cess_paise:
+          type: integer
+          maximum: 1000000000000000
+          minimum: 0
+          format: int64
+      required:
+      - cess_paise
+      - cgst_paise
+      - gstin
+      - igst_paise
+      - invoice_date
+      - invoice_no
+      - sgst_paise
+      - supplier_name
+      - taxable_paise
     Registration:
       type: object
       properties:
@@ -28943,6 +29285,18 @@ components:
         * `disallow_itc` - disallow_itc
         * `defer` - defer
         * `note` - note
+    ReportEdit:
+      type: object
+      properties:
+        note:
+          type: string
+          description: What was corrected.
+        at:
+          type: string
+          format: date-time
+      required:
+      - at
+      - note
     ReportFooter:
       type: object
       description: |-
@@ -29169,11 +29523,17 @@ components:
         needs_decision:
           type: boolean
           description: Sign-off is waiting for a decision on this line.
+        edit:
+          allOf:
+          - $ref: '#/components/schemas/CorrectionWay'
+          nullable: true
+          description: How the books' side is corrected; null when it is not.
       required:
       - books_date
       - books_tax_paise
       - books_taxable_paise
       - decision
+      - edit
       - gstin
       - match
       - needs_decision
@@ -29284,12 +29644,18 @@ components:
           nullable: true
           description: The latest decision on this invoice; null if none. Notes do
             not count.
+        edits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportEdit'
+          description: Corrections made to the books' side here, oldest first.
       required:
       - action
       - book
       - cause
       - decision
       - differences
+      - edits
       - eligible_paise
       - id
       - ineligible_paise
@@ -30038,6 +30404,12 @@ components:
           type: string
         action:
           type: string
+        edit:
+          allOf:
+          - $ref: '#/components/schemas/CorrectionWay'
+          nullable: true
+          description: 'How our side is corrected: the sale''s own bill, or a new
+            one.'
         kinds:
           type: array
           items:
@@ -30064,6 +30436,7 @@ components:
       - decision
       - decision_stale
       - differences
+      - edit
       - group
       - id
       - kinds

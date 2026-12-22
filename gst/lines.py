@@ -10,7 +10,7 @@ import datetime
 from dataclasses import dataclass
 
 from core.money import format_inr
-from gst import services
+from gst import corrections, services
 from gst.matching import TAX_HEADS, TOLERANCE_PAISE, MatchKind, Section, normalise_invoice_no
 from gst.models import DecisionKind, ReconRun
 
@@ -51,6 +51,8 @@ class Line:
     match: str = ""
     decision: str | None = None
     needs_decision: bool = False
+    #: How the books' side is corrected (``gst.corrections.way``), or None.
+    edit: dict | None = None
 
 
 def _tax(row) -> int:
@@ -156,6 +158,7 @@ def as_dict(line: Line) -> dict:
         "portal_rcm": line.portal_rcm,
         "decision": line.decision,
         "needs_decision": line.needs_decision,
+        "edit": line.edit,
     }
 
 
@@ -166,7 +169,10 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
     books_until = max((s.match.register_invoice.invoice_date for s in standings
                        if s.match.register_invoice and s.match.register_invoice.invoice_date), default=None)
     # What a person wrote against a document replaces the remark made here.
-    written = {d.match_key: d.note.strip() for d in run.decisions.exclude(match_key="").order_by("created_at", "id") if d.note.strip()}
+    made = list(run.decisions.exclude(match_key="").order_by("created_at", "id"))
+    written = {d.match_key: d.note.strip() for d in made if d.note.strip() and d.kind != DecisionKind.EDIT}
+    corrected = {d.match_key for d in made if d.kind == DecisionKind.EDIT and not run.register_from_books}
+    bills = corrections.bills_of(run.client, [s.match.register_invoice for s in standings if s.match.register_invoice]) if run.register_from_books else {}
 
     lines = []
     for s in standings:
@@ -181,6 +187,8 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
         if s.decision is not None and s.decision.kind in (DecisionKind.ACCEPT_MATCH, DecisionKind.CLAIM_ITC):
             # Counted as matched from here, with what differed still on the line.
             status, said = MATCHED, "; ".join(filter(None, ["Accepted by the accountant", said]))
+        if book is not None and services.row_key(book) in corrected:
+            said = "; ".join(filter(None, [said, "The register row was corrected in AutoCA"]))
         lines.append(
             Line(
                 status=status,
@@ -200,6 +208,7 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
                 match=str(match.pk),
                 decision=None if s.decision is None else s.decision.kind,
                 needs_decision=services.needs_decision(s),
+                edit=corrections.way(book, portal, bills, uploaded=not run.register_from_books, run=run),
             )
         )
     _name_suppliers(lines)

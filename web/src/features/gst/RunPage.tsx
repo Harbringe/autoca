@@ -23,6 +23,8 @@ import { formatDateTime, plural } from '@/lib/format'
 import { usePageTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
+import { fromPurchase } from './billFromGst'
+import { RowDialog, useCorrectBill, WHY_NOT } from './Correct'
 import { DecisionDialog } from './DecisionDialog'
 import { PortalFetch } from './PortalFetch'
 import {
@@ -51,6 +53,9 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
 
   const [deciding, setDeciding] = useState<string | null>(null)
   const [signing, setSigning] = useState(false)
+  /** The line whose register row is being edited, by its match. */
+  const [editing, setEditing] = useState<string | null>(null)
+  const correct = useCorrectBill(clientId)
   // Files uploaded since the last match: the matches on screen do not include them yet.
   const [stale, setStale] = useState(false)
   // Files and matching are tucked away once there is a match to read.
@@ -85,6 +90,15 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
   const gate = signOffGate(report, who)
   const canFinalise = mayFinalise(who)
   const found = deciding ? findRow(report, deciding) : undefined
+  const edited = editing ? findRow(report, editing)?.row : undefined
+  const wayOf = (match: string) => report.lines.find((l) => l.match === match)?.edit ?? null
+  const startEdit = (match: string) => {
+    const [way, row] = [wayOf(match), findRow(report, match)?.row]
+    if (!way || !row) return
+    setDeciding(null)
+    if (way.how === 'row' || way.how === 'add_row') setEditing(match)
+    else correct.openBill(way, fromPurchase((row.portal ?? row.book)!, report.registration.gstin))
+  }
 
   async function exportXlsx() {
     try {
@@ -171,6 +185,8 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           report={report}
           canPrepare={canPrepare}
           onOpen={setDeciding}
+          editLabel={(l) => correct.label(l.edit)}
+          onEdit={startEdit}
           onRemark={(match, note) => actions.decide.mutateAsync({ runId, match, kind: 'note', note })}
           table4={<Gstr3b lines={report.gstr3b} />}
         />
@@ -189,8 +205,10 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           busy={actions.decide.isPending}
           onDecide={(kind, note) => actions.decide.mutateAsync({ runId, match: found.row.id, kind, note })}
           onClose={() => setDeciding(null)}
+          edit={{ label: correct.label(wayOf(found.row.id)), why: WHY_NOT[wayOf(found.row.id)?.how ?? 'row'], start: () => startEdit(found.row.id) }}
         />
       )}
+      {edited && <RowDialog key={edited.id} clientId={clientId} way={wayOf(edited.id)!} book={edited.book} portal={edited.portal} onClose={() => setEditing(null)} />}
 
       <Confirm
         open={signing}

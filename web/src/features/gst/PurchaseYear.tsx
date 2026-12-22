@@ -21,6 +21,8 @@ import { cn } from '@/lib/utils'
 import { saveFile } from '@/platform/download'
 import { useSession } from '@/session/session'
 import { periodName } from './logic'
+import { fromPurchase } from './billFromGst'
+import { RowDialog, useCorrectBill } from './Correct'
 import { SignIn } from './PortalFetch'
 import { periodLabel } from './sales'
 
@@ -46,6 +48,13 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
   const [stopped, setStopped] = useState('')
   const [waiting, setWaiting] = useState<string[] | null>(null)
   const [view, setView] = useState<View>('open')
+  const [editing, setEditing] = useState<PurchaseYearLine['edit']>(null)
+  const correct = useCorrectBill(clientId)
+  const startEdit = ({ edit }: PurchaseYearLine) => {
+    if (!edit) return
+    if (edit.how === 'row' || edit.how === 'add_row') setEditing(edit)
+    else correct.openBill(edit, fromPurchase((edit.portal ?? edit.book)!, reg?.gstin ?? ''))
+  }
 
   const go = (search: Record<string, unknown>) =>
     void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId } as never, search: ((prev: Record<string, unknown>) => ({ ...prev, ...search })) as never })
@@ -181,6 +190,14 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
     { key: 'portal_month', header: 'GSTR-2B of', priority: 2, value: (x) => x.portal_month, text: (x) => (x.portal_month ? periodName(x.portal_month) : ''), cell: (x) => (x.portal_month ? periodName(x.portal_month) : '–') },
     { key: 'books_tax', header: 'Books GST ₹', align: 'right', value: (x) => x.books_tax, text: (x) => text(x.books_tax), cell: (x) => amount(x.books_tax) },
     { key: 'portal_tax', header: 'GSTR-2B GST ₹', align: 'right', value: (x) => x.portal_tax, text: (x) => text(x.portal_tax), cell: (x) => amount(x.portal_tax) },
+    {
+      key: 'edit', header: 'Correct', value: (x) => correct.label(x.edit),
+      cell: (x) => correct.label(x.edit) ? (
+        <Button size="sm" variant="secondary" aria-label={`${correct.label(x.edit)}: ${x.number}`} onClick={(e) => { e.stopPropagation(); startEdit(x) }}>
+          {correct.label(x.edit)}
+        </Button>
+      ) : '–',
+    },
     { key: 'remark', header: 'Remarks', priority: 3, value: (x) => x.remark, cell: (x) => <span className="block min-w-64 whitespace-normal text-xs text-muted-foreground">{x.remark}</span> },
   ]
 
@@ -269,6 +286,7 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
         </div>
       )}
 
+      {editing && <RowDialog clientId={clientId} way={editing} book={editing.book} portal={editing.portal} onClose={() => setEditing(null)} />}
       {waiting && reg && (
         <SignIn
           clientId={clientId} registrationId={reg.id} gstin={reg.gstin} username={reg.portal_username} onClose={() => setWaiting(null)}

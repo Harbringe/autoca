@@ -21,6 +21,7 @@ export const line = (over: Partial<GstLine> = {}): GstLine => ({
   portal_rcm: false,
   decision: null,
   needs_decision: false,
+  edit: null,
   ...over,
 })
 

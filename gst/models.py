@@ -261,6 +261,8 @@ class DecisionKind(models.TextChoices):
     DEFER = "defer", "Defer to a later month"
     NOTE = "note", "Note"
     SIGN_OFF = "sign_off", "Signed off the run"
+    #: The books' side was corrected (``gst.corrections``): the note says what changed. It ends any decision made before it.
+    EDIT = "edit", "Corrected the register"
 
 
 class ReconDecision(UUIDModel, FirmScopedModel):

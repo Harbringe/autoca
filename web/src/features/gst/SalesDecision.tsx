@@ -15,12 +15,15 @@ import { DECISION, STATUS_LABEL } from './sales'
 
 const HEADS = [['taxable', 'Taxable value'], ['igst', 'IGST'], ['cgst', 'CGST'], ['sgst', 'SGST'], ['cess', 'Cess']] as const
 
-export function SalesDecision({ line, ours, theirs, canDecide, busy, onDecide, onClose }: {
+export function SalesDecision({ line, ours, theirs, canDecide, busy, editLabel, onEdit, onDecide, onClose }: {
   line: SalesLine
   ours: string
   theirs: string
   canDecide: boolean
   busy: boolean
+  /** Correcting our side of it in the books; blank where that is not offered. */
+  editLabel?: string
+  onEdit?: () => void
   /** Rejects with the server's error; the dialog shows it and stays open. */
   onDecide: (kind: SalesDecisionKind, note: string) => Promise<unknown>
   onClose: () => void
@@ -83,6 +86,8 @@ export function SalesDecision({ line, ours, theirs, canDecide, busy, onDecide, o
             </p>
           )}
           {line.remark && <p>Note: “{line.remark}”</p>}
+          {editLabel && <p className="flex items-center gap-2">Our side wrong? <Button size="sm" variant="secondary" onClick={onEdit}>{editLabel}</Button></p>}
+          {!editLabel && line.group === 'total' && line.needs_decision && <p className="text-muted-foreground">This is one total of many sales. Correct the sale itself under Purchases &amp; Sales, and this follows.</p>}
         </div>
         {canDecide ? (
           <form

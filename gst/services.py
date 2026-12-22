@@ -325,6 +325,7 @@ def load_register(
     run.register_document = _register_document(run, data, filename, DocumentKind.REGISTER, user)
     run.register_from_books = False
     run.save(update_fields=["register_document", "register_from_books"])
+    before = list(run.register_rows.all())
     run.register_rows.all().delete()
     rows = []
     for inv in invoices:
@@ -338,7 +339,14 @@ def load_register(
         row.set_gstin(inv.gstin)
         rows.append(row)
     RegisterInvoice.objects.bulk_create(rows)
+    _replaced(run, before, rows, user)
     return len(rows)
+
+
+def _replaced(run: ReconRun, before: list, after: list, user) -> None:
+    from gst import corrections
+
+    corrections.register_replaced(run, before, after, user)
 
 
 @transaction.atomic
@@ -490,7 +498,8 @@ def fill_gstins(register_rows, portal_rows) -> list[RegisterInvoice]:
     known: dict[str, set[str]] = {}
     for row in register_rows:
         if row.gstin:
-            known.setdefault(name(row.supplier_name), set()).add(row.gstin)
+            if is_valid_gstin(row.gstin):
+                known.setdefault(name(row.supplier_name), set()).add(row.gstin)
             continue
         by_name = gstins_by_name.get(name(row.supplier_name), set())
         fits = [
@@ -625,6 +634,8 @@ def decide(run: ReconRun, match: ReconMatch, kind: str, note: str, user: User) -
     if match.run_id != run.pk:
         raise GstError("That row is not part of this reconciliation.")
     kind = DecisionKind(kind)
+    if kind in (DecisionKind.EDIT, DecisionKind.SIGN_OFF):
+        raise GstError("That is not a decision about a bill.")
     # A reverse-charge invoice that differs from GSTR-2B can be accepted as the same invoice, though it earns no credit by it.
     accepting_rcm = kind == DecisionKind.ACCEPT_MATCH and _differs_under_reverse_charge(match)
     if kind in _ALLOWED and MatchKind(match.kind) not in _ALLOWED[kind] and not accepting_rcm:
@@ -650,15 +661,20 @@ class Standing:
 
 def standings(run: ReconRun) -> list[Standing]:
     latest: dict[str, ReconDecision] = {}
+    edited = set()
     for d in run.decisions.exclude(match_key="").order_by("created_at", "id"):
-        if d.kind != DecisionKind.NOTE:
+        if d.kind == DecisionKind.EDIT:
+            # Decided on other figures than the ones here now.
+            latest.pop(d.match_key, None)
+            edited.add(d.match_key)
+        elif d.kind != DecisionKind.NOTE:
             latest[d.match_key] = d
     out = []
     matches = list(run.matches.select_related("register_invoice", "portal_invoice"))
     keys = [decision_key(m) for m in matches]
     for m, key in zip(matches, keys, strict=True):
         d = latest.get(key)
-        if d is None and key.startswith(_NOTE_KEY):
+        if d is None and key.startswith(_NOTE_KEY) and key not in edited:
             # Recorded before credit notes had keys of their own, unless an invoice here has the same number.
             plain = match_key(m.firm_id, (m.register_invoice or m.portal_invoice).gstin, (m.register_invoice or m.portal_invoice).invoice_no)
             if plain not in keys:

@@ -25,7 +25,7 @@ from api.permissions import HasFirmPermission
 from api.throttles import enforce
 from classify.models import Party
 from core.access import get_visible_client
-from gst import books, filing, report, return_file, services, verify
+from gst import books, corrections, filing, report, return_file, services, verify
 from gst.lines import STATUSES as LINE_STATUSES
 from gst.matching import ItcStatus, MatchKind, Section
 from gst.models import (
@@ -84,12 +84,32 @@ class UploadSerializer(serializers.Serializer):
         return upload
 
 
+class RegisterRowSerializer(serializers.Serializer):
+    """One bill of an uploaded register as it should read. Amounts in paise, positive for a credit note too."""
+
+    supplier_name = serializers.CharField(max_length=255, allow_blank=True)
+    gstin = serializers.CharField(max_length=15, allow_blank=True)
+    invoice_no = serializers.CharField(max_length=64)
+    invoice_date = serializers.DateField()
+    taxable_paise = serializers.IntegerField(min_value=0, max_value=10**15)
+    igst_paise = serializers.IntegerField(min_value=0, max_value=10**15)
+    cgst_paise = serializers.IntegerField(min_value=0, max_value=10**15)
+    sgst_paise = serializers.IntegerField(min_value=0, max_value=10**15)
+    cess_paise = serializers.IntegerField(min_value=0, max_value=10**15)
+
+
+class RegisterRowAddSerializer(RegisterRowSerializer):
+    credit_note = serializers.BooleanField(required=False, default=False)
+
+
 class DecisionSerializer(serializers.Serializer):
     match = serializers.UUIDField()
     kind = serializers.ChoiceField(choices=DecisionKind.choices)
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
     def validate_kind(self, value):
+        if value == DecisionKind.EDIT:
+            raise serializers.ValidationError("A correction has its own endpoint.")
         if value == DecisionKind.SIGN_OFF:
             raise serializers.ValidationError("Sign-off has its own endpoint.")
         return value
@@ -104,7 +124,7 @@ class DecisionSerializer(serializers.Serializer):
 _KINDS = [k.value for k in MatchKind]
 _ITC = [i.value for i in ItcStatus]
 _SECTIONS = [s.value for s in Section]
-_DECISIONS = [d.value for d in DecisionKind if d != DecisionKind.SIGN_OFF]
+_DECISIONS = [d.value for d in DecisionKind if d not in (DecisionKind.SIGN_OFF, DecisionKind.EDIT)]
 
 
 class GstErrorSerializer(serializers.Serializer):
@@ -184,6 +204,22 @@ class ReportDecisionSerializer(serializers.Serializer):
     at = serializers.DateTimeField(help_text="When the decision was recorded.")
 
 
+class CorrectionWaySerializer(serializers.Serializer):
+    how = serializers.ChoiceField(
+        choices=corrections.HOWS,
+        help_text="row: change the uploaded register's row (`id`); add_row: add it to that register; bill: change the booked bill (`id`); "
+        "new_bill: book it; entry: booked as a journal or payment, changed there; changed: the bill has changed in the books since the "
+        "register was taken from them.",
+    )
+    id = serializers.UUIDField(allow_null=True)
+    run = serializers.UUIDField(allow_null=True, help_text="The reconciliation whose register it is.")
+
+
+class ReportEditSerializer(serializers.Serializer):
+    note = serializers.CharField(help_text="What was corrected.")
+    at = serializers.DateTimeField()
+
+
 class ReportRowSerializer(serializers.Serializer):
     id = serializers.UUIDField(help_text="The match id; send it as `match` when recording a decision.")
     itc_status = serializers.ChoiceField(
@@ -212,6 +248,7 @@ class ReportRowSerializer(serializers.Serializer):
     decision = ReportDecisionSerializer(
         allow_null=True, help_text="The latest decision on this invoice; null if none. Notes do not count."
     )
+    edits = ReportEditSerializer(many=True, help_text="Corrections made to the books' side here, oldest first.")
 
 
 class ReportGroupSerializer(serializers.Serializer):
@@ -273,6 +310,7 @@ class ReportLineSerializer(serializers.Serializer):
     portal_rcm = serializers.BooleanField(allow_null=True)
     decision = serializers.CharField(allow_null=True, help_text="The kind of the latest decision, or null.")
     needs_decision = serializers.BooleanField(help_text="Sign-off is waiting for a decision on this line.")
+    edit = CorrectionWaySerializer(allow_null=True, help_text="How the books' side is corrected; null when it is not.")
 
 
 class RunReportSerializer(serializers.Serializer):
@@ -422,7 +460,7 @@ class RunViewSet(viewsets.GenericViewSet):
     pagination_class = None
     permission_classes = [HasFirmPermission]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    required_permission = {"GET": "gst.view", "POST": "gst.prepare", "DELETE": "gst.prepare"}
+    required_permission = {"GET": "gst.view", "POST": "gst.prepare", "PUT": "gst.prepare", "DELETE": "gst.prepare"}
 
     @extend_schema(
         summary="List a client's reconciliation runs",
@@ -553,7 +591,7 @@ class RunViewSet(viewsets.GenericViewSet):
     def register_from_books(self, request, client_id=None, pk=None):
         client = get_visible_client(request, client_id)
         run = _run_of(client, pk)
-        loaded = books.load_register_from_books(run)
+        loaded = books.load_register_from_books(run, request.user)
         run.refresh_from_db()
         return Response({"rows": loaded.rows, "unassigned": loaded.unassigned, "run": report.run_report(run)})
 
@@ -601,6 +639,37 @@ class RunViewSet(viewsets.GenericViewSet):
         client = get_visible_client(request, client_id)
         run = _run_of(client, pk)
         services.reconcile_run(run)
+        return Response(report.run_report(run))
+
+    @extend_schema(
+        request=RegisterRowSerializer,
+        summary="Correct a bill in the uploaded register",
+        description=(
+            "Changes one row of the register uploaded to this run, writes down what it was, and matches again. The file it came from is "
+            "not changed, and uploading a register again replaces the correction. A decision made on the old figures ends. Requires "
+            "`gst.prepare`." + _ERRORS + _RULE + " (the register comes from the books, the GSTIN is not valid, or nothing was changed)."
+        ),
+        responses=_responses(RunReportSerializer, rule=True),
+    )
+    def change_row(self, request, client_id=None, pk=None, row_id=None):
+        run = _run_of(get_visible_client(request, client_id), pk)
+        payload = RegisterRowSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        corrections.change_row(run, row_id, dict(payload.validated_data), request.user)
+        return Response(report.run_report(run))
+
+    @extend_schema(
+        request=RegisterRowAddSerializer,
+        summary="Add a bill to the uploaded register",
+        description="For a bill in GSTR-2B that the uploaded register left out. Matches again. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        responses=_responses(RunReportSerializer, rule=True),
+    )
+    def add_row(self, request, client_id=None, pk=None):
+        run = _run_of(get_visible_client(request, client_id), pk)
+        payload = RegisterRowAddSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        values = dict(payload.validated_data)
+        corrections.add_row(run, values, request.user, credit_note=values.pop("credit_note"))
         return Response(report.run_report(run))
 
     @extend_schema(

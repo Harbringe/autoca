@@ -6,7 +6,7 @@
 // no file (``bill``), or a new one keyed in (``new``).
 
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { ChevronLeft, EyeOff, MoreHorizontal, PanelLeft, Sparkles, TriangleAlert, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useHotkey } from '@/lib/hotkeys'
@@ -35,6 +35,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Spinner } from '@/components/ui/spinner'
 import { PartyStatementDialog } from '@/features/bills/PartyStatementDialog'
 import { VoucherForm, type VoucherPrefill } from '@/features/bills/VoucherForm'
+import { prefillFromGst, type BillFromGst } from '@/features/gst/billFromGst'
 import { FailedChecks, showPart } from './FailedChecks'
 import { DocumentViewer, ViewerSkeleton } from '@/features/documents/DocumentViewer'
 import { ScanSweep } from '@/components/ui/scan-sweep'
@@ -51,7 +52,7 @@ import { blankPrefill, failedChecks, prefillFromReading, prefillOfBill, readTota
 
 const ALERT_LINK = 'shrink-0 font-medium text-link underline underline-offset-2'
 
-export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; itemId: string; as: 'reading' | 'bill' | 'new'; kind?: VoucherKind }) {
+export function ExpensePage({ clientId, itemId, as, kind, back, run }: { clientId: string; itemId: string; as: 'reading' | 'bill' | 'new'; kind?: VoucherKind; back?: string; run?: string }) {
   const { can } = useSession()
   const navigate = useNavigate()
   const client = useQuery(clientDetail(clientId))
@@ -82,7 +83,10 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const mayPost = can('journal.approve') && !!client.data?.can_post
   const mayUpload = can('document.upload') && !!client.data?.can_post
 
-  const listPath = () => void navigate({ to: '/clients/$clientId/bills', params: { clientId } })
+  // Opened from a GST difference: back to it, not to the list.
+  const gstSearch = back === undefined ? null : Object.fromEntries([...new URLSearchParams(back)].map(([k, v]) => [k, k === 'fy' ? Number(v) : v]))
+  const fromGst = useRouterState({ select: (s) => (s.location.state as { billFromGst?: BillFromGst }).billFromGst })
+  const listPath = () => void navigate(gstSearch ? { to: '/clients/$clientId/gst' as never, params: { clientId } as never, search: gstSearch as never } : { to: '/clients/$clientId/bills', params: { clientId } })
 
   const [locked, setLocked] = useState<{ file: File; wrong: boolean } | null>(null)
 
@@ -97,7 +101,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
       const made = await upload.mutateAsync({ file, book: false, password })
       setLocked(null)
       if (made.status !== 'OPEN') toast.message(made.status === 'DISCARDED' ? 'This file was set aside earlier.' : 'This invoice is already booked.')
-      void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: made.id }, search: { as: 'reading' }, replace: true })
+      void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: made.id }, search: { as: 'reading', back, run }, replace: true })
     } catch (e) {
       if (isApiError(e) && isLockedCode(e.code)) setLocked({ file, wrong: e.code === 'password_incorrect' })
       else toast.error(messageOf(e))
@@ -127,7 +131,8 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const here = waiting.findIndex((r) => r.id === reading?.id)
   const nextUp = here >= 0 ? [...waiting.slice(here + 1), ...waiting.slice(0, here)][0] : undefined
   function saved() {
-    if (after.current === 'next' && nextUp) void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: nextUp.id }, search: { as: 'reading' } })
+    if (gstSearch) return void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId } as never, search: { ...gstSearch, refresh: run } as never })
+    if (after.current === 'next' && nextUp) void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: nextUp.id }, search: { as: 'reading', back, run } })
     else listPath()
   }
 
@@ -147,7 +152,9 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
     ? prefillOfBill(bill, bill.document ?? reading?.document, reading, standard)
     : reading
       ? (prefillFromReading(reading, headLedger) ?? blankPrefill(wantedKind, standard))
-      : blankPrefill(wantedKind, standard)
+      : fromGst && as === 'new'
+        ? prefillFromGst(fromGst, blankPrefill(wantedKind, standard))
+        : blankPrefill(wantedKind, standard)
   const documentId = bill?.document ?? reading?.document ?? null
   const filename = reading?.filename ?? ''
 
@@ -211,8 +218,8 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
       <input ref={input} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose a receipt" onChange={(e) => void take(e.target.files?.[0])} />
 
       <section aria-label="Form" className={cn('min-w-0', viewer && 'lg:order-2 lg:pl-6')}>
-        <Link to="/clients/$clientId/bills" params={{ clientId }} className="no-print inline-flex items-center gap-1 text-sm text-primary hover:underline">
-          <ChevronLeft className="size-4" aria-hidden /> Purchases &amp; Sales
+        <Link to={(gstSearch ? '/clients/$clientId/gst' : '/clients/$clientId/bills') as never} params={{ clientId } as never} search={(gstSearch ?? {}) as never} className="no-print inline-flex items-center gap-1 text-sm text-primary hover:underline">
+          <ChevronLeft className="size-4" aria-hidden /> {gstSearch ? 'GST reconciliation' : 'Purchases & Sales'}
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

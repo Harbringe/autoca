@@ -89,6 +89,7 @@ DOMAIN_ERRORS = {
     # GST reconciliation: an unreadable upload, and a rule that refused the step.
     "GstParseError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "gst_file_unreadable"),
     "GstError": (status.HTTP_409_CONFLICT, "gst_rule"),
+    "PortalSignInNeeded": (status.HTTP_409_CONFLICT, "gst_portal_sign_in"),
     # Importing a client's chart and opening balances from Tally.
     "TallyParseError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "tally_file_unreadable"),
     "TallyTooLargeError": (status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "tally_file_too_large"),

@@ -257,12 +257,18 @@ def _doc_key(inv: Invoice) -> tuple[str, str, bool]:
     return (*inv.key, inv.section is Section.CDN)
 
 
-def _looks_like_same_invoice(book: Invoice, portal: Invoice) -> bool:
-    """Same supplier, same tax within tolerance, and a near-identical number or date."""
+def _looks_like_same_invoice(book: Invoice, portal: Invoice, near_days: int | None = None) -> bool:
+    """Same supplier, same tax within tolerance, and a near-identical number or date.
+
+    ``near_days`` also asks for dates that close. Over a year a supplier's equal monthly bills (rent, say) have numbers one apart
+    and are still different bills."""
     if book.gstin != portal.gstin or (book.section is Section.CDN) != (portal.section is Section.CDN):
         return False
     if abs(book.tax_paise - portal.tax_paise) > TOLERANCE_PAISE * len(TAX_HEADS):
         return False
+    if near_days is not None:
+        if book.invoice_date is None or portal.invoice_date is None or abs((book.invoice_date - portal.invoice_date).days) > near_days:
+            return False
     same_date = book.invoice_date is not None and book.invoice_date == portal.invoice_date
     close_no = _edit_distance_at_most_two(
         normalise_invoice_no(book.invoice_no), normalise_invoice_no(portal.invoice_no)
@@ -322,13 +328,15 @@ def reconcile(
     period_start: datetime.date,
     other_periods: dict[tuple[str, str], datetime.date] | None = None,
     claimed_elsewhere: dict[tuple[str, str], datetime.date] | None = None,
+    near_days: int | None = None,
 ) -> Reconciliation:
     """Compare one GSTIN's purchase register with its GSTR-2B for one period.
 
     ``other_periods`` maps an invoice to the month of a *different* GSTR-2B it
     appears in, and ``claimed_elsewhere`` to the month of a different
     reconciliation that already took its credit. The first turns "missing" into
-    "wrong period"; the second stops a credit being taken twice.
+    "wrong period"; the second stops a credit being taken twice. ``near_days`` limits how far apart in date two invoices with
+    similar numbers may be and still be offered as the same one (``gst.purchase_year``).
     """
     other_periods = other_periods or {}
     claimed_elsewhere = claimed_elsewhere or {}
@@ -505,7 +513,7 @@ def reconcile(
     free_portal = {k: p for k, p in portal_by_key.items() if k not in used_portal}
     for b in unresolved:
         candidate_key = next(
-            (k for k, p in free_portal.items() if _looks_like_same_invoice(b, p)), None
+            (k for k, p in free_portal.items() if _looks_like_same_invoice(b, p, near_days)), None
         )
         if candidate_key is not None:
             p = free_portal.pop(candidate_key)

@@ -65,6 +65,7 @@ from api.views.gst import (
 )
 from api.views.gst_advances import AdvancesViewSet
 from api.views.gst_e_documents import BillEDocumentViewSet, NicViewSet, TripSheetViewSet
+from api.views.gst_purchase_year import PurchaseYearViewSet
 from api.views.gst_returns import PortalReturnFileViewSet, PortalReturnViewSet
 from api.views.gst_sales import SalesReconSignOffView, SalesReconViewSet
 from api.views.gst_yearend import MonthlyTaxViewSet, NineCFiledView, NineCViewSet
@@ -527,6 +528,21 @@ urlpatterns = [
             ("evc/", "evc", PortalReturnFileViewSet, {"post": "evc"}),
             ("file/", "file", PortalReturnFileViewSet, {"post": "file"}),
         )
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/purchase-year/",
+        PurchaseYearViewSet.as_view({"get": "year"}),
+        name="gst-purchase-year",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/purchase-year/export/",
+        PurchaseYearViewSet.as_view({"get": "export"}),
+        name="gst-purchase-year-export",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/purchase-year/<str:month>/fetch/",
+        PurchaseYearViewSet.as_view({"post": "fetch"}),
+        name="gst-purchase-year-fetch",
     ),
     path(
         "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/",

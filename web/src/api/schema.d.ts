@@ -2270,6 +2270,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A year's purchases against GSTR-2B, matched once over the whole year
+         * @description Reads the books and every GSTR-2B here that can carry the year's bills, and changes nothing. Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["gst_purchase_year"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/{month}/fetch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch one return period's GSTR-2B from the portal
+         * @description Loads it into that period's reconciliation, starting one if there is none. A signed-off period is refused. `409 gst_portal_sign_in` when the taxpayer has to sign in to the portal (again). Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["gst_purchase_year_fetch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The year as Excel: month by month, and the differences still open
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["gst_purchase_year_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/": {
         parameters: {
             query?: never;
@@ -12245,6 +12311,91 @@ export interface components {
             amount_paise: number;
             amount_display: string;
         };
+        PurchaseYear: {
+            start: number;
+            registration: components["schemas"]["PurchaseYearRegistration"];
+            periods: components["schemas"]["PurchaseYearPeriod"][];
+            /** @description Periods that are over whose GSTR-2B is not here: until then the differences are incomplete. */
+            missing: string[];
+            /** @description The last return the year's credit can be claimed in. */
+            last_month: string;
+            /** @description Purchases that name none of the client's GSTINs, left out. */
+            unassigned: number;
+            totals: components["schemas"]["PurchaseYearTotal"][];
+            /** @description Every document except the plainly matched ones. */
+            lines: components["schemas"]["PurchaseYearLine"][];
+        };
+        PurchaseYearFetched: {
+            month: string;
+            rows: number;
+        };
+        /** @description One document; amounts in paise, a credit note's negative. */
+        PurchaseYearLine: {
+            id: string;
+            status: components["schemas"]["Status508Enum"];
+            open: boolean;
+            supplier: string;
+            gstin: string;
+            number: string;
+            /** @description A credit note. */
+            note: boolean;
+            /** @description The return period it is counted in: the books' where they have it. */
+            month: string;
+            books_month: string | null;
+            /** @description The GSTR-2B it was found in. */
+            portal_month: string | null;
+            /** Format: date */
+            books_date: string | null;
+            /** Format: date */
+            portal_date: string | null;
+            books_taxable: number | null;
+            books_tax: number | null;
+            portal_taxable: number | null;
+            portal_tax: number | null;
+            remark: string;
+            /**
+             * Format: uuid
+             * @description The monthly reconciliation to open for it.
+             */
+            run: string | null;
+        };
+        PurchaseYearPeriod: {
+            /** @description The return month, 2025-06; a quarterly filer's is the quarter's last. */
+            month: string;
+            covers: string[];
+            /** @description A return after the year ended, read only for the year's bills reported late. */
+            after_year: boolean;
+            /** @description The portal has made this GSTR-2B: it does on the 14th of the next month. */
+            ready: boolean;
+            /** @description Its GSTR-2B is here, fetched or uploaded. */
+            fetched: boolean;
+            signed_off: boolean;
+            /**
+             * Format: uuid
+             * @description The period's own reconciliation.
+             */
+            run: string | null;
+            source: components["schemas"]["Source3d9Enum"];
+            books: components["schemas"]["SalesTotal"] | null;
+            portal: components["schemas"]["SalesTotal"] | null;
+            /** @description GST in the difference that is only a bill falling in one month here and another there. Nil over the year. */
+            timing: number;
+            /** @description Differences still open. */
+            open: number;
+        };
+        PurchaseYearRegistration: {
+            /** Format: uuid */
+            id: string;
+            gstin: string;
+        };
+        PurchaseYearTotal: {
+            status: components["schemas"]["Status508Enum"];
+            label: string;
+            open: boolean;
+            count: number;
+            books_tax: number;
+            portal_tax: number;
+        };
         ReadFields: {
             supplier_name: string;
             /** @description Every valid GSTIN printed on the invoice, in order. */
@@ -13827,6 +13978,23 @@ export interface components {
          * @enum {string}
          */
         Status42dEnum: "draft" | "signed_off";
+        /**
+         * @description * `matched` - matched
+         *     * `other_month` - other_month
+         *     * `reverse_charge` - reverse_charge
+         *     * `import` - import
+         *     * `previous_year` - previous_year
+         *     * `no_gst` - no_gst
+         *     * `decided` - decided
+         *     * `differs` - differs
+         *     * `to_confirm` - to_confirm
+         *     * `not_in_2b` - not_in_2b
+         *     * `not_in_books` - not_in_books
+         *     * `duplicate` - duplicate
+         *     * `no_gstin` - no_gstin
+         * @enum {string}
+         */
+        Status508Enum: "matched" | "other_month" | "reverse_charge" | "import" | "previous_year" | "no_gst" | "decided" | "differs" | "to_confirm" | "not_in_2b" | "not_in_books" | "duplicate" | "no_gstin";
         /**
          * @description * `RECEIVED` - Received
          *     * `PARSED` - Parsed
@@ -20497,6 +20665,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    gst_purchase_year: {
+        parameters: {
+            query: {
+                /** @description The year the financial year begins in: 2025 for 2025-26. */
+                fy: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseYear"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    gst_purchase_year_fetch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseYearFetched"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    gst_purchase_year_export: {
+        parameters: {
+            query: {
+                /** @description The year the financial year begins in: 2025 for 2025-26. */
+                fy: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };

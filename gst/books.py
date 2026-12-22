@@ -39,6 +39,20 @@ class BooksLoad:
 def load_register_from_books(run: ReconRun) -> BooksLoad:
     """Replace the run's register rows with the return's purchase bills (the month, or a quarterly filer's quarter) and the debit notes that reverse purchases."""
     _require_open(run)
+    rows, unassigned = rows_from_books(run)
+    run.register_rows.all().delete()
+    RegisterInvoice.objects.bulk_create(rows)
+    # The books are the source, so there is no uploaded file to point at: the run records that its register is the books.
+    run.register_document = None
+    run.register_from_books = True
+    run.save(update_fields=["register_document", "register_from_books"])
+    return BooksLoad(rows=len(rows), unassigned=unassigned)
+
+
+def rows_from_books(run: ReconRun) -> tuple[list[RegisterInvoice], int]:
+    """The register rows the books give for the run's return, unsaved, and how many bills no GSTIN could be told for.
+
+    ``run`` need not be saved either: the year's reconciliation reads a month nobody has started a run for."""
     only_registration = GstRegistration.objects.filter(client=run.client).count() == 1
     first, after = run.covers  # the month, or a quarterly filer's whole quarter
     month = Q(bill_date__gte=first, bill_date__lt=after)
@@ -57,7 +71,6 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
         # An entry with no bill names none of our GSTINs, so with several it is counted rather than guessed.
         unassigned, carried = unassigned + len(carried), []
 
-    run.register_rows.all().delete()
     rows = []
     for position, bill in enumerate(bills, start=1):
         row = RegisterInvoice(
@@ -85,12 +98,7 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
         )
         row.set_gstin(gstin)
         rows.append(row)
-    RegisterInvoice.objects.bulk_create(rows)
-    # The books are the source, so there is no uploaded file to point at: the run records that its register is the books.
-    run.register_document = None
-    run.register_from_books = True
-    run.save(update_fields=["register_document", "register_from_books"])
-    return BooksLoad(rows=len(rows), unassigned=unassigned)
+    return rows, unassigned
 
 
 def _booked_without_a_bill(run: ReconRun, first, after) -> list[tuple[dict, str]]:

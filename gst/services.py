@@ -60,6 +60,10 @@ class GstError(RuntimeError):
     """A reconciliation rule refused the request. The message is for a person."""
 
 
+class PortalSignInNeeded(GstError):
+    """The taxpayer has to sign in to the GST portal (again) before anything more can be fetched."""
+
+
 # ---------------------------------------------------------------------------
 # Registrations and runs
 # ---------------------------------------------------------------------------
@@ -378,6 +382,10 @@ def match_key(firm_id, gstin: str, invoice_no: str) -> str:
     return invoice_key(firm_id, gstin, invoice_no)
 
 
+def reverse_charge_parties(client: Client) -> set[str]:
+    return set(Party.objects.filter(client=client, rcm_default=True).exclude(gstin_hash="").values_list("gstin_hash", flat=True))
+
+
 def _as_invoice(row, prefix: str, rcm_parties: set[str]) -> Invoice:
     gstin = row.gstin
     return Invoice(
@@ -447,12 +455,20 @@ def _gstins_from_2b(run: ReconRun) -> int:
     takes that GSTIN: the invoice itself may be missing from 2B, or carry another number, and the match then says which.
     Anything less certain is left for a person. Returns how many were filled.
     """
+    filled = fill_gstins(run.register_rows.all(), run.portal_rows.all())
+    for row in filled:
+        row.save(update_fields=["gstin_enc", "gstin_hash"])
+    return len(filled)
+
+
+def fill_gstins(register_rows, portal_rows) -> list[RegisterInvoice]:
+    """The rule of ``_gstins_from_2b`` over any two lists of rows. Sets the GSTINs without saving, and returns the rows it set."""
     portal_by_no: dict[str, list[Gstr2bInvoice]] = {}
-    for p in run.portal_rows.all():
+    for p in portal_rows:
         if p.gstin:
             portal_by_no.setdefault(matching.normalise_invoice_no(p.invoice_no), []).append(p)
     if not portal_by_no:
-        return 0
+        return []
     tolerance = matching.TOLERANCE_PAISE
 
     def tax(row) -> int:
@@ -468,8 +484,8 @@ def _gstins_from_2b(run: ReconRun) -> int:
             if name(p.supplier_name):
                 gstins_by_name.setdefault(name(p.supplier_name), set()).add(p.gstin)
 
-    filled = 0
-    for row in run.register_rows.all():
+    filled = []
+    for row in register_rows:
         if row.gstin:
             continue
         by_name = gstins_by_name.get(name(row.supplier_name), set())
@@ -484,8 +500,7 @@ def _gstins_from_2b(run: ReconRun) -> int:
         if len(gstins) != 1:
             continue
         row.set_gstin(gstins.pop())
-        row.save(update_fields=["gstin_enc", "gstin_hash"])
-        filled += 1
+        filled.append(row)
     return filled
 
 
@@ -501,11 +516,7 @@ def reconcile_run(run: ReconRun) -> matching.Reconciliation:
 
     _gstins_from_2b(run)
     # A party the client already treats as reverse-charge stays that way here.
-    rcm_parties = set(
-        Party.objects.filter(client=run.client, rcm_default=True)
-        .exclude(gstin_hash="")
-        .values_list("gstin_hash", flat=True)
-    )
+    rcm_parties = reverse_charge_parties(run.client)
     books = {f"reg:{r.pk}": r for r in run.register_rows.all()}
     portal = {f"2b:{r.pk}": r for r in run.portal_rows.all()}
     other_periods, claimed_elsewhere = _other_months(run)
@@ -574,8 +585,11 @@ _NOTE_KEY = "cdn:"
 
 
 def decision_key(match: ReconMatch) -> str:
-    row = match.register_invoice or match.portal_invoice
-    key = match_key(match.firm_id, row.gstin, row.invoice_no)
+    return row_key(match.register_invoice or match.portal_invoice)
+
+
+def row_key(row: RegisterInvoice | Gstr2bInvoice) -> str:
+    key = match_key(row.firm_id, row.gstin, row.invoice_no)
     return (_NOTE_KEY + key)[:64] if row.section == Section.CDN.value else key
 
 
@@ -768,7 +782,7 @@ def _end_session(reg: GstRegistration) -> None:
 def _live_token(reg: GstRegistration) -> str:
     """The session token, renewed first when it is near its end. Raises ``GstError`` when the taxpayer must sign in again."""
     if not portal_connected(reg):
-        raise GstError("Connect to the GST portal first: the taxpayer signs in once with an OTP.")
+        raise PortalSignInNeeded("Connect to the GST portal first: the taxpayer signs in once with an OTP.")
     if reg.portal_session_expires - timezone.now() < SESSION_RENEW_BEFORE:
         renew_portal_session(reg)
     return reg.portal_session
@@ -781,7 +795,7 @@ def renew_portal_session(reg: GstRegistration) -> None:
         session = get_gstportal().refresh(reg.portal_session)
     except PortalSessionExpired as exc:
         _end_session(reg)
-        raise GstError("The portal session has ended. Sign in again with a new OTP.") from exc
+        raise PortalSignInNeeded("The portal session has ended. Sign in again with a new OTP.") from exc
     except PortalError as exc:
         raise GstError(str(exc)) from exc
     reg.set_portal_session(reg.portal_username, session.token, session.expires_at)
@@ -816,13 +830,16 @@ def keep_portal_sessions_alive(within: datetime.timedelta = KEEP_ALIVE_WITHIN) -
 def fetch_portal(run: ReconRun, user: User | None) -> int:
     """Download this return's GSTR-2B from the portal and load it exactly as an uploaded file is loaded."""
     _require_open(run, lock=False)  # an early refusal; ``load_portal`` below checks again under the lock
-    reg = run.registration
+    data = download_gstr2b(run.registration, run.period_start)
+    return load_portal(run, data, f"gstr2b-{run.period_start:%Y-%m}-from-portal.json", user)
+
+
+def download_gstr2b(reg: GstRegistration, period_start: datetime.date) -> bytes:
     token = _live_token(reg)
     try:
-        data = get_gstportal().fetch_gstr2b(token, run.period_start.year, run.period_start.month)
+        return get_gstportal().fetch_gstr2b(token, period_start.year, period_start.month)
     except PortalSessionExpired as exc:
         _end_session(reg)
-        raise GstError("The portal session has ended. Sign in again with a new OTP.") from exc
+        raise PortalSignInNeeded("The portal session has ended. Sign in again with a new OTP.") from exc
     except PortalError as exc:
         raise GstError(str(exc)) from exc
-    return load_portal(run, data, f"gstr2b-{run.period_start:%Y-%m}-from-portal.json", user)

@@ -6234,6 +6234,162 @@ paths:
               schema:
                 $ref: '#/components/schemas/GstError'
           description: ''
+  /api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/:
+    get:
+      operationId: gst_purchase_year
+      description: |-
+        Reads the books and every GSTR-2B here that can carry the year's bills, and changes nothing. Requires `gst.view`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+      summary: A year's purchases against GSTR-2B, matched once over the whole year
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: fy
+        schema:
+          type: integer
+        description: 'The year the financial year begins in: 2025 for 2025-26.'
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseYear'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+  /api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/{month}/fetch/:
+    post:
+      operationId: gst_purchase_year_fetch
+      description: |-
+        Loads it into that period's reconciliation, starting one if there is none. A signed-off period is refused. `409 gst_portal_sign_in` when the taxpayer has to sign in to the portal (again). Requires `gst.prepare`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+      summary: Fetch one return period's GSTR-2B from the portal
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: month
+        schema:
+          type: string
+        required: true
+      tags:
+      - gst
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseYearFetched'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GstError'
+          description: ''
+  /api/v1/clients/{client_id}/gst/registrations/{id}/purchase-year/export/:
+    get:
+      operationId: gst_purchase_year_export
+      description: |-
+        Requires `gst.view`.
+
+        Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+      summary: 'The year as Excel: month by month, and the differences still open'
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: fy
+        schema:
+          type: integer
+        description: 'The year the financial year begins in: 2025 for 2025-26.'
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - gst
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/:
     get:
       operationId: clients_gst_registrations_returns_retrieve
@@ -27981,6 +28137,225 @@ components:
       - amount_display
       - amount_paise
       - bill
+    PurchaseYear:
+      type: object
+      properties:
+        start:
+          type: integer
+        registration:
+          $ref: '#/components/schemas/PurchaseYearRegistration'
+        periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseYearPeriod'
+        missing:
+          type: array
+          items:
+            type: string
+          description: 'Periods that are over whose GSTR-2B is not here: until then
+            the differences are incomplete.'
+        last_month:
+          type: string
+          description: The last return the year's credit can be claimed in.
+        unassigned:
+          type: integer
+          description: Purchases that name none of the client's GSTINs, left out.
+        totals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseYearTotal'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseYearLine'
+          description: Every document except the plainly matched ones.
+      required:
+      - last_month
+      - lines
+      - missing
+      - periods
+      - registration
+      - start
+      - totals
+      - unassigned
+    PurchaseYearFetched:
+      type: object
+      properties:
+        month:
+          type: string
+        rows:
+          type: integer
+      required:
+      - month
+      - rows
+    PurchaseYearLine:
+      type: object
+      description: One document; amounts in paise, a credit note's negative.
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/Status508Enum'
+        open:
+          type: boolean
+        supplier:
+          type: string
+        gstin:
+          type: string
+        number:
+          type: string
+        note:
+          type: boolean
+          description: A credit note.
+        month:
+          type: string
+          description: 'The return period it is counted in: the books'' where they
+            have it.'
+        books_month:
+          type: string
+          nullable: true
+        portal_month:
+          type: string
+          nullable: true
+          description: The GSTR-2B it was found in.
+        books_date:
+          type: string
+          format: date
+          nullable: true
+        portal_date:
+          type: string
+          format: date
+          nullable: true
+        books_taxable:
+          type: integer
+          nullable: true
+        books_tax:
+          type: integer
+          nullable: true
+        portal_taxable:
+          type: integer
+          nullable: true
+        portal_tax:
+          type: integer
+          nullable: true
+        remark:
+          type: string
+        run:
+          type: string
+          format: uuid
+          nullable: true
+          description: The monthly reconciliation to open for it.
+      required:
+      - books_date
+      - books_month
+      - books_tax
+      - books_taxable
+      - gstin
+      - id
+      - month
+      - note
+      - number
+      - open
+      - portal_date
+      - portal_month
+      - portal_tax
+      - portal_taxable
+      - remark
+      - run
+      - status
+      - supplier
+    PurchaseYearPeriod:
+      type: object
+      properties:
+        month:
+          type: string
+          description: The return month, 2025-06; a quarterly filer's is the quarter's
+            last.
+        covers:
+          type: array
+          items:
+            type: string
+        after_year:
+          type: boolean
+          description: A return after the year ended, read only for the year's bills
+            reported late.
+        ready:
+          type: boolean
+          description: 'The portal has made this GSTR-2B: it does on the 14th of the
+            next month.'
+        fetched:
+          type: boolean
+          description: Its GSTR-2B is here, fetched or uploaded.
+        signed_off:
+          type: boolean
+        run:
+          type: string
+          format: uuid
+          nullable: true
+          description: The period's own reconciliation.
+        source:
+          $ref: '#/components/schemas/Source3d9Enum'
+        books:
+          allOf:
+          - $ref: '#/components/schemas/SalesTotal'
+          nullable: true
+        portal:
+          allOf:
+          - $ref: '#/components/schemas/SalesTotal'
+          nullable: true
+        timing:
+          type: integer
+          description: GST in the difference that is only a bill falling in one month
+            here and another there. Nil over the year.
+        open:
+          type: integer
+          description: Differences still open.
+      required:
+      - after_year
+      - books
+      - covers
+      - fetched
+      - month
+      - open
+      - portal
+      - ready
+      - run
+      - signed_off
+      - source
+      - timing
+    PurchaseYearRegistration:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        gstin:
+          type: string
+      required:
+      - gstin
+      - id
+    PurchaseYearTotal:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/Status508Enum'
+        label:
+          type: string
+        open:
+          type: boolean
+        count:
+          type: integer
+        books_tax:
+          type: integer
+        portal_tax:
+          type: integer
+      required:
+      - books_tax
+      - count
+      - label
+      - open
+      - portal_tax
+      - status
     ReadFields:
       type: object
       properties:
@@ -31001,6 +31376,36 @@ components:
       description: |-
         * `draft` - Draft
         * `signed_off` - Signed off
+    Status508Enum:
+      enum:
+      - matched
+      - other_month
+      - reverse_charge
+      - import
+      - previous_year
+      - no_gst
+      - decided
+      - differs
+      - to_confirm
+      - not_in_2b
+      - not_in_books
+      - duplicate
+      - no_gstin
+      type: string
+      description: |-
+        * `matched` - matched
+        * `other_month` - other_month
+        * `reverse_charge` - reverse_charge
+        * `import` - import
+        * `previous_year` - previous_year
+        * `no_gst` - no_gst
+        * `decided` - decided
+        * `differs` - differs
+        * `to_confirm` - to_confirm
+        * `not_in_2b` - not_in_2b
+        * `not_in_books` - not_in_books
+        * `duplicate` - duplicate
+        * `no_gstin` - no_gstin
     Status58cEnum:
       enum:
       - RECEIVED

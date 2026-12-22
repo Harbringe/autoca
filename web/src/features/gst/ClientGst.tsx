@@ -1,4 +1,5 @@
 // A client's GST reconciliation: purchases (its GSTINs, its runs, and with ?run= one run) and sales (with ?sales= the year or a period).
+// ?purchases=year is the whole year's purchases.
 
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -23,6 +24,7 @@ import { usePageTitle } from '@/lib/title'
 import { useSession } from '@/session/session'
 import { EInvoicing } from './EInvoicing'
 import { coverName, defaultPeriod, periodProblem, returnChoices } from './logic'
+import { PurchaseYear } from './PurchaseYear'
 import { RunPage } from './RunPage'
 import { SalesPeriod } from './SalesPeriod'
 import { SalesYear } from './SalesYear'
@@ -44,7 +46,7 @@ const FILING_OPTIONS = (Object.keys(FILING_LABEL) as GstRegistration['filing_fre
   </option>
 ))
 
-export function ClientGst({ clientId, runId, sales, registration }: { clientId: string; runId?: string; sales?: string; registration?: string }) {
+export function ClientGst({ clientId, runId, sales, purchases, registration }: { clientId: string; runId?: string; sales?: string; purchases?: 'year'; registration?: string }) {
   usePageTitle('GST reconciliation')
   if (runId) return <RunPage clientId={clientId} runId={runId} />
   if (sales && sales !== 'year' && registration) return <SalesPeriod key={`${registration}/${sales}`} clientId={clientId} registration={registration} month={sales} />
@@ -59,10 +61,11 @@ export function ClientGst({ clientId, runId, sales, registration }: { clientId: 
   return (
     <div className="grid gap-5 [&>*]:min-w-0">
       <nav aria-label="Reconciliations" className="no-print flex flex-wrap gap-1 border-b">
-        {tab('Purchases (GSTR-2B)', {}, !sales)}
+        {tab('Purchases (GSTR-2B)', {}, !sales && !purchases)}
+        {tab('Purchases, full year', { purchases: 'year' }, !sales && !!purchases)}
         {tab('Sales (GSTR-1)', { sales: 'year' }, !!sales)}
       </nav>
-      {sales ? <SalesYear clientId={clientId} registration={registration} /> : <RunsAndRegistrations clientId={clientId} />}
+      {sales ? <SalesYear clientId={clientId} registration={registration} /> : purchases ? <PurchaseYear key={registration} clientId={clientId} registration={registration} /> : <RunsAndRegistrations clientId={clientId} />}
     </div>
   )
 }

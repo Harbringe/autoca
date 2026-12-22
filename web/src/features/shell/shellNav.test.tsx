@@ -105,7 +105,7 @@ describe('the rail', () => {
     recordRecentClient('a')
     await inRouter('/clients/a/daybook', <Rail onShortcuts={() => {}} />)
     const main = await screen.findByRole('navigation', { name: 'Main' })
-    expect(within(main).getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Home', 'Clients', 'Alerts', 'Staff', 'Settings'])
+    expect(within(main).getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Home', 'Clients', 'Alerts', 'Staff', 'Support', 'Settings'])
     // Inside a client the rail carries no firm count: the bell speaks for the client.
     expect(within(main).getByRole('link', { name: 'Alerts' })).toBeInTheDocument()
     const recent = await screen.findByRole('region', { name: 'Recent clients' })

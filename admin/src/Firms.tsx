@@ -1,83 +1,63 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { get, post, type Firm } from './api'
-import { Card, OnceLink, Problem, Table, useLoad, when } from './ui'
+import { HEALTH, useHealth } from './health'
+import { DataTable, type Column } from './table'
+import { Form, OnceLink, Page, Problem, Tag, useLoad, useRun } from './ui'
+import { count } from './usage'
+import { day, when } from './words'
 
-const BLANK = { name: '', owner_name: '', owner_email: '' }
+export const accessTag = (f: { is_active: boolean; read_only?: boolean }) =>
+  !f.is_active ? <Tag tone="bad">Disabled</Tag> : f.read_only ? <Tag tone="warn">Read-only</Tag> : <Tag tone="good">Active</Tag>
+const accessWord = (f: Firm) => (!f.is_active ? 'Disabled' : f.read_only ? 'Read-only' : 'Active')
 
 export function Firms({ open }: { open: (id: string) => void }) {
   const { data, error, again } = useLoad(() => get<{ firms: Firm[] }>('/admin-api/firms'), 'firms')
+  const { problem, run } = useRun(again)
+  const health = useHealth()
   const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState(BLANK)
-  const [problem, setProblem] = useState('')
   const [link, setLink] = useState('')
-  const [search, setSearch] = useState('')
-  const shown = (data?.firms ?? []).filter((f) => f.name.toLowerCase().includes(search.toLowerCase()))
 
-  async function create(event: FormEvent) {
-    event.preventDefault()
-    setProblem('')
-    try {
-      const made = await post<{ link: string }>('/admin-api/firms', form)
-      setLink(made.link)
-      setAdding(false)
-      setForm(BLANK)
-      again()
-    } catch (e) {
-      setProblem((e as Error).message)
-    }
-  }
-
-  const field = (key: keyof typeof BLANK, label: string, type = 'text') => (
-    <label>
-      {label}
-      <input type={type} required={key !== 'owner_name'} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-    </label>
-  )
+  const number = (key: 'people' | 'clients' | 'pending_invites', label: string): Column<Firm> => ({ key, label, kind: 'number', value: (f) => f[key], cell: (f) => count(f[key]), total: (all) => count(all.reduce((n, f) => n + f[key], 0)) })
+  const columns: Column<Firm>[] = [
+    { key: 'name', label: 'Firm', value: (f) => f.name, cell: (f) => <button className="link" onClick={() => open(f.id)}>{f.name}</button> },
+    { key: 'access', label: 'Access', value: accessWord, cell: accessTag },
+    {
+      key: 'health',
+      label: 'Health',
+      value: (f) => (health.data?.firms[f.id] ? HEALTH[health.data.firms[f.id]!.state][0] : null),
+      cell: (f) => {
+        const h = health.data?.firms[f.id]
+        return h ? <><Tag tone={HEALTH[h.state][1]}>{HEALTH[h.state][0]}</Tag>{h.reasons[0] && h.state !== 'off' && <div className="cell-sub">{h.reasons[0]}{h.reasons.length > 1 && `, and ${h.reasons.length - 1} more`}</div>}</> : '…'
+      },
+    },
+    number('people', 'People'),
+    number('pending_invites', 'Invitations waiting'),
+    number('clients', 'Clients'),
+    { key: 'trial', label: 'Trial ends', value: (f) => f.trial_ends_on ?? null, cell: (f) => <span className="date">{day(f.trial_ends_on ?? null)}</span> },
+    { key: 'created', label: 'Created', value: (f) => f.created_at ?? null, cell: (f) => <span className="date">{day(f.created_at ?? null)}</span> },
+    { key: 'last', label: 'Last activity', value: (f) => f.last_activity, cell: (f) => <span className="date">{when(f.last_activity)}</span> },
+  ]
 
   return (
-    <>
-      <div className="row spread">
-        <h1>Firms</h1>
-        <span className="row">
-          <input aria-label="Search firms" placeholder="Search firms" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button className="primary" onClick={() => setAdding(!adding)}>
-            New firm
-          </button>
-        </span>
-      </div>
+    <Page title="Firms" side={<button className="primary" onClick={() => setAdding(!adding)}>New firm</button>}>
       {link && <OnceLink label="The owner's invitation link" link={link} onClose={() => setLink('')} />}
       {adding && (
-        <Card title="New firm">
-          <form className="row" onSubmit={create}>
-            {field('name', 'Firm name')}
-            {field('owner_name', "Owner's name")}
-            {field('owner_email', "Owner's email", 'email')}
-            <button className="primary">Create and invite the owner</button>
-          </form>
-          <Problem message={problem} />
-        </Card>
+        <Form
+          title="New firm"
+          submit="Create and invite the owner"
+          onCancel={() => setAdding(false)}
+          fields={[
+            { name: 'name', label: 'Firm name', required: true },
+            { name: 'owner_name', label: "Owner's name" },
+            { name: 'owner_email', label: "Owner's email", type: 'email', required: true },
+          ]}
+          onSubmit={async (values) => {
+            if (await run(async () => setLink((await post<{ link: string }>('/admin-api/firms', values)).link))) setAdding(false)
+          }}
+        />
       )}
-      <Problem message={error} />
-      <Card title="All firms">
-        <Table head={['Firm', 'Access', 'People', 'Invitations waiting', 'Clients', 'Last activity']} empty={!!data && !shown.length}>
-          {shown.map((f) => (
-            <tr key={f.id}>
-              <td>
-                <button className="link" onClick={() => open(f.id)}>
-                  {f.name}
-                </button>
-              </td>
-              <td>
-                <span className={f.is_active ? 'tag' : 'tag bad'}>{f.is_active ? 'Active' : 'Disabled'}</span>
-              </td>
-              <td>{f.people}</td>
-              <td>{f.pending_invites}</td>
-              <td>{f.clients}</td>
-              <td>{when(f.last_activity)}</td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
-    </>
+      <Problem message={problem || error || health.error} />
+      <DataTable name="Firms" search="Search firms" columns={columns} rows={data?.firms ?? null} rowKey={(f) => f.id} start={{ key: 'name', down: false }} empty="No firms yet. Select New firm to create the first." />
+    </Page>
   )
 }

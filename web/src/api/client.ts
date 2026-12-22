@@ -12,6 +12,7 @@ import createClient from 'openapi-fetch'
 import { API_BASE } from '@/platform/env'
 import { send } from '@/platform/http'
 import { trackWrite } from './pending'
+import { noteFailure } from '@/lib/trail'
 import { ApiError, SESSION_CODES, type ApiErrorBody } from './errors'
 import type { paths } from './schema'
 
@@ -94,6 +95,7 @@ async function doFetch(request: Request): Promise<Response> {
 
   if (!response.ok) {
     const error = await errorFrom(response)
+    if (!SESSION_CODES.has(error.code)) noteFailure({ method: request.method, path: new URL(request.url).pathname, status: response.status, code: error.code, id: response.headers.get('X-Request-ID') ?? '' })
     if (SESSION_CODES.has(error.code)) sessionListeners.forEach((listener) => listener(error))
     throw error
   }

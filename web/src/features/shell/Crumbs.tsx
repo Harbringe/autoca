@@ -21,6 +21,7 @@ const FIRM_PAGE: Partial<Record<ModuleId, string>> = {
   pipeline: 'Work pipeline',
   alerts: 'Alerts',
   staff: 'Staff performance',
+  support: 'Support',
   settings: 'Settings',
   documents: 'Documents',
   bookkeeping: 'Bookkeeping',

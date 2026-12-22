@@ -1,6 +1,8 @@
 // What was used, and how it is shown. Every figure here is measured by the app unless it says otherwise.
 
-import type { ReactNode } from 'react'
+import { useState } from 'react'
+import type { Column } from './table'
+import { day } from './words'
 
 export interface Counts {
   requests: number
@@ -53,21 +55,36 @@ export const size = (bytes: number) => {
   }
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
 }
-export const time = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 120_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60_000)} min`)
+/** Two units at most, padded, so a column of durations can be compared down its right edge. */
+export const time = (ms: number) => {
+  const s = Math.round(ms / 1000)
+  const two = (n: number) => String(n).padStart(2, '0')
+  if (ms > 0 && ms < 1000) return '< 1s'
+  if (s < 60) return `${s}s`
+  return s < 3600 ? `${Math.floor(s / 60)}m ${two(s % 60)}s` : `${Math.floor(s / 3600).toLocaleString('en-IN')}h ${two(Math.floor((s % 3600) / 60))}m`
+}
 
-export type Column = { key: keyof Counts | 'billable_clients'; label: string; show: (n: number) => string }
-export const COLUMNS: Column[] = [
-  { key: 'ai_cost_micro_usd', label: 'AI cost', show: dollars },
+/** How a measure is written on screen, and the unit it is divided into for sorting and for a downloaded file. */
+export type Measure = { key: keyof Counts; label: string; show: (n: number) => string; per?: number; unit?: string }
+const MB = 1024 * 1024
+const inUsd = { show: dollars, per: 1_000_000, unit: 'USD' }
+const inMb = { show: size, per: MB, unit: 'MB' }
+const inSeconds = { show: time, per: 1000, unit: 'seconds' }
+export const MEASURES: Measure[] = [
+  { key: 'ai_cost_micro_usd', label: 'AI cost', ...inUsd },
   { key: 'ai_calls', label: 'AI calls', show: count },
   { key: 'ai_tokens', label: 'AI tokens', show: count },
-  { key: 'storage_bytes', label: 'Files stored', show: size },
+  { key: 'storage_bytes', label: 'Files stored', ...inMb },
   { key: 'requests', label: 'Requests', show: count },
-  { key: 'cpu_ms', label: 'Web CPU', show: time },
-  { key: 'job_ms', label: 'Job time', show: time },
-  { key: 'db_ms', label: 'Database time', show: time },
-  { key: 'bytes_out', label: 'Data sent', show: size },
+  { key: 'cpu_ms', label: 'Web CPU', ...inSeconds },
+  { key: 'job_ms', label: 'Job time', ...inSeconds },
+  { key: 'db_ms', label: 'Database time', ...inSeconds },
+  { key: 'bytes_out', label: 'Data sent', ...inMb },
   { key: 'errors', label: 'Errors', show: count },
 ]
+/** The same measures for a list of firms and a list of clients, each adding up at the foot. */
+export const measureColumns = <T extends Counts>(): Column<T>[] =>
+  MEASURES.map((m) => ({ key: m.key, label: m.label, kind: 'number', unit: m.unit, value: (r) => r[m.key] / (m.per ?? 1), cell: (r) => m.show(r[m.key]), total: (rows) => m.show(rows.reduce((sum, r) => sum + r[m.key], 0)) }))
 
 export const thisMonth = () => {
   const now = new Date()
@@ -83,35 +100,34 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
   )
 }
 
-export const Figures = ({ items }: { items: [string, ReactNode, string?][] }) => (
-  <div className="figures">
-    {items.map(([label, value, note]) => (
-      <div key={label}>
-        <span className="muted">{label}</span>
-        <b>{value}</b>
-        {note && <span className="muted">{note}</span>}
-      </div>
-    ))}
-  </div>
-)
-
-/** One bar a day. A single series, so the title names it and no legend is needed. */
-export function DailyChart({ days, pick, show, label }: { days: Day[]; pick: (d: Day) => number; show: (n: number) => string; label: string }) {
-  const max = Math.max(1, ...days.map(pick))
-  if (!days.length) return <p className="muted">Nothing recorded this month.</p>
+/** One bar a day. A single series, so the title names it and no legend is needed. Point at a bar, or reach it with Tab, for its figure. */
+export function DailyChart<D extends { day: string }>({ month, days, pick, show, label }: { month: string; days: D[]; pick: (d: D) => number; show: (n: number) => string; label: string }) {
+  const [at, setAt] = useState<string | null>(null)
+  if (!days.some((d) => pick(d))) return <p className="muted">Nothing recorded this month.</p>
+  const max = Math.max(...days.map(pick))
+  const [year, number] = month.split('-').map(Number) as [number, number]
+  const known = new Map(days.map((d) => [d.day, pick(d)]))
+  const all = Array.from({ length: new Date(year, number, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)
   return (
     <div>
-      <div className="bars" role="img" aria-label={`${label} by day, highest ${show(max)}`}>
-        {days.map((d) => (
-          <span key={d.day} title={`${d.day}: ${show(pick(d))}`}>
-            <i style={{ height: `${(pick(d) / max) * 100}%` }} />
-          </span>
-        ))}
-      </div>
-      <div className="row spread muted">
-        <span>{days[0]!.day}</span>
-        <span>highest {show(max)}</span>
-        <span>{days[days.length - 1]!.day}</span>
+      <div className="plot">
+        <div className="scale" aria-hidden="true">
+          <span>{show(max)}</span>
+          <span>{show(Math.round(max / 2))}</span>
+          <span>{show(0)}</span>
+        </div>
+        <div className="bars" role="group" aria-label={`${label} by day, highest ${show(max)}`}>
+          {all.map((d) => (
+            <button key={d} aria-label={`${day(d)}: ${show(known.get(d) ?? 0)}`} onMouseEnter={() => setAt(d)} onFocus={() => setAt(d)} onMouseLeave={() => setAt(null)} onBlur={() => setAt(null)}>
+              <i style={{ height: `${((known.get(d) ?? 0) / max) * 100}%` }} />
+            </button>
+          ))}
+        </div>
+        <div className="axis">
+          <span>{day(all[0]!)}</span>
+          <span>{at ? <b>{`${day(at)}: ${show(known.get(at) ?? 0)}`}</b> : ''}</span>
+          <span>{day(all[all.length - 1]!)}</span>
+        </div>
       </div>
     </div>
   )

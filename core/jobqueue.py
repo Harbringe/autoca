@@ -123,10 +123,24 @@ def firm_ids() -> list:
         return [row[0] for row in cursor.fetchall()]
 
 
+def paused_firms() -> set[str]:
+    """Firms whose work waits (``settings.FIRMS_PAUSED``). Their jobs stay in the queue and run once the firm is let go."""
+    path = getattr(settings, "FIRMS_PAUSED", None)
+    return import_string(path)() if path else set()
+
+
+def measured(firm_id, client_id):
+    """Counts background work that is not a queued job (``settings.WORK_METER``)."""
+    path = getattr(settings, "WORK_METER", None)
+    return import_string(path)(firm_id, client_id) if path else contextlib.nullcontext()
+
+
 def ranked_firms(kinds) -> list:
     """Firms with a job ready to claim, most deserving first: never served, then longest since a job of theirs finished, then firm id."""
-    ranked = []
+    ranked, paused = [], paused_firms()
     for firm_id in firm_ids():
+        if str(firm_id) in paused:
+            continue
         with firm_context(firm_id):
             if not Job.objects.filter(kind__in=kinds, status=JobStatus.PENDING, staged_at__isnull=False).exists():
                 continue

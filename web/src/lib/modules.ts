@@ -19,6 +19,7 @@ export type ModuleId =
   | 'analytics'
   | 'staff'
   | 'alerts'
+  | 'support'
   | 'settings'
 
 /** The client-scoped screens and the module each one belongs to. */
@@ -74,6 +75,7 @@ const SEGMENT_MODULE: Record<string, ModuleId> = {
   gst: 'gst',
   reports: 'reports',
   staff: 'staff',
+  support: 'support',
   settings: 'settings',
 }
 

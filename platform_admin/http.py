@@ -21,6 +21,8 @@ class Refused(Exception):
 
 
 def body(request) -> dict:
+    if (request.content_type or "").startswith("multipart/"):
+        return request.POST.dict()  # a message with files: every value is text
     try:
         data = json.loads(request.body or b"{}")
     except (ValueError, TypeError):
@@ -35,7 +37,9 @@ def text(data: dict, key: str, *, required: str = "", limit: int = 500) -> str:
     return value
 
 
-def endpoint(*methods):
+def endpoint(*methods, gate=owner_only):
+    """For the owner alone unless ``gate`` says otherwise."""
+
     def wrap(view):
         @functools.wraps(view)
         def run(request, *args, **kwargs):
@@ -50,6 +54,6 @@ def endpoint(*methods):
             except ValidationError as exc:
                 return refuse("refused", "; ".join(exc.messages), 400)
 
-        return require_http_methods(list(methods))(owner_only(run))
+        return require_http_methods(list(methods))(gate(run))
 
     return wrap

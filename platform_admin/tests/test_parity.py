@@ -53,4 +53,4 @@ def test_the_firm_page_lists_its_clients_and_who_has_the_second_step(admin, firm
 
 
 def test_the_jobs_list_answers(admin, firm):
-    assert admin.get("/admin-api/jobs").json() == {"jobs": []}
+    assert admin.get("/admin-api/jobs").json() ["jobs"] == []

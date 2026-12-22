@@ -231,6 +231,8 @@ MIDDLEWARE = [
     "platform_admin.meter.MeterMiddleware",
     "core.middleware.tenancy.TenantContextMiddleware",
     "core.middleware.audit.AuditMiddleware",
+    # Refuses changes from a firm the platform owner made read-only (removable). Inside audit, so the refusal is on record.
+    "platform_admin.control.AccessMiddleware",
     # Last: forgets the shared figures (core.freshness) after a person's change commits.
     "core.middleware.freshness.FreshnessMiddleware",
 ]
@@ -344,8 +346,18 @@ LOGIN_URL = "/auth/login/"
 SIGN_IN_ALLOWED = None
 #: Dotted path to a context manager ``(firm_id) -> report(outcome)`` that times a background job. None counts nothing.
 JOB_METER = "platform_admin.meter.job"
+# The same for the assistant's batches, for calls to the GST provider (it charges by the call), and for each day's stored files.
+WORK_METER = "platform_admin.meter.work"
+PAID_CALL_METER = "platform_admin.meter.paid_call"
+DAILY_METER = "platform_admin.meter.snapshot_storage"
+# The AWS profile the owner's admin reads the AWS bill with. Blank: whatever credentials the process has.
+COST_AWS_PROFILE = env("COST_AWS_PROFILE", "")
 #: How often each process writes its usage counts out.
 METER_FLUSH_SECONDS = 60
+#: Dotted path to ``callable() -> set of firm ids (str)`` whose background work waits. None pauses nobody.
+FIRMS_PAUSED = "platform_admin.control.paused_firms"
+#: Dotted path to ``callable(firm) -> list of messages`` shown at the top of the firm app. None shows none.
+FIRM_NOTICES = "platform_admin.control.notices"
 #: How long a password reset link made by the platform owner works.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 #: Where Django's own auth views land after a successful sign-in. Only the
@@ -685,7 +697,7 @@ REST_FRAMEWORK = {
     "COERCE_DECIMAL_TO_STRING": True,
     "DATETIME_FORMAT": "iso-8601",
     # Per signed-in person; see api/throttles.py. Backstops, well above real use.
-    "DEFAULT_THROTTLE_RATES": {"upload": "120/hour", "model": "1500/hour", "preview": "3000/hour", "gstverify": "300/hour", "gstportal": "60/hour"},
+    "DEFAULT_THROTTLE_RATES": {"upload": "120/hour", "model": "1500/hour", "preview": "3000/hour", "gstverify": "300/hour", "gstportal": "60/hour", "support": "60/hour", "supportchat": "600/hour"},
 }
 
 SPECTACULAR_SETTINGS = {

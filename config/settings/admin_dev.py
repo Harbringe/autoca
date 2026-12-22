@@ -13,3 +13,6 @@ SESSION_COOKIE_NAME = "autoca_admin_session"
 SESSION_COOKIE_AGE = 60 * 30
 SESSION_SAVE_EVERY_REQUEST = True
 CSRF_TRUSTED_ORIGINS = ["http://localhost:5181"]
+
+# A demo must never read a real AWS bill into its example figures: this profile does not exist.
+COST_AWS_PROFILE = "none-in-the-demo"

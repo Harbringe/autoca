@@ -10,8 +10,8 @@ from core.db.session import firm_context
 from core.models import Client
 from documents.models import Document
 from platform_admin.meter import NO_CLIENT
-from platform_admin.models import UsageDay
-from usage.models import UsageEvent
+from platform_admin.models import TicketFile, UsageDay
+from usage.models import Outcome, UsageEvent
 
 #: measure in UsageDay -> name in the answer
 COUNTS = {
@@ -38,7 +38,7 @@ def blank() -> dict:
 def _ai(start, end, *group):
     # Month boundaries in the deployment's time zone, as the meter's days are.
     rows = UsageEvent.objects.filter(at__date__gte=start, at__date__lt=end).values(*group).annotate(
-        calls=Count("id"), failed=Count("id", filter=~Q(outcome="ok")), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
+        calls=Count("id"), failed=Count("id", filter=~Q(outcome=Outcome.OK)), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
         cost=Sum("cost_micro_usd"))
     for row in rows:
         yield row, {"ai_calls": row["calls"], "ai_failed": row["failed"], "ai_tokens": (row["incoming"] or 0) + (row["outgoing"] or 0),
@@ -48,8 +48,11 @@ def _ai(start, end, *group):
 def _storage(firm_id) -> dict:
     """Bytes of stored documents by client, as they are now. Read inside the firm's context; only sizes come out."""
     with firm_context(firm_id):
-        return {str(r["client_id"]): r["size"] or 0
+        held = {str(r["client_id"]): r["size"] or 0
                 for r in Document.objects.filter(firm_id=firm_id).values("client_id").annotate(size=Sum("byte_size"))}
+        if sent := TicketFile.objects.filter(target_firm=firm_id).aggregate(size=Sum("size"))["size"]:
+            held[str(NO_CLIENT)] = held.get(str(NO_CLIENT), 0) + sent  # files sent to support
+        return held
 
 
 def by_firm(month: str, firms) -> dict:
@@ -118,7 +121,7 @@ def by_client(month: str, firm_id) -> list[dict]:
 
 def _ai_for(firm_id, start, end):
     rows = UsageEvent.objects.filter(firm_id=firm_id, at__date__gte=start, at__date__lt=end).values("client_id").annotate(
-        calls=Count("id"), failed=Count("id", filter=~Q(outcome="ok")), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
+        calls=Count("id"), failed=Count("id", filter=~Q(outcome=Outcome.OK)), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
         cost=Sum("cost_micro_usd"))
     for row in rows:
         yield row, {"ai_calls": row["calls"], "ai_failed": row["failed"], "ai_tokens": (row["incoming"] or 0) + (row["outgoing"] or 0),

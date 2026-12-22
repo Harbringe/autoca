@@ -71,6 +71,9 @@ ACTIONS: list[tuple[str, str, str]] = [
     ("POST", rf"^/api/v1/team/clients/(?P<client>{UUID})/team/$", "Put someone on {client}"),
     ("DELETE", rf"^/api/v1/team/clients/(?P<client>{UUID})/team/{UUID}/$", "Took someone off {client}"),
     ("DELETE", rf"^/api/v1/team/invites/{UUID}/$", "Revoked an invite"),
+    ("POST", r"^/api/v1/support/tickets/$", "Asked support for help"),
+    ("POST", r"^/api/v1/support/tickets/\d+/reply/$", "Wrote to support"),
+    ("POST", r"^/api/v1/support/tickets/\d+/resolve/$", "Closed a support ticket"),
     ("PATCH", r"^/api/v1/firm/$", "Renamed the firm"),
     ("POST", r"^/api/v1/firm/owner/$", "Transferred ownership of the firm"),
 ]

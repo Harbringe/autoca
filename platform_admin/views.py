@@ -19,9 +19,13 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from core.db.session import firm_context
 from core.models import FirmMembership, Role, User
 from core.provisioning import create_firm
+from platform_admin import control
 from platform_admin import usage as usage_report
+from platform_admin.access import desk
+from platform_admin.console import access_row
 from platform_admin.http import NotFound, Refused, body, endpoint, text
-from platform_admin.models import AdminAction
+from platform_admin.models import AdminAction, FirmNote
+from platform_admin.phrases import phrase
 from platform_admin.record import record
 from platform_admin.sessions import end_sessions
 from superadmin.models import (
@@ -34,6 +38,9 @@ from superadmin.models import (
 )
 from teams import service
 from teams.models import Invite
+
+#: The most rows a log answers with, newest first. Searching looks through all of them.
+SHOWN = 500
 
 
 def _iso(value):
@@ -75,15 +82,18 @@ def _stats(firm_id):
     return row
 
 
-@endpoint("GET")
+@endpoint("GET", gate=desk)
 def me(request):
-    return JsonResponse({"email": request.user.email})
+    return JsonResponse({"email": request.user.email, "id": str(request.user.pk), "role": request.admin_role})
 
 
 @endpoint("GET", "POST")
 def firms(request):
     if request.method == "GET":
-        return JsonResponse({"firms": [_firm_row(r) for r in PlatformFirmStats.objects.all().order_by("name")]})
+        limited = control.restricted()
+        return JsonResponse({"firms": [{**_firm_row(r), "read_only": str(r.id) in limited, "failed_jobs": r.failed_jobs_30d,
+                                        "trial_ends_on": _limits_row({"trial_ends_at": r.trial_ends_at})["trial_ends_on"]}
+                                       for r in PlatformFirmStats.objects.all().order_by("name")]})
     data = body(request)
     name = text(data, "name", limit=255)
     if len(name) < 2:
@@ -107,6 +117,8 @@ def firm_detail(request, firm_id):
                        for k, v in onboarding.items()},
         "people": _with_second_step(PlatformMembership.objects.filter(firm_id=firm_id).order_by("email")),
         "limits": _limits_row(limits),
+        "access": access_row(firm_id),
+        "note": FirmNote.objects.filter(pk=firm_id).values_list("text", flat=True).first() or "",
         "clients": [{"id": str(c.id), "name": c.name, "lead": c.lead_email, "team_size": c.team_size,
                      "bank_accounts": c.bank_account_count, "statements": c.statement_count, "created_at": _iso(c.created_at)}
                     for c in PlatformClient.objects.filter(firm_id=firm_id).order_by("name")],
@@ -288,7 +300,7 @@ def jobs(request):
     # The job's message is left out: it can name a file.
     return JsonResponse({"jobs": [{"id": str(j.id), "firm_name": j.firm_name, "kind": j.kind, "status": j.status, "progress": j.progress,
                                    "error_code": j.error_code, "created_at": _iso(j.created_at), "finished_at": _iso(j.finished_at)}
-                                  for j in PlatformJob.objects.all().order_by("-created_at")[:200]]})
+                                  for j in PlatformJob.objects.all().order_by("-created_at")[:SHOWN]], "shown": SHOWN})
 
 
 @endpoint("GET")
@@ -307,9 +319,11 @@ def activity(request):
         requests = requests.filter(Q(path__icontains=words) | Q(user_email__icontains=words))
     return JsonResponse({
         "actions": [{"at": _iso(a.at), "who": a.actor_email, "action": a.action, "target": a.target_label,
-                     "firm_id": str(a.target_firm) if a.target_firm else None, "reason": a.reason} for a in actions[:200]],
+                     "firm_id": str(a.target_firm) if a.target_firm else None, "reason": a.reason, "before": a.before, "after": a.after}
+                    for a in actions[:SHOWN]],
         "requests": [{"at": _iso(r.created_at), "who": r.user_email, "firm_name": r.firm_name, "method": r.method,
-                      "path": r.path, "status": r.status_code} for r in requests.order_by("-created_at")[:200]],
+                      "path": r.path, "status": r.status_code, "what": phrase(r.method, r.path)} for r in requests.order_by("-created_at")[:SHOWN]],
+        "shown": SHOWN,
     })
 
 

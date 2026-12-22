@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { TrialStrip } from './Shell'
+import { NoticeStrip, TrialStrip } from './Shell'
 
 const session = vi.hoisted(() => ({ me: null as unknown }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ me: session.me, can: () => true }) }))
@@ -30,5 +30,16 @@ describe('the trial notice', () => {
   it('says it has ended once the date has passed', () => {
     show({ ends_at: '2026-12-01T18:29:59Z', days_left: -4 })
     expect(screen.getByRole('status')).toHaveTextContent(/Your trial ended on/)
+  })
+})
+
+describe('messages from the platform owner', () => {
+  it('shows each one, and nothing when there is none', () => {
+    session.me = { notices: ['Your account is read-only.', 'Maintenance on Sunday.'] }
+    const { rerender } = render(<NoticeStrip />)
+    expect(screen.getAllByRole('status').map((n) => n.textContent)).toEqual(['Your account is read-only.', 'Maintenance on Sunday.'])
+    session.me = { notices: [] }
+    rerender(<NoticeStrip />)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

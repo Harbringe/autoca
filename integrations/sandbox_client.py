@@ -44,6 +44,19 @@ def _shared_cache():
         return None
 
 
+def _count_call() -> None:
+    """Tell the meter, if there is one, that a call the provider charges for is being made. Never in the way of the call."""
+    try:
+        from django.conf import settings
+        from django.utils.module_loading import import_string
+
+        path = getattr(settings, "PAID_CALL_METER", None)
+        if path:
+            import_string(path)()
+    except Exception:  # noqa: BLE001 -- counting must not stop the work, nor need Django
+        return
+
+
 def provider_error(outer: dict) -> dict:
     """The ``{error_cd, message}`` Sandbox put in an answer's ``data``, or ``{}``.
 
@@ -104,6 +117,7 @@ class SandboxClient:
         headers: dict | None = None,
     ) -> dict:
         """One call with ``token`` (the taxpayer's) or, by default, the application token; ``headers`` adds to the usual ones."""
+        _count_call()
         sent = {**(headers or {}), "authorization": token or self.app_token(), "x-api-key": self.api_key}
         return self._send(method, path, headers=sent, body=body, params=params)
 

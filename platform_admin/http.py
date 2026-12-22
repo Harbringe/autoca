@@ -47,10 +47,10 @@ def endpoint(*methods, gate=owner_only):
                 # The change and its AdminAction are written together or not at all.
                 with transaction.atomic():
                     return view(request, *args, **kwargs)
-            except NotFound as exc:
-                return refuse("not_found", str(exc) or "That no longer exists.", 404)
-            except Refused as exc:
-                return refuse("refused", str(exc), 400)
+            except NotFound:
+                return refuse("not_found", "That no longer exists.", 404)
+            except Refused:
+                return refuse("refused", "The request was refused.", 400)
             except ValidationError as exc:
                 return refuse("refused", "; ".join(exc.messages), 400)
 

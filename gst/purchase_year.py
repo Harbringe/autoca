@@ -24,7 +24,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from gst import corrections, filing, matching, report, services
-from gst.books import rows_from_books
+from gst.books import load_register_from_books, rows_from_books
 from gst.matching import TAX_HEADS, TOLERANCE_PAISE, MatchKind, Section
 from gst.models import (
     QUARTER_END_MONTHS,
@@ -412,7 +412,7 @@ def fetch(reg: GstRegistration, month: str, user) -> int:
     """Bring one return period's GSTR-2B from the portal into its monthly reconciliation, starting one if there is none.
 
     Nothing is started unless the portal answered with a GSTR-2B that can be read. A signed-off month is refused, as everywhere. A month that had been matched is
-    matched again, since its old matches go with the GSTR-2B they were made from; decisions follow the invoice and stay."""
+    matched again, and one with no register takes the booked bills and is matched, since its old matches go with the GSTR-2B they were made from; decisions follow the invoice and stay."""
     period = filing._period(month)
     if add_months(period, 1) > timezone.localdate():
         raise GstError(f"{period:%B %Y} is not over, so there is no GSTR-2B for it yet.")
@@ -425,7 +425,12 @@ def fetch(reg: GstRegistration, month: str, user) -> int:
     with transaction.atomic():
         run = run or services.get_or_create_run(reg, period, user)
         had_matches = run.matches.exists()
-        count = services.load_portal(run, data, f"gstr2b-{month}-from-portal.json", user)
-        if had_matches:
+        count = services.load_portal(run, data, f"gstr2b-{month}{services.FETCHED}", user)
+        # The month opens with what the year was worked out from: the client's booked bills, when it has any and no register was uploaded.
+        no_register = run.register_document_id is None and not run.register_from_books and not run.register_rows.exists()
+        taken = no_register and bool(rows_from_books(run)[0])
+        if taken:
+            load_register_from_books(run, user)
+        if had_matches or taken:
             services.reconcile_run(run)
     return count

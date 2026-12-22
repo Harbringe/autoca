@@ -30,7 +30,7 @@ const REPORT = {
   id: 'run1',
   registration: { id: 'r1', gstin: '27AAAPL1234C1ZE', state_code: '27', filing_frequency: 'monthly' },
   period_start: '2026-08-01', covers_from: '2026-08-01', covers_to: '2026-08-31', status: 'draft', signed_off_at: null,
-  has_register: true, register_from_books: true, register_note: '', has_portal: true,
+  has_register: true, register_from_books: true, register_note: '', has_portal: true, register_rows: 2, portal_rows: 3, portal_fetched: true,
   summary: { counts: {}, eligible_paise: 5000, blocked_paise: 0, ineligible_paise: 30550, rcm_liability_paise: 0, unclaimed_in_2b_paise: 0, unresolved: 1 },
   gstr3b: [], groups: [{ kind: 'matched', title: 'Matched', count: 1, rows: [] }], actions: [], lines: LINES,
 }
@@ -114,6 +114,26 @@ describe('a matched run', () => {
     setup({ ...REPORT, groups: [], lines: [], has_portal: false })
     expect(await screen.findByRole('heading', { name: 'Steps' })).toBeInTheDocument()
     expect(screen.queryByRole('tab')).toBeNull()
+  })
+})
+
+describe('what is already in', () => {
+  const unmatched = { ...REPORT, groups: [], lines: [], has_register: false, register_from_books: false }
+
+  it('says GSTR-2B was fetched and asks for it again only when told to', async () => {
+    setup(unmatched)
+    expect(await screen.findByText('Fetched from the GST portal: 3 invoices.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /GSTR-2B$|Fetch from/ })).toHaveAccessibleName('Change the GSTR-2B')
+    await userEvent.click(screen.getByRole('button', { name: 'Change the GSTR-2B' }))
+    expect(screen.getByRole('button', { name: 'Replace GSTR-2B' })).toBeInTheDocument()
+  })
+
+  it('matches by itself once the second side is in', async () => {
+    post.mockImplementation((url: string) => Promise.resolve(url.endsWith('register-from-books/') ? { rows: 2, unassigned: 0, run: { ...unmatched, has_register: true, register_from_books: true } } : REPORT))
+    setup(unmatched)
+    await userEvent.click(await screen.findByRole('button', { name: 'Use the books' }))
+    await waitFor(() => expect(post).toHaveBeenLastCalledWith('/api/v1/clients/c1/gst/runs/run1/reconcile/'))
+    expect(await screen.findByRole('tab', { name: 'Summary' })).toBeInTheDocument()
   })
 })
 

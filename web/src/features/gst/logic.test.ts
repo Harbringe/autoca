@@ -72,6 +72,9 @@ const report = (over: Partial<GstReport> = {}): GstReport => ({
   register_from_books: false,
   register_note: '',
   has_portal: true,
+  register_rows: 1,
+  portal_rows: 1,
+  portal_fetched: false,
   summary: { counts: {}, eligible_paise: 0, blocked_paise: 0, ineligible_paise: 0, rcm_liability_paise: 0, unclaimed_in_2b_paise: 0, unresolved: 0 },
   gstr3b: [],
   groups: [group('matched', [row()])],
@@ -155,7 +158,7 @@ describe('sign-off', () => {
     expect(signOffGate(report({ status: 'signed_off' }), senior)).toMatchObject({ ok: false, reason: expect.stringMatching(/already/) })
     expect(signOffGate(report(), { ...senior, permitted: false })).toMatchObject({ ok: false, reason: expect.stringMatching(/role/) })
     expect(signOffGate(report(), { ...senior, leadId: 'm9' })).toMatchObject({ ok: false, reason: expect.stringMatching(/Senior CA or a firm administrator/) })
-    expect(signOffGate(report({ has_portal: false }), senior)).toMatchObject({ ok: false, reason: expect.stringMatching(/Upload/) })
+    expect(signOffGate(report({ has_portal: false }), senior)).toMatchObject({ ok: false, reason: expect.stringMatching(/Needs/) })
     expect(signOffGate(report({ groups: [] }), senior)).toMatchObject({ ok: false, reason: expect.stringMatching(/Run the match/) })
     const open = report()
     open.summary.unresolved = 2

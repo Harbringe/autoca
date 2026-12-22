@@ -13339,8 +13339,14 @@ export interface components {
             register_from_books: boolean;
             /** @description A warning when no invoice in the register falls in the run's period; empty otherwise. */
             register_note: string;
-            /** @description GSTR-2B has been uploaded. */
+            /** @description Invoices in the register. */
+            register_rows: number;
+            /** @description GSTR-2B is here, uploaded or fetched. */
             has_portal: boolean;
+            /** @description Invoices in the GSTR-2B. */
+            portal_rows: number;
+            /** @description It was fetched from the GST portal, not uploaded. */
+            portal_fetched: boolean;
             summary: components["schemas"]["ReportSummary"];
             /** @description Indicative GSTR-3B table 4, not the return. Always all six lines, in order. */
             gstr3b: components["schemas"]["ReportGstr3bLine"][];

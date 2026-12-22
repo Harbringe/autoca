@@ -233,10 +233,12 @@ def test_fetching_a_month(api, base, buy, monkeypatch):
     assert api.post(f"{url}/2026-12/fetch/").status_code == 409  # not over
     assert api.post(f"{url}/soon/fetch/").status_code == 409
 
-    # Fetched again, a month that was matched is matched again.
+    # The month opens with the booked bills in and matched, not asking for either side again.
     run = ReconRun.objects.get()
-    api.post(f"{root}/runs/{run.pk}/register-from-books/")
-    api.post(f"{root}/runs/{run.pk}/reconcile/")
+    opened = api.get(f"{root}/runs/{run.pk}/").json()
+    assert (opened["register_from_books"], opened["register_rows"], opened["portal_fetched"], opened["portal_rows"]) == (True, 1, True, 1)
+    assert [x["status"] for x in opened["lines"]] == ["Matched"]
+    # Fetched again, it is matched again.
     api.post(f"{url}/2025-06/fetch/")
     assert run.matches.count() == 1
 
@@ -254,6 +256,23 @@ def test_fetching_a_month(api, base, buy, monkeypatch):
     refuse(PortalSessionExpired)
     assert api.post(f"{url}/2025-07/fetch/").json()["code"] == "gst_portal_sign_in"
     assert ReconRun.objects.count() == 1 and not services.portal_connected(GstRegistration.objects.get(pk=reg))
+
+
+def test_fetching_a_month_leaves_an_uploaded_register_alone_and_waits_when_nothing_is_booked(api, base, buy, monkeypatch):
+    root, reg = base
+    connect(reg)
+    monkeypatch.setattr(StubGstPortal, "fetch_gstr2b", lambda self, token, y, m: two_b(f"{y}-{m:02d}", inv("INV-1", f"{y}-{m:02d}-10", 1000)))
+    api.post(f"{root}/registrations/{reg}/purchase-year/2025-06/fetch/")
+    empty = api.get(f"{root}/runs/{ReconRun.objects.get().pk}/").json()
+    assert empty["has_portal"] and not empty["has_register"] and not empty["lines"]
+
+    buy("INV-1", "2025-07-10", 1000)
+    run = api.post(f"{root}/runs/", {"registration": reg, "period": "2025-07"}, format="json").json()["id"]
+    sheet = f"Supplier Name,GSTIN,Invoice No,Date,Taxable Value,CGST,SGST\nAcme,{ACME},UP-1,10-07-2025,500,45,45\n"
+    api.post(f"{root}/runs/{run}/register/", _file("r.csv", sheet.encode()), format="multipart")
+    api.post(f"{root}/registrations/{reg}/purchase-year/2025-07/fetch/")
+    kept = api.get(f"{root}/runs/{run}/").json()
+    assert not kept["register_from_books"] and kept["register_rows"] == 1 and kept["portal_rows"] == 1
 
 
 def test_the_excel_has_the_months_and_only_what_is_open(api, base, buy):

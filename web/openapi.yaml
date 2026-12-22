@@ -30159,9 +30159,18 @@ components:
           type: string
           description: A warning when no invoice in the register falls in the run's
             period; empty otherwise.
+        register_rows:
+          type: integer
+          description: Invoices in the register.
         has_portal:
           type: boolean
-          description: GSTR-2B has been uploaded.
+          description: GSTR-2B is here, uploaded or fetched.
+        portal_rows:
+          type: integer
+          description: Invoices in the GSTR-2B.
+        portal_fetched:
+          type: boolean
+          description: It was fetched from the GST portal, not uploaded.
         summary:
           $ref: '#/components/schemas/ReportSummary'
         gstr3b:
@@ -30196,8 +30205,11 @@ components:
       - id
       - lines
       - period_start
+      - portal_fetched
+      - portal_rows
       - register_from_books
       - register_note
+      - register_rows
       - registration
       - signed_off_at
       - status

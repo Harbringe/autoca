@@ -104,6 +104,12 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
     else correct.openBill(way, fromPurchase((portal ?? book)!, report.registration.gstin))
   }
 
+  /** One side is in. When it completes the pair of a run never matched, match straight away; otherwise the person is asked to. */
+  async function sourceIn(otherIsIn: boolean) {
+    if (otherIsIn && !matched(report!)) await actions.match.mutateAsync(runId).catch((e) => toast.error(`Both files are in, but the match did not run. ${messageOf(e)}`))
+    else setStale(true)
+  }
+
   async function exportXlsx() {
     try {
       const { blob, filename } = await gstExport(clientId, runId)
@@ -161,7 +167,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
       {(!matched(report) || steps || stale) && (
       <Steps
         clientId={clientId}
-        onFetched={() => setStale(true)}
+        onFetched={() => void sourceIn(report.has_register)}
         report={report}
         canPrepare={canPrepare}
         gate={gate}
@@ -169,12 +175,12 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
         busy={{ match: actions.match.isPending, upload: actions.upload.isPending || actions.fromBooks.isPending }}
         onFromBooks={async () => {
           const loaded = await actions.fromBooks.mutateAsync(runId)
-          setStale(true)
+          await sourceIn(report.has_portal)
           return loaded
         }}
         onUpload={async (which, file) => {
           const loaded = await actions.upload.mutateAsync({ runId, which, file })
-          setStale(true)
+          await sourceIn(which === 'register' ? report.has_portal : report.has_register)
           return loaded
         }}
         onMatch={async () => {
@@ -196,7 +202,9 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
         />
       ) : (
         <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Upload the purchase register and GSTR-2B, then run the match. The summary and the invoices appear here.
+          {report.has_portal && !report.has_register
+            ? 'GSTR-2B is in. Choose where the purchase register comes from, and the match runs.'
+            : 'Bring in the purchase register and GSTR-2B. The summary and the invoices appear here.'}
         </p>
       )}
 
@@ -281,6 +289,14 @@ function Steps({
   const current = currentStep(report)
   const [errors, setErrors] = useState<Partial<Record<StepKey, unknown>>>({})
   const [uploading, setUploading] = useState<'register' | 'portal' | null>(null)
+  /** The step that is done and whose source is being changed; until then it only says what it has. */
+  const [changing, setChanging] = useState<'register' | 'portal' | null>(null)
+  const settled = (key: 'register' | 'portal') => changing !== key && (key === 'register' ? report.has_register : report.has_portal)
+  const change = (key: 'register' | 'portal', what: string) => (
+    <Button variant="ghost" size="sm" aria-label={`Change the ${what}`} onClick={() => setChanging(key)}>
+      Change
+    </Button>
+  )
   const registerInput = useRef<HTMLInputElement>(null)
   const portalInput = useRef<HTMLInputElement>(null)
 
@@ -296,6 +312,7 @@ function Steps({
     setUploading(which)
     try {
       const { rows } = await onUpload(which, file!)
+      setChanging(null)
       toast.success(`${which === 'register' ? 'Purchase register' : 'GSTR-2B'} uploaded: ${plural(rows, 'invoice')}`)
     } catch (e) {
       fail(which, e)
@@ -309,6 +326,7 @@ function Steps({
     setUploading('register')
     try {
       const loaded = await onFromBooks()
+      setChanging(null)
       toast.success(
         loaded.unassigned > 0
           ? `Register taken from the books: ${plural(loaded.rows, 'bill')}. ${plural(loaded.unassigned, 'bill')} with no GSTIN of the client’s were left out.`
@@ -358,8 +376,8 @@ function Steps({
                 <span className="sr-only">{step.done ? ', done' : current === step.key ? ', next' : ', not yet'}</span>
               </div>
               <p className="text-[13px] text-muted-foreground">
-                {step.key === 'register' && (report.has_register ? (report.register_from_books ? `Taken from the books for ${coverName(report.covers_from, report.covers_to)}. An uploaded file would replace it.` : 'Uploaded. A new file replaces it.') : `Your purchase register. Accepted: ${listFormats(REGISTER_FORMATS)}.`)}
-                {step.key === 'portal' && (report.has_portal ? 'Uploaded. A new file replaces it.' : `The return from the GST portal. Accepted: ${listFormats(PORTAL_FORMATS)}. A JSON file must be this GSTIN’s and this month’s.`)}
+                {step.key === 'register' && (report.has_register ? (report.register_from_books ? `Taken from the books for ${coverName(report.covers_from, report.covers_to)}: ${plural(report.register_rows, 'bill')}.` : `Uploaded: ${plural(report.register_rows, 'bill')}.`) : `Your purchase register. Accepted: ${listFormats(REGISTER_FORMATS)}.`)}
+                {step.key === 'portal' && (report.has_portal ? `${report.portal_fetched ? 'Fetched from the GST portal' : 'Uploaded'}: ${plural(report.portal_rows, 'invoice')}.` : `The return from the GST portal. Accepted: ${listFormats(PORTAL_FORMATS)}. A JSON file must be this GSTIN’s and this month’s.`)}
                 {step.key === 'match' &&
                   (stale
                     ? 'A file was uploaded since the last match. Match again so the figures follow it.'
@@ -367,7 +385,7 @@ function Steps({
                       ? 'Matched. Run it again after replacing a file; your decisions are kept.'
                       : ready
                         ? 'Compare the register with GSTR-2B, invoice by invoice.'
-                        : 'Needs both files.')}
+                        : report.has_portal ? 'Runs once the purchase register is in.' : report.has_register ? 'Runs once GSTR-2B is in.' : 'Needs both.')}
                 {step.key === 'decide' &&
                   (!matched(report) ? 'Needs the match.' : unresolved > 0 ? `${plural(unresolved, 'difference')} to decide: accept, claim, disallow or decide later.` : 'Every difference has a decision.')}
                 {step.key === 'sign_off' && (report.status === 'signed_off' ? 'Signed off.' : gate.ok ? 'Ready. A Senior CA or a firm administrator signs the run off.' : gate.reason)}
@@ -380,7 +398,8 @@ function Steps({
               {errors[step.key] ? <InlineError error={errors[step.key]} /> : null}
             </div>
             <div className="flex flex-wrap gap-2 sm:max-w-md sm:justify-end">
-              {step.key === 'register' && canPrepare && (
+              {step.key === 'register' && canPrepare && settled('register') && change('register', 'purchase register')}
+              {step.key === 'register' && canPrepare && !settled('register') && (
                 <>
                   <input ref={registerInput} type="file" className="sr-only" tabIndex={-1} aria-label="Purchase register file" accept={REGISTER_FORMATS.join(',')} onChange={(e) => void picked('register', e.target.files, e.target)} />
                   <Button variant={prim('register')} size="sm" loading={uploading === 'register'} disabled={busy.upload && uploading !== 'register'} onClick={() => registerInput.current?.click()}>
@@ -391,13 +410,14 @@ function Steps({
                   </Button>
                 </>
               )}
-              {step.key === 'portal' && canPrepare && (
+              {step.key === 'portal' && canPrepare && settled('portal') && change('portal', 'GSTR-2B')}
+              {step.key === 'portal' && canPrepare && !settled('portal') && (
                 <>
                   <input ref={portalInput} type="file" className="sr-only" tabIndex={-1} aria-label="GSTR-2B file" accept={PORTAL_FORMATS.join(',')} onChange={(e) => void picked('portal', e.target.files, e.target)} />
                   <Button variant={prim('portal')} size="sm" loading={uploading === 'portal'} disabled={busy.upload && uploading !== 'portal'} onClick={() => portalInput.current?.click()}>
                     <Upload /> {report.has_portal ? 'Replace GSTR-2B' : 'Upload GSTR-2B'}
                   </Button>
-                  <PortalFetch clientId={clientId} report={report} variant="secondary" disabled={busy.upload} onFetched={onFetched} />
+                  <PortalFetch clientId={clientId} report={report} variant="secondary" disabled={busy.upload} onFetched={() => { setChanging(null); onFetched() }} />
                 </>
               )}
               {step.key === 'match' && canPrepare && (

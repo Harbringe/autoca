@@ -329,7 +329,10 @@ class RunReportSerializer(serializers.Serializer):
     has_register = serializers.BooleanField(help_text="The purchase register has been uploaded, or taken from the books.")
     register_from_books = serializers.BooleanField(help_text="The register is the books' own purchase bills, not a file.")
     register_note = serializers.CharField(allow_blank=True, help_text="A warning when no invoice in the register falls in the run's period; empty otherwise.")
-    has_portal = serializers.BooleanField(help_text="GSTR-2B has been uploaded.")
+    register_rows = serializers.IntegerField(help_text="Invoices in the register.")
+    has_portal = serializers.BooleanField(help_text="GSTR-2B is here, uploaded or fetched.")
+    portal_rows = serializers.IntegerField(help_text="Invoices in the GSTR-2B.")
+    portal_fetched = serializers.BooleanField(help_text="It was fetched from the GST portal, not uploaded.")
     summary = ReportSummarySerializer()
     gstr3b = ReportGstr3bLineSerializer(
         many=True, help_text="Indicative GSTR-3B table 4, not the return. Always all six lines, in order."

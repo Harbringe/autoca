@@ -181,7 +181,7 @@ export function signOffGate(report: GstReport, who: SignOffInput): SignOffGate {
   if (report.status === 'signed_off') return { ok: false, reason: 'This run is already signed off.' }
   if (!who.permitted) return { ok: false, reason: 'Your role cannot sign off a reconciliation.' }
   if (!mayFinalise(who)) return { ok: false, reason: 'Only the client’s Senior CA or a firm administrator can sign this off.' }
-  if (!report.has_register || !report.has_portal) return { ok: false, reason: 'Upload the purchase register and GSTR-2B, then run the match.' }
+  if (!report.has_register || !report.has_portal) return { ok: false, reason: 'Needs the purchase register and GSTR-2B, matched.' }
   if (report.groups.length === 0) return { ok: false, reason: 'Run the match before signing off.' }
   const open = report.summary.unresolved
   if (open > 0) return { ok: false, reason: `${open === 1 ? '1 difference has' : `${open} differences have`} no decision yet.` }

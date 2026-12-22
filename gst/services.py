@@ -264,6 +264,10 @@ def _require_open(run: ReconRun, *, lock: bool = True) -> None:
 # ---------------------------------------------------------------------------
 
 
+#: How the name of a GSTR-2B this app fetched itself ends, so the screen can tell it from an uploaded one.
+FETCHED = "-from-portal.json"
+
+
 def _register_document(run: ReconRun, data: bytes, filename: str, kind, user) -> Document:
     """Keep the uploaded file as evidence, once per distinct content."""
     digest = Document.digest(data)
@@ -860,7 +864,7 @@ def fetch_portal(run: ReconRun, user: User | None) -> int:
     """Download this return's GSTR-2B from the portal and load it exactly as an uploaded file is loaded."""
     _require_open(run, lock=False)  # an early refusal; ``load_portal`` below checks again under the lock
     data = download_gstr2b(run.registration, run.period_start)
-    return load_portal(run, data, f"gstr2b-{run.period_start:%Y-%m}-from-portal.json", user)
+    return load_portal(run, data, f"gstr2b-{run.period_start:%Y-%m}{FETCHED}", user)
 
 
 def download_gstr2b(reg: GstRegistration, period_start: datetime.date) -> bytes:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, viewsets
@@ -15,6 +17,8 @@ from core.access import require_posting_rights
 from core.rbac import require_permission
 from ledger import consolidate
 from ledger.models import StockItem
+
+logger = logging.getLogger(__name__)
 
 
 class SameRecordSerializer(serializers.Serializer):
@@ -92,5 +96,6 @@ class DuplicateViewSet(ClientScopedMixin, viewsets.GenericViewSet):
         try:
             entries = consolidate.merge_all(data["kind"], others, keep, actor=request.user)
         except consolidate.ConsolidateError as exc:
-            raise serializers.ValidationError({"detail": str(exc)}) from exc
+            logger.exception("Consolidation merge failed for client=%s kind=%s", self.client.pk, data["kind"])
+            raise serializers.ValidationError({"detail": "Unable to merge records due to a business rule conflict."}) from exc
         return Response(MergedSerializer({"merged": len(others), "entries": entries}).data)

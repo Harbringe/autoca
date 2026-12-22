@@ -106,7 +106,7 @@ export function useGstActions(clientId: string) {
     }),
     /** Correct a bill of the uploaded register (`rowId`), or add one it left out. Answers with the run matched again. */
     changeRow: useMutation({
-      mutationFn: ({ runId, rowId, body }: { runId: string; rowId: string | null; body: components['schemas']['RegisterRowRequest'] & { credit_note?: boolean } }) => {
+      mutationFn: ({ runId, rowId, body }: { runId: string; rowId: string | null; body: components['schemas']['RegisterRowRequest'] & { credit_note?: boolean; rcm?: boolean } }) => {
         const url = `${base(clientId)}/runs/${runId}/register-rows/`
         return rowId ? raw.put<GstReport>(`${url}${rowId}/`, body) : raw.post<GstReport>(url, body)
       },

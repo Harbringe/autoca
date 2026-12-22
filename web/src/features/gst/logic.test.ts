@@ -37,6 +37,7 @@ const inv = (over = {}) => ({
   cgst_paise: 9000,
   sgst_paise: 9000,
   cess_paise: 0,
+  rcm: false,
   ...over,
 })
 

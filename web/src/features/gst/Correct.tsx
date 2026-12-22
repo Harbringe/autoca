@@ -6,7 +6,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { messageOf } from '@/api/errors'
 import { useGstActions } from '@/api/queries/gst'
-import type { GstCorrection, GstInvoice, GstReport } from '@/api/types'
+import type { GstCorrection, GstInvoice } from '@/api/types'
 import { Money } from '@/components/ca/Money'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
@@ -47,14 +47,6 @@ export function useCorrectBill(clientId: string) {
   return { label, openBill }
 }
 
-/** The one GSTR-2B document still unmatched under this bill's number: most often the same bill, kept apart by a missing GSTIN. */
-export function sameNumber(report: GstReport, book: GstInvoice | null): GstInvoice | null {
-  if (!book) return null
-  const plain = (n: string) => n.trim().toUpperCase()
-  const found = report.groups.flatMap((g) => g.rows).filter((r) => !r.book && r.portal?.section === book.section && plain(r.portal.invoice_no) === plain(book.invoice_no))
-  return found.length === 1 ? found[0]!.portal : null
-}
-
 const AMOUNTS = [['taxable_paise', 'Taxable value ₹'], ['igst_paise', 'IGST ₹'], ['cgst_paise', 'CGST ₹'], ['sgst_paise', 'SGST ₹'], ['cess_paise', 'Cess ₹']] as const
 const TEXTS = [['supplier_name', 'Supplier'], ['gstin', 'GSTIN'], ['invoice_no', 'Bill no.'], ['invoice_date', 'Date']] as const
 type Key = (typeof AMOUNTS)[number][0] | (typeof TEXTS)[number][0]
@@ -88,7 +80,7 @@ export function RowDialog({ clientId, way, book, portal, onClose }: { clientId: 
         runId: way.run, rowId: adding ? null : way.id,
         body: {
           supplier_name: form.supplier_name.trim(), gstin: form.gstin.trim().toUpperCase(), invoice_no: form.invoice_no.trim(), invoice_date: date!,
-          ...(paise as Record<(typeof AMOUNTS)[number][0], number>), ...(adding ? { credit_note: portal?.section === 'CDN' } : {}),
+          ...(paise as Record<(typeof AMOUNTS)[number][0], number>), ...(adding ? { credit_note: portal?.section === 'CDN', rcm: portal?.rcm ?? false } : {}),
         },
       })
       toast.success(adding ? 'Added to the register and matched again' : 'Corrected and matched again')
@@ -145,6 +137,7 @@ export function RowDialog({ clientId, way, book, portal, onClose }: { clientId: 
               </tbody>
             </table>
           </div>
+          {adding && portal?.rcm && <p className="text-sm text-warning">GSTR-2B marks this as reverse charge: the client pays its GST. It is added that way.</p>}
           {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root}</p>}
           <DialogFooter>
             {portal && !adding && (

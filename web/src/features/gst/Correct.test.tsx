@@ -17,7 +17,7 @@ vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const RUN = '11111111-1111-1111-1111-111111111111'
 const inv = (over: object = {}) => ({
-  gstin: '', invoice_no: 'A-1', invoice_date: '2026-08-04', supplier_name: 'Acme Ltd Regular', hsn: '', section: 'B2B', taxable_paise: 11875200, igst_paise: 0, cgst_paise: 1662528, sgst_paise: 1662528, cess_paise: 0, ...over,
+  gstin: '', invoice_no: 'A-1', invoice_date: '2026-08-04', supplier_name: 'Acme Ltd Regular', hsn: '', section: 'B2B', taxable_paise: 11875200, igst_paise: 0, cgst_paise: 1662528, sgst_paise: 1662528, cess_paise: 0, rcm: false, ...over,
 })
 const theirs = inv({ gstin: '27AAAPL1234C1ZE', supplier_name: 'ACME LIMITED', taxable_paise: 11875000, cgst_paise: 1662500, sgst_paise: 1662500 })
 const line = (match: string, edit: object | null, over: object = {}) => ({
@@ -76,11 +76,14 @@ describe('correcting a difference', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('shows the GSTR-2B bill of the same number beside one that did not match it', async () => {
-    show(report([line('m1', { how: 'row', id: 'row1', run: RUN }), line('m2', { how: 'add_row', id: null, run: RUN }, { number: 'a-1' })], [row('m1', inv(), null), row('m2', null, { ...theirs, invoice_no: 'a-1' })]))
+  it('shows both halves of a bill its GSTIN kept apart, from either line', async () => {
+    const lines = [line('m1', { how: 'row', id: 'row1', run: RUN, twin: 'm2' }), line('m2', { how: 'row', id: 'row1', run: RUN, twin: 'm1' }, { number: 'a-1' })]
+    show(report(lines, [row('m1', inv(), null), row('m2', null, { ...theirs, invoice_no: 'a-1' })]))
     await openInvoices()
-    await userEvent.click(screen.getByRole('button', { name: 'Edit: A-1' }))
-    expect(within(await screen.findByRole('dialog')).getByText('27AAAPL1234C1ZE')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit: a-1' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit bill A-1' }))
+    expect(dialog.getByText('27AAAPL1234C1ZE')).toBeInTheDocument()
+    expect(dialog.getByRole('textbox', { name: 'Supplier' })).toHaveValue('Acme Ltd Regular')
   })
 
   it('sends nothing when an amount cannot be read', async () => {
@@ -120,10 +123,21 @@ describe('correcting a difference', () => {
     expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
   })
 
-  it('takes the register from the books again after a bill was corrected', async () => {
-    vi.mocked(raw.post).mockImplementation((url) => Promise.resolve(String(url).endsWith('register-from-books/') ? { rows: 1, unassigned: 0, run: uploaded } : uploaded) as never)
-    show(uploaded, RUN)
-    await waitFor(() => expect(vi.mocked(raw.post).mock.calls.map((c) => c[0])).toEqual(['register-from-books/', 'reconcile/'].map((p) => `/api/v1/clients/c1/gst/runs/${RUN}/${p}`)))
+  it('takes the register from the books again after a bill was corrected, once', async () => {
+    const booked = { ...uploaded, register_from_books: true }
+    vi.mocked(raw.get).mockResolvedValue(booked as never)
+    vi.mocked(raw.post).mockImplementation((url) => Promise.resolve(String(url).endsWith('register-from-books/') ? { rows: 1, unassigned: 0, run: booked } : booked) as never)
+    show(booked, RUN)
+    await waitFor(() => expect(raw.post).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(raw.post).mock.calls.map((c) => c[0])).toEqual(['register-from-books/', 'reconcile/'].map((p) => `/api/v1/clients/c1/gst/runs/${RUN}/${p}`))
+  })
+
+  it('never replaces an uploaded register, whatever the address says', async () => {
+    vi.mocked(raw.get).mockResolvedValue(uploaded as never)
+    const router = show(uploaded, RUN)
+    await waitFor(() => expect(raw.get).toHaveBeenCalled())
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('refresh'))
+    expect(raw.post).not.toHaveBeenCalled()
   })
 })
 
@@ -133,6 +147,10 @@ describe('the bill a difference turns into', () => {
   it("books a supplier's credit note as our debit note, and a sale's credit note with positive amounts", () => {
     expect(fromPurchase(inv({ section: 'CDN' }) as never, 'X').kind).toBe('DEBIT_NOTE')
     expect(fromSale({ taxable: -100, igst: -18, cgst: 0, sgst: 0, cess: 0, number: 'C-1' }, 'Mehta', true, 'X')).toMatchObject({ kind: 'CREDIT_NOTE', taxable: 100, igst: 18 })
+  })
+
+  it('keeps reverse charge', () => {
+    expect(prefillFromGst(fromPurchase({ ...theirs, rcm: true } as never, 'OWN'), blank).rcm).toBe(true)
   })
 
   it('names the party and our own GSTIN on the form', () => {

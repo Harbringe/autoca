@@ -8018,6 +8018,11 @@ export interface components {
              * @description The reconciliation whose register it is.
              */
             run: string | null;
+            /**
+             * Format: uuid
+             * @description The `match` of the line that is most likely the other half of this bill, kept apart by the supplier's GSTIN.
+             */
+            twin?: string | null;
         };
         CostCentre: {
             /** Format: uuid */
@@ -12419,6 +12424,11 @@ export interface components {
              * @description The reconciliation whose register it is.
              */
             run: string | null;
+            /**
+             * Format: uuid
+             * @description The `match` of the line that is most likely the other half of this bill, kept apart by the supplier's GSTIN.
+             */
+            twin?: string | null;
             book: components["schemas"]["ReportInvoice"] | null;
             portal: components["schemas"]["ReportInvoice"] | null;
         };
@@ -12742,6 +12752,11 @@ export interface components {
             cess_paise: number;
             /** @default false */
             credit_note: boolean;
+            /**
+             * @description Reverse charge: we pay the tax.
+             * @default false
+             */
+            rcm: boolean;
         };
         /** @description One bill of an uploaded register as it should read. Amounts in paise, positive for a credit note too. */
         RegisterRowRequest: {
@@ -12970,6 +12985,8 @@ export interface components {
             cgst_paise: number;
             sgst_paise: number;
             cess_paise: number;
+            /** @description Reverse charge. */
+            rcm: boolean;
         };
         /** @description One document as the Excel working paper lists it. Amounts are negative for a credit note. */
         ReportLine: {

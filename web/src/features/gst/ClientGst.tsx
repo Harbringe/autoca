@@ -1,13 +1,13 @@
 // A client's GST reconciliation: purchases (its GSTINs, its runs, and with ?run= one run) and sales (with ?sales= the year or a period).
 // ?purchases=year is the whole year's purchases.
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { toast } from '@/lib/toast'
 import { isApiError, messageOf } from '@/api/errors'
-import { gstRegistrations, gstRuns, useGstActions } from '@/api/queries/gst'
+import { gstRegistrations, gstRun, gstRuns, useGstActions } from '@/api/queries/gst'
 import { Confirm } from '@/components/ca/Confirm'
 import type { GstRegistration, GstRun } from '@/api/types'
 import { EmptyState, ErrorState } from '@/components/ca/Page'
@@ -49,6 +49,7 @@ const FILING_OPTIONS = (Object.keys(FILING_LABEL) as GstRegistration['filing_fre
 /** After a bill was corrected in the books: the reconciliation it came from takes its register from the books again and matches. */
 function useRefreshed(clientId: string, refresh?: string) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { fromBooks, match } = useGstActions(clientId)
   const done = useRef('')
   useEffect(() => {
@@ -58,15 +59,19 @@ function useRefreshed(clientId: string, refresh?: string) {
     done.current = refresh
     void (async () => {
       try {
-        const { run } = await fromBooks.mutateAsync(refresh)
-        if (run.has_portal) await match.mutateAsync(refresh)
-        toast.success('Matched again with the corrected bill')
+        // Only a register that is the books: one that was uploaded is never replaced from here.
+        const now = await queryClient.fetchQuery({ ...gstRun(clientId, refresh), staleTime: 0 })
+        if (now.register_from_books) {
+          const { run } = await fromBooks.mutateAsync(refresh)
+          if (run.has_portal) await match.mutateAsync(refresh)
+          toast.success('Matched again with the corrected bill')
+        }
       } catch (e) {
         toast.error(`The bill is saved, but the reconciliation was not brought up to date. ${messageOf(e)}`)
       }
       void navigate({ to: '/clients/$clientId/gst' as never, params: { clientId } as never, replace: true, search: ((prev: Record<string, unknown>) => ({ ...prev, refresh: undefined })) as never })
     })()
-  }, [clientId, refresh, fromBooks, match, navigate])
+  }, [clientId, refresh, fromBooks, match, navigate, queryClient])
 }
 
 export function ClientGst({ clientId, runId, sales, purchases, registration, refresh }: { clientId: string; runId?: string; sales?: string; purchases?: 'year'; registration?: string; refresh?: string }) {

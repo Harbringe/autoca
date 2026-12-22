@@ -283,12 +283,20 @@ def _remark(status: str, match, book, portal, decision, periods: list[_Period], 
 def _ways(reg: GstRegistration, open_rows: list, periods: list[_Period], uploaded) -> None:
     """Put on each open line how the books' side of it is corrected, with both sides' figures to do it from."""
     bills = corrections.bills_of(reg.client, [book for _line, _p, book, _theirs in open_rows if book is not None])
+    alone = [(period, book, theirs) for _line, period, book, theirs in open_rows if book is None or theirs is None]
+    halves = corrections.halves([b for _p, b, _t in alone if b is not None], [t for _p, _b, t in alone if t is not None])
+    booked_in = {b.pk: p for p, b, _t in alone if b is not None}
     for line, period, book, theirs in open_rows:
+        if book is None and theirs.pk in halves:
+            book = halves[theirs.pk]
+            period = booked_in[book.pk]
+        elif theirs is None:
+            theirs = halves.get(book.pk)
         if book is None and theirs.invoice_date:
             # A bill missing from the books goes into the month it is dated in, not the month it was reported in.
             period = next((p for p in periods if not p.after_year and p.covers[0] <= theirs.invoice_date < p.covers[1]), period)
         way = corrections.way(book, theirs, bills, uploaded=period.month in uploaded, run=period.run)
-        line["edit"] = way and {**way, "book": report.invoice_dict(book), "portal": report.invoice_dict(theirs)}
+        line["edit"] = way and {**way, "twin": None, "book": report.invoice_dict(book), "portal": report.invoice_dict(theirs)}
 
 
 def year_view(reg: GstRegistration, start: int) -> dict:

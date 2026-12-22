@@ -100,6 +100,7 @@ class RegisterRowSerializer(serializers.Serializer):
 
 class RegisterRowAddSerializer(RegisterRowSerializer):
     credit_note = serializers.BooleanField(required=False, default=False)
+    rcm = serializers.BooleanField(required=False, default=False, help_text="Reverse charge: we pay the tax.")
 
 
 class DecisionSerializer(serializers.Serializer):
@@ -196,6 +197,7 @@ class ReportInvoiceSerializer(serializers.Serializer):
     cgst_paise = serializers.IntegerField()
     sgst_paise = serializers.IntegerField()
     cess_paise = serializers.IntegerField()
+    rcm = serializers.BooleanField(help_text="Reverse charge.")
 
 
 class ReportDecisionSerializer(serializers.Serializer):
@@ -213,6 +215,7 @@ class CorrectionWaySerializer(serializers.Serializer):
     )
     id = serializers.UUIDField(allow_null=True)
     run = serializers.UUIDField(allow_null=True, help_text="The reconciliation whose register it is.")
+    twin = serializers.UUIDField(allow_null=True, required=False, help_text="The `match` of the line that is most likely the other half of this bill, kept apart by the supplier's GSTIN.")
 
 
 class ReportEditSerializer(serializers.Serializer):

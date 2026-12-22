@@ -60,6 +60,7 @@ def invoice_dict(inv) -> dict | None:
         "cgst_paise": inv.cgst_paise,
         "sgst_paise": inv.sgst_paise,
         "cess_paise": inv.cess_paise,
+        "rcm": bool(getattr(inv, "rcm", False)),
     }
 
 

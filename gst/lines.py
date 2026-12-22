@@ -174,6 +174,10 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
     corrected = {d.match_key for d in made if d.kind == DecisionKind.EDIT and not run.register_from_books}
     bills = corrections.bills_of(run.client, [s.match.register_invoice for s in standings if s.match.register_invoice]) if run.register_from_books else {}
 
+    alone = [s.match for s in standings if not (s.match.register_invoice and s.match.portal_invoice)]
+    halves = corrections.halves([m.register_invoice for m in alone if m.register_invoice], [m.portal_invoice for m in alone if m.portal_invoice])
+    match_of = {(m.register_invoice or m.portal_invoice).pk: str(m.pk) for m in alone if m.register_invoice or m.portal_invoice}
+
     lines = []
     for s in standings:
         match = s.match
@@ -184,6 +188,8 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
         sign = -1 if row.section == Section.CDN.value else 1
         status = _status(match, book, portal, first=first, books_until=books_until)
         said = _remarks(match, status, book, portal)
+        half = halves.get(row.pk)
+        way = corrections.way(book or half, portal, bills, uploaded=not run.register_from_books, run=run)
         if s.decision is not None and s.decision.kind in (DecisionKind.ACCEPT_MATCH, DecisionKind.CLAIM_ITC):
             # Counted as matched from here, with what differed still on the line.
             status, said = MATCHED, "; ".join(filter(None, ["Accepted by the accountant", said]))
@@ -208,7 +214,7 @@ def run_lines(run: ReconRun, standings: list | None = None) -> list[Line]:
                 match=str(match.pk),
                 decision=None if s.decision is None else s.decision.kind,
                 needs_decision=services.needs_decision(s),
-                edit=corrections.way(book, portal, bills, uploaded=not run.register_from_books, run=run),
+                edit=way and {**way, "twin": match_of[half.pk] if half else None},
             )
         )
     _name_suppliers(lines)

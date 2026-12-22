@@ -30,6 +30,8 @@ HOWS = (ROW, ADD_ROW, BILL, NEW_BILL, ENTRY, CHANGED)
 
 _FROM_BILLS = {"Purchase register": BillKind.PURCHASE, "Debit note register": BillKind.DEBIT_NOTE}
 _AMOUNTS = {"taxable_paise": "Taxable value", "igst_paise": "IGST", "cgst_paise": "CGST", "sgst_paise": "SGST", "cess_paise": "Cess"}
+#: Two amounts this near are taken for one, when the number and something else agree too.
+CLOSE_PAISE = 100_00
 FIELDS = ("supplier_name", "gstin", "invoice_no", "invoice_date", *_AMOUNTS)
 
 
@@ -54,6 +56,32 @@ def bills_of(client, rows) -> dict:
         fits = fits or found.get((_FROM_BILLS[row.source], row.invoice_no, row.invoice_date, ""), [])
         if len(fits) == 1:
             out[row.pk] = fits[0]
+    return out
+
+
+def _one_bill(book, portal) -> bool:
+    """Whether two rows that did not match are most likely one bill, kept apart by the supplier's GSTIN in the books: missing, mistyped,
+    or another one. Short bill numbers are common, so the number alone is never enough."""
+    number = normalise_invoice_no(book.invoice_no)
+    if not book.invoice_no.strip() or book.section != portal.section or number != normalise_invoice_no(portal.invoice_no):
+        return False
+    same_day = book.invoice_date == portal.invoice_date
+    close = abs(book.taxable_paise - portal.taxable_paise) <= CLOSE_PAISE
+    return (same_day and close) or ((same_day or close) and not is_valid_gstin(book.gstin))
+
+
+def halves(books: list, portals: list) -> dict:
+    """Of the rows found on one side only, the other half of each, by the row's id. Both lines are then corrected in the one place, and
+    neither offers to enter the bill a second time."""
+    by_number = defaultdict(list)
+    for book in books:
+        by_number[normalise_invoice_no(book.invoice_no)].append(book)
+    out = {}
+    for portal in portals:
+        for book in by_number.get(normalise_invoice_no(portal.invoice_no), []):
+            if book.pk not in out and _one_bill(book, portal):
+                out[book.pk], out[portal.pk] = portal, book
+                break
     return out
 
 
@@ -167,11 +195,10 @@ def add_row(run: ReconRun, values: dict, user, *, credit_note: bool = False) -> 
     row.set_gstin(gstin)
     if _same_document(run, row):
         raise GstError("The register already has this supplier's bill under that number. Correct that row instead.")
-    # The same bill, typed without the supplier's GSTIN, has another key. Adding it again would claim its credit twice.
-    for other in run.register_rows.filter(section=row.section):
-        same_number = normalise_invoice_no(other.invoice_no) == normalise_invoice_no(row.invoice_no)
-        if same_number and not (other.gstin and row.gstin) and (other.invoice_date == row.invoice_date or abs(other.taxable_paise - row.taxable_paise) <= 100_00):
-            raise GstError(f"The register already has bill {other.invoice_no} from {other.supplier_name or 'a supplier with no name'} without a GSTIN. If it is this bill, edit that row and give it the GSTIN.")
+    # The same bill under a missing or mistyped GSTIN has another key. Adding it again would claim its credit twice.
+    for other in run.register_rows.all():
+        if _one_bill(other, row):
+            raise GstError(f"The register already has bill {other.invoice_no} from {other.supplier_name or 'a supplier with no name'} with another GSTIN or none. If it is this bill, edit that row and correct its GSTIN.")
     row.save()
     _record(run, services.row_key(row), f"Added to the register: taxable value {_shown('taxable_paise', row.taxable_paise)}, GST {_shown('igst_paise', sum(_figures(row)[1:]) or None)}", user)
     _match_again(run)

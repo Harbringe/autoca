@@ -47,6 +47,11 @@ def row(report, number):
     return next(r for g in report["groups"] for r in g["rows"] if (r["book"] or r["portal"])["invoice_no"] == number)
 
 
+def _registration(api, base):
+    got = api.get(f"{base}/registrations/").json()
+    return (got["results"] if isinstance(got, dict) else got)[0]["id"]
+
+
 def values(**changed):
     return {
         "supplier_name": "Acme Ltd", "gstin": ACME, "invoice_no": "A-1", "invoice_date": "2026-08-04", "taxable_paise": 100000, "igst_paise": 0,
@@ -90,16 +95,50 @@ def test_a_bill_left_out_of_the_register_is_added_once(api, run):
     assert api.post(f"{at}/register-rows/", body, format="json").status_code == 409
 
 
-def test_a_bill_the_register_has_without_a_gstin_is_edited_not_added_twice(api, run):
+@pytest.mark.parametrize("typed", ["", "27ACMEWRONG"])
+def test_a_bill_kept_apart_by_its_gstin_is_edited_from_either_line_and_not_added_twice(api, run, typed):
     at, _ = run
-    api.post(f"{at}/register/", register("Acme Trading Regular,,A-2,05-08-2026,502,45.18,45.18"), format="multipart")
+    api.post(f"{at}/register/", register(f"Zenith Trading Regular,{typed},A-2,05-08-2026,502,45.18,45.18"), format="multipart")
     report = _reconcile(api, at)
+    both = [x for x in report["lines"] if x["number"] == "A-2"]
+    assert len(both) == 2 and [x["edit"]["how"] for x in both] == ["row", "row"] and both[0]["edit"]["id"] == both[1]["edit"]["id"]
+    assert [x["edit"]["twin"] for x in both] == [both[1]["match"], both[0]["match"]]
     body = values(invoice_no="A-2", invoice_date="2026-08-05", taxable_paise=50000, cgst_paise=4500, sgst_paise=4500)
     refused = api.post(f"{at}/register-rows/", body, format="json")
-    assert refused.status_code == 409 and "without a GSTIN" in refused.json()["detail"]
-    theirs = next(x for x in report["lines"] if x["number"] == "A-2" and x["edit"]["how"] == "row")
-    fixed = api.put(f"{at}/register-rows/{theirs['edit']['id']}/", body, format="json").json()
+    assert refused.status_code == 409 and "another GSTIN or none" in refused.json()["detail"]
+    fixed = api.put(f"{at}/register-rows/{both[0]['edit']['id']}/", body, format="json").json()
     assert [x["status"] for x in fixed["lines"] if x["number"] == "A-2"] == ["Matched"]
+
+
+def test_the_same_number_alone_does_not_make_two_bills_one(api, run):
+    at, _ = run
+    api.post(f"{at}/register/", register("Zenith Trading,,A-2,28-08-2026,9000,810,810"), format="multipart")
+    ways = {x["status"]: x["edit"] for x in _reconcile(api, at)["lines"] if x["number"] == "A-2"}
+    assert {w["how"] for w in ways.values()} == {"row", "add_row"} and all(w["twin"] is None for w in ways.values())
+
+
+def test_a_bill_booked_under_a_supplier_with_no_gstin_is_not_offered_to_be_booked_again(api, client_record):
+    base, pk = _start(api, client_record)
+    at = f"{base}/runs/{pk}"
+    party, purchases = make_party(api, client_record, "Zenith Trading"), make_ledger(api, client_record)
+    book(api, client_record, party, purchases, "A-2", "2026-08-05", 50200, 4518)
+    api.post(f"{at}/register-from-books/")
+    api.post(f"{at}/portal/", _file("2b.json", two_b("2026-08", inv("A-2", "2026-08-05", 500))), format="multipart")
+    lines = _reconcile(api, at)["lines"]
+    assert len(lines) == 2 and [x["edit"]["how"] for x in lines] == ["bill", "bill"] and lines[0]["edit"]["id"] == lines[1]["edit"]["id"]
+    year = api.get(f"{base}/registrations/{_registration(api, base)}/purchase-year/?fy=2026").json()
+    mine = [x["edit"] for x in year["lines"] if x["number"] == "A-2"]
+    assert [e["how"] for e in mine] == ["bill", "bill"] and all(e["book"] and e["portal"] for e in mine)
+
+
+def test_a_reverse_charge_bill_is_added_as_one(api, run):
+    at, _ = run
+    who, doc = inv("A-2", "2026-08-05", 500)
+    api.post(f"{at}/portal/", _file("2b.json", two_b("2026-08", (who, {**doc, "rev": "Y"}))), format="multipart")
+    assert row(_reconcile(api, at), "A-2")["portal"]["rcm"] is True
+    body = values(invoice_no="A-2", invoice_date="2026-08-05", taxable_paise=50000, cgst_paise=4500, sgst_paise=4500, rcm=True)
+    got = api.post(f"{at}/register-rows/", body, format="json").json()
+    assert row(got, "A-2")["book"]["rcm"] is True and got["summary"]["rcm_liability_paise"] == 9000
 
 
 @pytest.mark.parametrize("changed", [{"gstin": "27AAAAA0000A1Z9"}, {"gstin": ME}, {"invoice_date": "2026-09-01"}, {"invoice_no": "A-9", "taxable_paise": -1}])

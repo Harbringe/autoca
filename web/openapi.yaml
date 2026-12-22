@@ -19545,6 +19545,12 @@ components:
           format: uuid
           nullable: true
           description: The reconciliation whose register it is.
+        twin:
+          type: string
+          format: uuid
+          nullable: true
+          description: The `match` of the line that is most likely the other half
+            of this bill, kept apart by the supplier's GSTIN.
       required:
       - how
       - id
@@ -28390,6 +28396,12 @@ components:
           format: uuid
           nullable: true
           description: The reconciliation whose register it is.
+        twin:
+          type: string
+          format: uuid
+          nullable: true
+          description: The `match` of the line that is most likely the other half
+            of this bill, kept apart by the supplier's GSTIN.
         book:
           allOf:
           - $ref: '#/components/schemas/ReportInvoice'
@@ -29008,6 +29020,10 @@ components:
         credit_note:
           type: boolean
           default: false
+        rcm:
+          type: boolean
+          default: false
+          description: 'Reverse charge: we pay the tax.'
       required:
       - cess_paise
       - cgst_paise
@@ -29452,6 +29468,9 @@ components:
           type: integer
         cess_paise:
           type: integer
+        rcm:
+          type: boolean
+          description: Reverse charge.
       required:
       - cess_paise
       - cgst_paise
@@ -29460,6 +29479,7 @@ components:
       - igst_paise
       - invoice_date
       - invoice_no
+      - rcm
       - section
       - sgst_paise
       - supplier_name

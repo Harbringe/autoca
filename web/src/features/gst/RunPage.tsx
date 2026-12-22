@@ -24,7 +24,7 @@ import { usePageTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { fromPurchase } from './billFromGst'
-import { RowDialog, sameNumber, useCorrectBill, WHY_NOT } from './Correct'
+import { RowDialog, useCorrectBill, WHY_NOT } from './Correct'
 import { DecisionDialog } from './DecisionDialog'
 import { PortalFetch } from './PortalFetch'
 import {
@@ -90,14 +90,18 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
   const gate = signOffGate(report, who)
   const canFinalise = mayFinalise(who)
   const found = deciding ? findRow(report, deciding) : undefined
-  const edited = editing ? findRow(report, editing)?.row : undefined
   const wayOf = (match: string) => report.lines.find((l) => l.match === match)?.edit ?? null
+  /** Both sides of a line's bill; the other line's where a GSTIN kept the two halves apart. */
+  const sides = (match: string) => {
+    const [row, twin] = [match, wayOf(match)?.twin].map((id) => (id ? findRow(report, id)?.row : undefined))
+    return { book: row?.book ?? twin?.book ?? null, portal: row?.portal ?? twin?.portal ?? null }
+  }
   const startEdit = (match: string) => {
-    const [way, row] = [wayOf(match), findRow(report, match)?.row]
-    if (!way || !row) return
+    const [way, { book, portal }] = [wayOf(match), sides(match)]
+    if (!way || !(book ?? portal)) return
     setDeciding(null)
     if (way.how === 'row' || way.how === 'add_row') setEditing(match)
-    else correct.openBill(way, fromPurchase((row.portal ?? row.book)!, report.registration.gstin))
+    else correct.openBill(way, fromPurchase((portal ?? book)!, report.registration.gstin))
   }
 
   async function exportXlsx() {
@@ -208,7 +212,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           edit={{ label: correct.label(wayOf(found.row.id)), why: WHY_NOT[wayOf(found.row.id)?.how ?? 'row'], start: () => startEdit(found.row.id) }}
         />
       )}
-      {edited && <RowDialog key={edited.id} clientId={clientId} way={wayOf(edited.id)!} book={edited.book} portal={edited.portal ?? sameNumber(report, edited.book)} onClose={() => setEditing(null)} />}
+      {editing && wayOf(editing) && <RowDialog key={editing} clientId={clientId} way={wayOf(editing)!} {...sides(editing)} onClose={() => setEditing(null)} />}
 
       <Confirm
         open={signing}

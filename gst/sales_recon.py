@@ -822,8 +822,14 @@ def _ways(reg: GstRegistration, lines: list[dict], source: str, signed: bool) ->
             fits = [f for f in fits if f[1] == doc["date"]]
         if len(fits) == 1:
             line["edit"] = {"how": BILL, "id": str(fits[0][0]), "run": None}
-        elif not fits and line["status"] == PORTAL_ONLY:
+        elif not fits and line["status"] == PORTAL_ONLY and _ordinary(doc):
             line["edit"] = {"how": NEW_BILL, "id": None, "run": None}
+
+
+def _ordinary(doc: dict) -> bool:
+    """A sale the bill form can take as the portal has it. An export, a supply to an SEZ, one to another state than the buyer's, reverse
+    charge or a debit note needs more said about it than the return's line carries over, so it is booked by hand."""
+    return doc["kind"] != "Debit note" and doc["supply"] in ("", "R") and not doc["reverse"] and bool(doc["gstin"]) and doc["pos"] == doc["gstin"][:2]
 
 
 def _our_side(lines: list[dict]) -> list[str]:

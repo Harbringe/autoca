@@ -24,7 +24,7 @@ import { usePageTitle } from '@/lib/title'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { fromPurchase } from './billFromGst'
-import { RowDialog, useCorrectBill, WHY_NOT } from './Correct'
+import { RowDialog, sameNumber, useCorrectBill, WHY_NOT } from './Correct'
 import { DecisionDialog } from './DecisionDialog'
 import { PortalFetch } from './PortalFetch'
 import {
@@ -208,7 +208,7 @@ export function RunPage({ clientId, runId }: { clientId: string; runId: string }
           edit={{ label: correct.label(wayOf(found.row.id)), why: WHY_NOT[wayOf(found.row.id)?.how ?? 'row'], start: () => startEdit(found.row.id) }}
         />
       )}
-      {edited && <RowDialog key={edited.id} clientId={clientId} way={wayOf(edited.id)!} book={edited.book} portal={edited.portal} onClose={() => setEditing(null)} />}
+      {edited && <RowDialog key={edited.id} clientId={clientId} way={wayOf(edited.id)!} book={edited.book} portal={edited.portal ?? sameNumber(report, edited.book)} onClose={() => setEditing(null)} />}
 
       <Confirm
         open={signing}

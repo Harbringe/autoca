@@ -76,6 +76,13 @@ describe('correcting a difference', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('shows the GSTR-2B bill of the same number beside one that did not match it', async () => {
+    show(report([line('m1', { how: 'row', id: 'row1', run: RUN }), line('m2', { how: 'add_row', id: null, run: RUN }, { number: 'a-1' })], [row('m1', inv(), null), row('m2', null, { ...theirs, invoice_no: 'a-1' })]))
+    await openInvoices()
+    await userEvent.click(screen.getByRole('button', { name: 'Edit: A-1' }))
+    expect(within(await screen.findByRole('dialog')).getByText('27AAAPL1234C1ZE')).toBeInTheDocument()
+  })
+
   it('sends nothing when an amount cannot be read', async () => {
     show(uploaded)
     await openInvoices()

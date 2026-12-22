@@ -6,7 +6,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 import { messageOf } from '@/api/errors'
 import { useGstActions } from '@/api/queries/gst'
-import type { GstCorrection, GstInvoice } from '@/api/types'
+import type { GstCorrection, GstInvoice, GstReport } from '@/api/types'
 import { Money } from '@/components/ca/Money'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
@@ -45,6 +45,14 @@ export function useCorrectBill(clientId: string) {
     })
   }
   return { label, openBill }
+}
+
+/** The one GSTR-2B document still unmatched under this bill's number: most often the same bill, kept apart by a missing GSTIN. */
+export function sameNumber(report: GstReport, book: GstInvoice | null): GstInvoice | null {
+  if (!book) return null
+  const plain = (n: string) => n.trim().toUpperCase()
+  const found = report.groups.flatMap((g) => g.rows).filter((r) => !r.book && r.portal?.section === book.section && plain(r.portal.invoice_no) === plain(book.invoice_no))
+  return found.length === 1 ? found[0]!.portal : null
 }
 
 const AMOUNTS = [['taxable_paise', 'Taxable value ₹'], ['igst_paise', 'IGST ₹'], ['cgst_paise', 'CGST ₹'], ['sgst_paise', 'SGST ₹'], ['cess_paise', 'Cess ₹']] as const

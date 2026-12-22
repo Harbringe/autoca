@@ -299,3 +299,26 @@ def test_deleting_a_run_needs_the_permission_to_prepare(firm, client_record, api
     reader = sign_in(member(firm, Role.READ_ONLY, email="viewer3@example.com").user)
     assert reader.delete(f"{base}/runs/{run}/").status_code == 403
     assert api.get(f"{base}/runs/{run}/").status_code == 200
+
+
+def _no_gstin_run(api, client_record, portal):
+    register = b"Supplier Name,GSTIN,Invoice No,Date,Taxable Value,CGST,SGST\nAcme Ltd Regular,,A-1,04-08-2026,1000,90,90\nAcme Ltd Regular,,A-2,05-08-2026,5002,450.30,450.30\n"
+    base, run = _start(api, client_record)
+    docs = [{"ctin": g, "trdnm": "ACME LIMITED", "inv": [{"inum": no, "dt": on, "txval": t, "cgst": t * 0.09, "sgst": t * 0.09}]} for g, no, on, t in portal]
+    data = json.dumps({"data": {"gstin": ME, "rtnprd": "082026", "docdata": {"b2b": docs}}}).encode()
+    assert api.post(f"{base}/runs/{run}/register/", _file("r.csv", register), format="multipart").status_code == 200
+    assert api.post(f"{base}/runs/{run}/portal/", _file("2b.json", data), format="multipart").status_code == 200
+    return [g["kind"] for g in api.post(f"{base}/runs/{run}/reconcile/").json()["groups"]]
+
+
+def test_a_bill_with_no_gstin_takes_its_suppliers_from_that_suppliers_other_bills(api, client_record):
+    other = _g("27ABCPE1234F1Z")
+    # A-2 is out by Rs 2: one bill to look at, not one missing on each side. The second Acme GSTIN keeps the 2B name from settling it.
+    kinds = _no_gstin_run(api, client_record, [(ACME, "A-1", "04-08-2026", 1000), (ACME, "A-2", "05-08-2026", 5000), (other, "Z-9", "06-08-2026", 70)])
+    assert sorted(kinds) == ["amount_mismatch", "matched", "missing_in_books"]
+
+
+def test_a_supplier_whose_other_bills_are_two_gstins_is_left_for_a_person(api, client_record):
+    other = _g("27ABCPE1234F1Z")
+    register_a1_is_ambiguous = [(ACME, "A-1", "04-08-2026", 1000), (other, "A-1", "04-08-2026", 1000), (ACME, "A-2", "05-08-2026", 5000)]
+    assert "invalid_gstin" in _no_gstin_run(api, client_record, register_a1_is_ambiguous)

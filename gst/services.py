@@ -452,7 +452,8 @@ def _gstins_from_2b(run: ReconRun) -> int:
     invoices). A row takes a 2B invoice's GSTIN only when the invoice number is the same and the taxable value and the tax both
     agree within the rounding tolerance -- what a CA checks by eye -- and only when exactly one 2B invoice fits that way, or
     exactly one of those has the supplier's name. Failing that, a row whose supplier name GSTR-2B gives exactly one GSTIN for
-    takes that GSTIN: the invoice itself may be missing from 2B, or carry another number, and the match then says which.
+    takes that GSTIN: the invoice itself may be missing from 2B, or carry another number, and the match then says which. So does a
+    row whose supplier's other rows, as the register spells the name, all turned out to be one GSTIN.
     Anything less certain is left for a person. Returns how many were filled.
     """
     filled = fill_gstins(run.register_rows.all(), run.portal_rows.all())
@@ -484,9 +485,12 @@ def fill_gstins(register_rows, portal_rows) -> list[RegisterInvoice]:
             if name(p.supplier_name):
                 gstins_by_name.setdefault(name(p.supplier_name), set()).add(p.gstin)
 
-    filled = []
+    filled, left = [], []
+    # What the register's own supplier names turned out to be, from the rows whose GSTIN is known.
+    known: dict[str, set[str]] = {}
     for row in register_rows:
         if row.gstin:
+            known.setdefault(name(row.supplier_name), set()).add(row.gstin)
             continue
         by_name = gstins_by_name.get(name(row.supplier_name), set())
         fits = [
@@ -498,9 +502,18 @@ def fill_gstins(register_rows, portal_rows) -> list[RegisterInvoice]:
             fits = [p for p in fits if name(p.supplier_name) and name(p.supplier_name) == name(row.supplier_name)]
         gstins = {p.gstin for p in fits} or (set(by_name) if len(by_name) == 1 else set())
         if len(gstins) != 1:
+            left.append(row)
             continue
         row.set_gstin(gstins.pop())
+        known.setdefault(name(row.supplier_name), set()).add(row.gstin)
         filled.append(row)
+    # The books may spell a supplier their own way ("Acme Ltd Regular"). When its other bills all belong to one GSTIN, so does this
+    # one, though its amount is a little off (seen 2026-12-22: two bills out by Rs 2 were listed as missing on both sides).
+    for row in left:
+        gstins = known.get(name(row.supplier_name), set())
+        if name(row.supplier_name) and len(gstins) == 1:
+            row.set_gstin(next(iter(gstins)))
+            filled.append(row)
     return filled
 
 

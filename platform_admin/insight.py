@@ -97,7 +97,7 @@ def income(firms) -> dict:
         "trials": len([f for f in active if f.trial_ends_at and f.trial_ends_at > now]), "no_plan": len([f for f in active if str(f.id) not in on_plan]),
         "trials_ended": len(ended), "trials_kept": len([f for f in ended if f.is_active and str(f.id) in on_plan]),
         "lost": len({f for f in lost if f in off}),
-        "months": [{"month": m, "invoiced_paise": sum(billing.invoiced(*usage.bounds(m)).values())} for m in months],
+        "months": [{"month": m, "invoiced_paise": sum(billed.values())} for m, billed in billing.invoiced_by_month(months).items()],
     }
 
 

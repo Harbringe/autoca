@@ -15,9 +15,11 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cached_property
 
 from django.conf import settings
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from platform_admin import usage
@@ -112,9 +114,9 @@ def _money(currency: str, amount: Decimal) -> str:
 
 
 def _ai_days(start, end):
-    """[(day, model, firm, client, micro-dollars)] for the month's calls that have a price."""
-    return list(UsageEvent.objects.filter(at__date__gte=start, at__date__lt=end, cost_micro_usd__gt=0).order_by().values_list(
-        "at__date", "model", "firm_id", "client_id").annotate(cost=Sum("cost_micro_usd")))
+    """(day, model, firm, client, micro-dollars) for the calls that have a price."""
+    return UsageEvent.objects.filter(**usage.moments(start, end), cost_micro_usd__gt=0).order_by().values_list(
+        "at__date", "model", "firm_id", "client_id").annotate(cost=Sum("cost_micro_usd")).iterator(chunk_size=2000)
 
 
 def _who(firm_id, client_id) -> tuple[str, str]:
@@ -131,13 +133,37 @@ def _fits(line: Line, day, model: str) -> bool:
     return not line.models or model in line.models or ("bedrock" in line.models and bool(BEDROCK.match(model)))
 
 
-def lines(month: str) -> list[Line]:
+class Window:
+    """What several months in a row are worked out from, read once instead of once a month."""
+
+    def __init__(self, months: list[str]):
+        self.start, self.end = usage.bounds(months[0])[0], usage.bounds(months[-1])[1]
+        self.rate = usd_rate()
+        self.undone = set(CostLine.objects.filter(reverses__isnull=False).values_list("reverses", flat=True))
+        self.bills = list(CostLine.objects.filter(start__lt=self.end, end__gte=self.start))
+        self.running = {r.month: r for r in CostRunning.objects.filter(month__gte=self.start, month__lt=self.end)}
+        self.calls = defaultdict(list)
+        for call in _ai_days(self.start, self.end):
+            self.calls[call[0].replace(day=1)].append(call)
+
+    @cached_property
+    def used(self) -> dict:
+        """{first of the month: [(measure, firm, client, total)]}. Only a month divided between firms needs it."""
+        out = defaultdict(list)
+        needed = {*usage.BILLABLE, *(m for measures, _words in MEASURES.values() for m in measures)}
+        for month, *rest in UsageDay.objects.filter(day__gte=self.start, day__lt=self.end, measure__in=needed).order_by().values_list(
+                TruncMonth("day"), "measure", "target_firm", "target_client").annotate(total=Sum("value")).iterator(chunk_size=2000):
+            out[month].append(rest)
+        return out
+
+
+def lines(month: str, window: Window | None = None) -> list[Line]:
     """Everything the month cost, before it is divided."""
+    window = window or Window([month])
     start, end = usage.bounds(month)
-    today, rate, out = timezone.localdate(), usd_rate(), []
-    undone = set(CostLine.objects.filter(reverses__isnull=False).values_list("reverses", flat=True))
-    rows = list(CostLine.objects.filter(start__lt=end, end__gte=start))
-    calls = _ai_days(start, end)
+    today, rate, out, undone = timezone.localdate(), window.rate, [], window.undone
+    rows = [r for r in window.bills if r.start < end and r.end >= start]
+    calls = window.calls.get(start, [])
     for r in rows:
         line = Line(
             id=str(r.pk), vendor=r.vendor, service=r.service, category=r.category, split=r.split, kind="billed", start=r.start, end=r.end,
@@ -146,7 +172,7 @@ def lines(month: str) -> list[Line]:
             rate=f"{r.rate.normalize():f}" if r.rate_assumed else "", replaces=r.reverses_id is None and r.pk not in undone)
         out.append(line)
     if not any(r.source == "aws" for r in rows):
-        running = CostRunning.objects.filter(month=start).first()
+        running = window.running.get(start)
         for service, (gross, credit) in sorted((running.services if running else {}).items()):
             category = aws_category(service)
             if Decimal(gross) or Decimal(credit):
@@ -171,7 +197,16 @@ def lines(month: str) -> list[Line]:
     return out
 
 
-def _weights(start, end, rule: str) -> dict:
+def _weights(start, end, rule: str, window: Window | None = None) -> dict:
+    if window and start.day == 1 and end == usage.bounds(f"{start:%Y-%m}")[1]:
+        out: dict = {}
+        for measure, f, c, total in window.used.get(start, []):
+            if rule == "clients":
+                if measure in usage.BILLABLE and str(c) != str(NO_CLIENT):
+                    out[_who(f, c)] = 1
+            elif measure in MEASURES[rule][0]:
+                out[_who(f, c)] = out.get(_who(f, c), 0) + total
+        return {k: v for k, v in out.items() if v}
     counted = UsageDay.objects.filter(day__gte=start, day__lt=end)
     if rule == "clients":
         return {_who(f, c): 1 for f, c in counted.filter(measure__in=usage.BILLABLE).exclude(target_client=NO_CLIENT).order_by().values_list(
@@ -180,10 +215,10 @@ def _weights(start, end, rule: str) -> dict:
         "target_firm", "target_client").annotate(total=Sum("value")) if total}
 
 
-def divided(month: str) -> list[Line]:
+def divided(month: str, window: Window | None = None) -> list[Line]:
     """The month's lines, each with its shares. A line with none stays whole."""
     start, end = usage.bounds(month)
-    out, known = lines(month), {}
+    out, known = lines(month, window), {}
     for line in out:
         if line.split == "firm":
             line.weights = {(line.firm, str(NO_CLIENT)): 1}
@@ -193,7 +228,7 @@ def divided(month: str) -> list[Line]:
             high = min(end, (line.end or end) + datetime.timedelta(days=1))
             key = (line.split, low, high)
             if key not in known:
-                known[key] = _weights(low, high, line.split)
+                known[key] = _weights(low, high, line.split, window)
             line.weights = known[key]
         # Use by nobody (a command run by hand) is part of the whole but belongs to no firm.
         gross, credit = allocate(line.gross, line.weights), allocate(line.credit, line.weights)
@@ -269,7 +304,7 @@ def months_back(month: str, count: int = MONTHS) -> list[str]:
 def ai_detail(month: str, month_lines: list[Line]) -> dict:
     """Where the AI money went: which work, which model, each day, and how the calls compare with the bill."""
     start, end = usage.bounds(month)
-    calls, rate = UsageEvent.objects.filter(at__date__gte=start, at__date__lt=end).order_by(), usd_rate()
+    calls, rate = UsageEvent.objects.filter(**usage.moments(start, end)).order_by(), usd_rate()
 
     def paise(micro):
         return nearest(Decimal(micro or 0) * rate / 10_000)

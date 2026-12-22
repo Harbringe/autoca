@@ -295,3 +295,25 @@ def test_the_months_income_is_beside_its_cost(post, admin, firm, clients):
     Invoice.objects.create(number="T/1", kind=Invoice.INVOICE, target_firm=firm.pk, firm_name="x", month=NOV, issued_on=TODAY, taxable_paise=500, total_paise=500)
     page = admin.get("/admin-api/costs?month=2026-11").json()
     assert page["invoiced_paise"] == 500 and page["trend"][-1]["invoiced_paise"] == 500
+
+
+def test_months_read_together_are_the_same_as_read_one_by_one(post, admin, firm, clients, django_assert_max_num_queries):
+    for n, day in enumerate((datetime.date(2026, 9, 30), datetime.date(2026, 10, 1), datetime.date(2026, 10, 31), NOV)):
+        for k, client in enumerate(clients):
+            for measure in ("cpu_ms", "stored_bytes", "bytes_out", "act.edit"):
+                used(client, measure, 7 * n + 3 * k + 1, day)
+            called(client, 1_000_003 * (n + 1), day)
+    for split, category, start, end in (("compute", "server", "2026-09-15", "2026-11-10"), ("clients", "network", "2026-10-01", "2026-10-31"),
+                                        ("storage", "storage", "2026-10-05", "2026-10-20"), ("ai", "ai", "2026-10-01", "2026-10-15")):
+        CostLine.objects.create(source="hand", vendor="V", service=split, category=category, split=split, start=start, end=end, currency="INR",
+                                gross=Decimal("100.01"), credit=0, rate=1, gross_paise=10001, credit_paise=0, ai_models=[])
+    months = costs.months_back("2026-11")
+    window = costs.Window(months)
+    assert any(x.shares for x in costs.divided("2026-10"))
+    for m in months:
+        assert costs.divided(m, window) == costs.divided(m)
+    invoiced = billing.invoiced_by_month(months)
+    assert list(invoiced) == months
+    # The page asks a fixed number of questions, however many months it draws.
+    with django_assert_max_num_queries(60):
+        assert admin.get("/admin-api/costs?month=2026-11").status_code == 200

@@ -40,14 +40,15 @@ def _net(row: dict) -> dict:
 
 def _trend(month: str, firm_id=None) -> list[dict]:
     """Twelve months to this one. For one firm each month is divided first; for the platform the bills alone are enough."""
-    out = []
-    for m in costs.months_back(month):
-        billed = billing.invoiced(*usage.bounds(m))
+    out, months = [], costs.months_back(month)
+    window, invoiced = costs.Window(months), billing.invoiced_by_month(months)
+    for m in months:
+        billed = invoiced[m]
         if firm_id:
-            row = costs.by_firm(costs.divided(m)).get(str(firm_id)) or costs._tally()
+            row = costs.by_firm(costs.divided(m, window)).get(str(firm_id)) or costs._tally()
             came = billed.get(str(firm_id), 0)
         else:
-            row, came = costs.whole(costs.lines(m)), sum(billed.values())
+            row, came = costs.whole(costs.lines(m, window)), sum(billed.values())
         out.append({"month": m, **_net(row), "invoiced_paise": came})
     return out
 
@@ -66,7 +67,7 @@ def overview(request):
     running = CostRunning.objects.filter(month=start).first()
     return JsonResponse({
         "month": month, "total": _net(total), "unsplit": _net(rest), "invoiced_paise": sum(billed.values()),
-        "firms": sorted(rows, key=lambda r: (-r["gross_paise"], r["name"])), "lines": [costs.line_row(x) for x in lines],
+        "firms": sorted(rows, key=lambda r: (-r["gross_paise"], r["name"], r["firm_id"])), "lines": [costs.line_row(x) for x in lines],
         "trend": _trend(month), "ai": costs.ai_detail(month, lines), "rate": str(costs.usd_rate().normalize()),
         "since": since.isoformat() if since else None, "open": end > timezone.localdate(),
         "aws": "billed" if CostLine.objects.filter(source="aws", start=start).exists() else "running" if running else "none",

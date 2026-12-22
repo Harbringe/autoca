@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 from django.db.models import Count, Min, Q, Sum
+from django.utils import timezone
 
 from core.db.session import firm_context
 from core.models import Client
@@ -31,13 +32,19 @@ def bounds(month: str) -> tuple[datetime.date, datetime.date]:
     return start, (start + datetime.timedelta(days=32)).replace(day=1)
 
 
+def moments(start: datetime.date, end: datetime.date) -> dict:
+    """The filter for AI calls from ``start`` up to ``end``, as moments rather than dates, so the index on ``at`` is used."""
+    return {"at__gte": timezone.make_aware(datetime.datetime.combine(start, datetime.time())),
+            "at__lt": timezone.make_aware(datetime.datetime.combine(end, datetime.time()))}
+
+
 def blank() -> dict:
     return {**dict.fromkeys(COUNTS.values(), 0), "ai_calls": 0, "ai_failed": 0, "ai_tokens": 0, "ai_cost_micro_usd": 0, "storage_bytes": 0}
 
 
 def _ai(start, end, *group):
     # Month boundaries in the deployment's time zone, as the meter's days are.
-    rows = UsageEvent.objects.filter(at__date__gte=start, at__date__lt=end).values(*group).annotate(
+    rows = UsageEvent.objects.filter(**moments(start, end)).values(*group).annotate(
         calls=Count("id"), failed=Count("id", filter=~Q(outcome=Outcome.OK)), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
         cost=Sum("cost_micro_usd"))
     for row in rows:
@@ -78,7 +85,7 @@ def by_firm(month: str, firms) -> dict:
     days: dict[datetime.date, dict] = {}
     for r in counted.filter(measure__in=("requests", "cpu_ms", "job_ms")).values("day", "measure").annotate(total=Sum("value")):
         days.setdefault(r["day"], {})[r["measure"]] = r["total"]
-    spent = dict(UsageEvent.objects.filter(at__date__gte=start, at__date__lt=end).values_list("at__date").annotate(Sum("cost_micro_usd")))
+    spent = dict(UsageEvent.objects.filter(**moments(start, end)).values_list("at__date").annotate(Sum("cost_micro_usd")))
     since = UsageDay.objects.aggregate(first=Min("day"))["first"]
     return {
         "month": month,
@@ -120,7 +127,7 @@ def by_client(month: str, firm_id) -> list[dict]:
 
 
 def _ai_for(firm_id, start, end):
-    rows = UsageEvent.objects.filter(firm_id=firm_id, at__date__gte=start, at__date__lt=end).values("client_id").annotate(
+    rows = UsageEvent.objects.filter(firm_id=firm_id, **moments(start, end)).values("client_id").annotate(
         calls=Count("id"), failed=Count("id", filter=~Q(outcome=Outcome.OK)), incoming=Sum("input_tokens"), outgoing=Sum("output_tokens"),
         cost=Sum("cost_micro_usd"))
     for row in rows:

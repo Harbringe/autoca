@@ -127,6 +127,10 @@ def on_trial(firm_id, end: datetime.date) -> bool:
     """A month whose last day is still inside the trial is free."""
     with firm_context(firm_id):
         ends = Firm.objects.filter(pk=firm_id).values_list("trial_ends_at", flat=True).first()
+    return trial_covers(ends, end)
+
+
+def trial_covers(ends, end: datetime.date) -> bool:
     return ends is not None and timezone.localtime(ends).date() >= end - datetime.timedelta(days=1)
 
 
@@ -342,9 +346,20 @@ def payment_rows(**where) -> list[dict]:
 
 def invoiced(start: datetime.date, end: datetime.date) -> dict[str, int]:
     """What each firm was invoiced for the month before tax, less credits. A one-off invoice belongs to the month it was issued in."""
-    out: dict[str, int] = {}
-    for r in Invoice.objects.filter(Q(month=start) | Q(month__isnull=True, issued_on__gte=start, issued_on__lt=end)):
-        out[str(r.target_firm)] = out.get(str(r.target_firm), 0) + (r.taxable_paise if r.kind == Invoice.INVOICE else -r.taxable_paise)
+    return _invoiced(start, end).get(start, {})
+
+
+def invoiced_by_month(months: list[str]) -> dict[str, dict[str, int]]:
+    """The same for months in a row, read once."""
+    rows = _invoiced(usage.bounds(months[0])[0], usage.bounds(months[-1])[1])
+    return {m: rows.get(usage.bounds(m)[0], {}) for m in months}
+
+
+def _invoiced(start: datetime.date, end: datetime.date) -> dict[datetime.date, dict[str, int]]:
+    out: dict[datetime.date, dict[str, int]] = {}
+    for r in Invoice.objects.filter(Q(month__gte=start, month__lt=end) | Q(month__isnull=True, issued_on__gte=start, issued_on__lt=end)):
+        month = out.setdefault(r.month or r.issued_on.replace(day=1), {})
+        month[str(r.target_firm)] = month.get(str(r.target_firm), 0) + (r.taxable_paise if r.kind == Invoice.INVOICE else -r.taxable_paise)
     return out
 
 
@@ -366,7 +381,7 @@ def by_firm(month: str, firms) -> list[dict]:
         estimate = None
         if s is not None:
             _n, amount, topping = charge(s.plan, clients)
-            estimate = 0 if on_trial(f.id, end) else amount + topping
+            estimate = 0 if trial_covers(f.trial_ends_at, end) else amount + topping
             if estimate and s.discount_percent and (s.discount_until is None or s.discount_until >= end - datetime.timedelta(days=1)):
                 estimate -= percent(estimate, s.discount_percent)
         out.append({"firm_id": key, "name": f.name, "plan": str(s.plan) if s else None, "billable_clients": clients, "estimate_paise": estimate,
@@ -405,10 +420,13 @@ def cost_ledger(year: str) -> list[dict]:
     kept = CostLine.objects.annotate(on=Coalesce("paid_on", "end")).filter(on__gte=start, on__lt=end)
     out = [row(f"cost:{r.pk}", r.on.isoformat(), "cost", " ".join(x for x in (r.vendor, r.service, r.reference) if x), r.gross_paise - r.credit_paise)
            for r in kept if r.gross_paise != r.credit_paise]
-    month = start
+    months, month = [], start
     while month < min(end, timezone.localdate() + datetime.timedelta(days=1)):
-        for x in costs.lines(f"{month:%Y-%m}"):
+        months.append(month)
+        month = (month + datetime.timedelta(days=32)).replace(day=1)
+    window = costs.Window([f"{m:%Y-%m}" for m in months]) if months else None
+    for month in months:
+        for x in costs.lines(f"{month:%Y-%m}", window):
             if x.kind == "estimated" and x.gross:
                 out.append(row(f"ai:{month}:{x.service}", x.end.isoformat(), "ai_cost", f"{x.service}, calls in {month:%b %Y}", x.gross))
-        month = (month + datetime.timedelta(days=32)).replace(day=1)
     return out

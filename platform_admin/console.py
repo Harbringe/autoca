@@ -315,7 +315,7 @@ def system(request):
     waiting = PlatformJob.objects.filter(status=JobStatus.PENDING).order_by("created_at").first()
     failures = recent.filter(status=JobStatus.FAILED).values("kind", "error_code").annotate(
         times=Count("id"), firms=Count("firm_id", distinct=True), last=Max("finished_at")).order_by("-times")
-    ai = UsageEvent.objects.filter(at__date__gte=today.replace(day=1))
+    ai = UsageEvent.objects.filter(at__gte=timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0))
     spent = ai.aggregate(today=Sum("cost_micro_usd", filter=Q(at__date=today)), month=Sum("cost_micro_usd"),
                          failed=Count("id", filter=~Q(outcome=Outcome.OK)), unpriced=Count("id", filter=Q(priced=False)))
     return JsonResponse({

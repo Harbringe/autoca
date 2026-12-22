@@ -63,7 +63,7 @@ The profile form rehearses each change first and rolls it back. That way a broke
 2. Run `python manage.py migrate --database=owner`.
 3. Run `python manage.py superadmin install`. You only need this if you migrated before step 1.
 4. Run `python manage.py superadmin grant you@example.com`. To create a new account that belongs to no firm, add `--create --name "You" --password "..."`.
-5. Sign in at `/admin/`.
+5. Sign in at `/admin/` on your own computer. The public site has no `/admin/` (`DJANGO_ADMIN_SERVED`, `deploy/Caddyfile`).
 
 If step 1 hasn't been run, the views are missing and the platform sections are empty. Users and Profiles still work.
 
@@ -76,7 +76,7 @@ Other commands: `superadmin status`, `superadmin list`, `superadmin revoke <emai
 | `config/settings/base.py` | `"superadmin"` in `INSTALLED_APPS`; `FIRMLESS_ACCESS` and `ADMIN_ACCESS` |
 | `core/middleware/tenancy.py` | `_firmless_allowed()`. It is generic, and does nothing when `FIRMLESS_ACCESS` is unset |
 | `core/adminsite.py` | reads `ADMIN_ACCESS`. With it unset, Django's own `is_staff` rule applies |
-| `web/src/routes` | sends a firmless session to `/admin/` |
+| `web/src/routes` | tells a firmless session there is nothing for it here |
 | `pytest.ini` | `superadmin` in `testpaths` |
 
 `core` never imports this app. The settings above are the only connection.

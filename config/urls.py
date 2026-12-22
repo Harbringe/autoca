@@ -9,6 +9,7 @@ the same login as everything else, because the schema names every field of every
 firm-scoped table and is not something to publish.
 """
 
+from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import (
@@ -47,5 +48,4 @@ urlpatterns = [
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
-    path("admin/", admin.site.urls),
-]
+] + ([path("admin/", admin.site.urls)] if settings.DJANGO_ADMIN_SERVED else [])

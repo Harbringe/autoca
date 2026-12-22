@@ -18,10 +18,14 @@
 		max_size 310MB
 	}
 
-	# The paths the dev server also forwards (web/vite.config.ts): the API, sign-in and MFA, the platform
-	# owner's admin panel and its static files, and the health check.
-	# /admin without the closing slash is listed too: it is what people type, and Django redirects it to /admin/.
-	@backend path /api/* /auth/* /admin /admin/* /static/* /healthz
+	# No admin of any kind is served here. The app does not have these addresses either (DJANGO_ADMIN_SERVED).
+	@admin path /admin /admin/* /admin-api /admin-api/*
+	handle @admin {
+		respond 404
+	}
+
+	# The API, sign-in and MFA, the API's static files, and the health check.
+	@backend path /api/* /auth/* /static/* /healthz
 	handle @backend {
 		# Job progress is streamed (server-sent events); never hold those responses back to batch them.
 		reverse_proxy web:8000 {

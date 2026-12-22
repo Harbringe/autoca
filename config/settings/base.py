@@ -111,6 +111,11 @@ INSTALLED_APPS = [
 #: refuses every such request. Set by the removable super admin console.
 FIRMLESS_ACCESS = "superadmin.firmless.allow_firmless"
 
+#: Is Django's own admin panel served at /admin/? Never on the public site: the owner's admin is platform_admin, a process of its own
+#: on the owner's computer. On only in development and tests (dev.py, test.py). Not read from the environment, so no server setting
+#: can open it by mistake. deploy/Caddyfile refuses the addresses as well.
+DJANGO_ADMIN_SERVED = False
+
 #: Dotted path to ``callable(user) -> bool``: may this signed-in staff user
 #: open the Django admin? Django itself asks only for ``is_staff``, which in a
 #: multi-tenant product would let a firm's own administrator edit rows with

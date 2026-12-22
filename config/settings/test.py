@@ -13,6 +13,7 @@ from .base import *  # noqa: F401,F403
 from .base import DATABASES, env_bool
 
 DEBUG = False
+DJANGO_ADMIN_SERVED = True  # its own tests need it; core/tests/test_no_public_admin.py checks the public site without it
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
 # WhiteNoise serves collected static files, which tests never build.

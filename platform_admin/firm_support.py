@@ -53,7 +53,7 @@ def _sent(request):
         with files.stored(request.firm.pk, request.FILES.getlist("files")) as kept:
             yield kept
     except files.Unfit as exc:
-        raise _Unfit(str(exc)) from exc
+        raise _Unfit("One or more files could not be accepted.") from exc
 
 
 def _mine(request):

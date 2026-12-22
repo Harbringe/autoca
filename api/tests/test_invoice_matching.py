@@ -100,21 +100,22 @@ def test_a_row_a_person_has_placed_is_left_alone(api, client_record, statement):
         assert matching.match_client(client_record) == 0
 
 
-def test_a_receipt_net_of_the_tds_the_customer_deducts_settles_the_bill_in_full(api, client_record, statement):
-    # The statement's NEFT credit of 7,403.75 is the bill (taxable 8,226.75) less 10% TDS (822.675, to the rupee: 823).
+@pytest.mark.parametrize(("section", "taxable", "tds"), [("194J", 822_675, 82_300), ("194H", 755_475, 15_100)])
+def test_a_receipt_net_of_the_tds_the_customer_deducts_settles_the_bill_in_full(api, client_record, statement, section, taxable, tds):
+    # The statement's NEFT credit of 7,403.75 is the bill less 10% TDS (822.675, to the rupee: 823), or less 2% commission TDS.
     with firm_context(client_record.firm_id):
         from classify.models import TransactionClassification
 
         row = TransactionClassification.objects.get(transaction__credit_paise=740_375, transaction__value_date__month=9)
     party = make_party(api, client_record, name="Sovereign Clients", role="CUSTOMER", gstin=SUPPLIER)
-    api.patch(f"{base(client_record)}/parties/{party['id']}/", {"tds_section": "194J"}, format="json")
+    api.patch(f"{base(client_record)}/parties/{party['id']}/", {"tds_section": section}, format="json")
     sales = make_ledger(api, client_record, "Sales", "SALES")
     body = voucher(
         party, sales, kind="SALES", reference="S-1", cgst_paise=0, sgst_paise=0, bill_date=row.transaction.value_date.isoformat(),
-        heads=[{"ledger": sales["id"], "amount_paise": 822_675}],
+        heads=[{"ledger": sales["id"], "amount_paise": taxable}],
     )
     bill = post_bill(api, client_record, body).json()
-    assert bill["total_paise"] == 822_675
+    assert bill["total_paise"] == taxable
     attribute_row_to(client_record, row, party["id"])
 
     with firm_context(client_record.firm_id):
@@ -123,8 +124,8 @@ def test_a_receipt_net_of_the_tds_the_customer_deducts_settles_the_bill_in_full(
         lines = {line.ledger_account.name: (line.direction, line.amount_paise) for line in entry.lines.select_related("ledger_account")}
 
     assert settled == 1
-    assert lines["TDS Receivable"] == ("DR", 82_300)
-    assert lines["Sovereign Clients"] == ("CR", 822_675)
+    assert lines["TDS Receivable"] == ("DR", tds)
+    assert lines["Sovereign Clients"] == ("CR", taxable)
     assert api.get(f"{base(client_record)}/bills/{bill['id']}/").json()["open_paise"] == 0
 
 

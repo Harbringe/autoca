@@ -1,10 +1,22 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import type { Tone } from './words'
 
-export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
+export const Page = ({ title, about, side, children }: { title: ReactNode; about?: ReactNode; side?: ReactNode; children: ReactNode }) => (
+  <>
+    <header className="head-row">
+      <div>
+        <h1>{title}</h1>
+        {about && <p>{about}</p>}
+      </div>
+      {side && <div className="row no-print">{side}</div>}
+    </header>
+    {children}
+  </>
+)
 
-export const Card = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => (
-  <section className="card">
-    <div className="row spread">
+export const Section = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => (
+  <section className="section">
+    <div className="row">
       <h2>{title}</h2>
       {side}
     </div>
@@ -12,38 +24,47 @@ export const Card = ({ title, side, children }: { title: string; side?: ReactNod
   </section>
 )
 
-export const Table = ({ head, empty, onHead, children }: { head: string[]; empty?: boolean; onHead?: (label: string) => void; children: ReactNode }) => (
-  <div className="scroll">
-    <table>
-      <thead>
-        <tr>
-          {head.map((h, i) => (
-            <th key={h}>
-              {onHead && i > 0 ? (
-                <button className="head" onClick={() => onHead(h)}>
-                  {h}
-                </button>
-              ) : (
-                h
-              )}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {empty ? (
-          <tr>
-            <td colSpan={head.length} className="muted">
-              Nothing here yet.
-            </td>
-          </tr>
-        ) : (
-          children
-        )}
-      </tbody>
-    </table>
+export const Panel = ({ title, side, children }: { title: string; side?: ReactNode; children: ReactNode }) => (
+  <section className="panel">
+    <div className="row" style={{ justifyContent: 'space-between' }}>
+      <h2>{title}</h2>
+      {side}
+    </div>
+    {children}
+  </section>
+)
+
+export const Tag = ({ tone = 'plain', children }: { tone?: Tone; children: ReactNode }) => <span className={`tag ${tone}`}>{children}</span>
+
+export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
+  <dl className="facts">
+    {rows.flatMap(([name, value]) => [<dt key={name}>{name}</dt>, <dd key={`${name}:`}>{value}</dd>])}
+  </dl>
+)
+
+export const Figures = ({ items }: { items: [string, ReactNode, ReactNode?][] }) => (
+  <div className="figures">
+    {items.map(([label, value, note]) => (
+      <div key={label}>
+        <span>{label}</span>
+        <b>{value}</b>
+        {note && <span>{note}</span>}
+      </div>
+    ))}
   </div>
 )
+
+export function Tabs<T extends string>({ tabs, at, go }: { tabs: readonly (readonly [T, string])[]; at: T; go: (tab: T) => void }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([key, label]) => (
+        <button key={key} role="tab" aria-selected={key === at} onClick={() => go(key)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export const Problem = ({ message }: { message: string }) =>
   message ? (
@@ -70,42 +91,111 @@ export function OnceLink({ link, label, onClose }: { link: string; label: string
   )
 }
 
-/** A change that needs a reason, kept permanently. Asked for on the page, not in a browser dialog. */
-export function Reason({ title, withMessage, onSubmit, onCancel }: { title: string; withMessage?: boolean; onSubmit: (reason: string, message: string) => void; onCancel: () => void }) {
-  const [reason, setReason] = useState('')
-  const [message, setMessage] = useState('')
-  function submit(event: FormEvent) {
+export interface FieldSpec {
+  name: string
+  label: string
+  type?: 'text' | 'email' | 'number' | 'date' | 'month' | 'area' | 'money' | 'hidden'
+  value?: string | number | null
+  options?: readonly (readonly [string, string])[]
+  required?: boolean
+  max?: string
+  /** Offered while typing; anything else can still be typed. */
+  suggest?: string[]
+  wide?: boolean
+}
+
+/** One form for every change here: named fields in, their words out. A change that alters access or money asks for its reason. */
+export function Form({ title, about, fields, reason, submit, danger, onSubmit, onCancel, children }: { title?: string; about?: ReactNode; fields?: FieldSpec[]; reason?: boolean; submit: string; danger?: boolean; onSubmit: (values: Record<string, string>) => unknown; onCancel?: () => void; children?: ReactNode }) {
+  const [why, setWhy] = useState('')
+  const [busy, setBusy] = useState(false)
+  const id = useId()
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (reason.trim()) onSubmit(reason.trim(), message.trim())
+    if (busy || (reason && !why.trim())) return
+    const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v).trim()]))
+    setBusy(true)
+    try {
+      await onSubmit(values)
+    } finally {
+      setBusy(false)
+    }
   }
   return (
-    <form className="once" onSubmit={submit} aria-label={title}>
-      <b>{title}</b>
-      <label>
-        Reason, kept permanently
-        <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      {withMessage && (
-        <label>
-          Message the firm will see
-          <input value={message} onChange={(e) => setMessage(e.target.value)} />
-        </label>
-      )}
+    <form className={title ? 'once' : 'section'} aria-label={title ?? submit} onSubmit={(e) => void send(e)}>
+      {title && <b>{title}</b>}
+      {about && <p className="muted">{about}</p>}
+      <div className="fields">
+        {fields?.map((f, i) =>
+          f.type === 'hidden' ? (
+            <input key={f.name} type="hidden" name={f.name} value={f.value ?? ''} />
+          ) : (
+            <label key={f.name} className={f.wide || f.type === 'area' ? 'wide' : undefined} htmlFor={`${id}${f.name}`}>
+              {f.label}
+              {f.options ? (
+                <select id={`${id}${f.name}`} name={f.name} defaultValue={f.value ?? undefined} required={f.required}>
+                  {f.options.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.type === 'area' ? (
+                <textarea id={`${id}${f.name}`} name={f.name} rows={3} defaultValue={f.value ?? ''} required={f.required} />
+              ) : (
+                <input id={`${id}${f.name}`} name={f.name} type={f.type === 'money' ? 'text' : (f.type ?? 'text')} inputMode={f.type === 'money' ? 'decimal' : undefined} min={f.type === 'number' ? 0 : undefined} max={f.max} defaultValue={f.value ?? ''} required={f.required} autoFocus={!!title && i === 0} list={f.suggest && `${id}${f.name}-list`} />
+              )}
+              {f.suggest && (
+                <datalist id={`${id}${f.name}-list`}>
+                  {f.suggest.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              )}
+            </label>
+          ),
+        )}
+        {reason && (
+          <label className="wide" htmlFor={`${id}reason`}>
+            Reason, kept permanently
+            <input id={`${id}reason`} name="reason" autoFocus={!!title && !fields?.length} value={why} onChange={(e) => setWhy(e.target.value)} />
+          </label>
+        )}
+      </div>
+      {children}
       <div className="row">
-        <button className="primary" disabled={!reason.trim()}>
-          Confirm
+        <button className={danger ? 'danger' : 'primary'} disabled={busy || (reason && !why.trim())}>
+          {submit}
         </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   )
 }
 
+/** Runs a change, keeps what went wrong for the screen, and says whether it worked. */
+export function useRun(after: () => void) {
+  const [problem, setProblem] = useState('')
+  const run = async (work: () => Promise<unknown>): Promise<boolean> => {
+    setProblem('')
+    try {
+      await work()
+    } catch (e) {
+      setProblem((e as Error).message)
+      return false
+    }
+    after()
+    return true
+  }
+  return { problem, run }
+}
+
 export function useLoad<T>(load: () => Promise<T>, key: string) {
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState('')
+  const [got, setGot] = useState<{ key: string; data: T } | null>(null)
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
   const [turn, setTurn] = useState(0)
   const again = useCallback(() => setTurn((n) => n + 1), [])
   useEffect(() => {
@@ -113,11 +203,11 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
     load().then(
       (value) => {
         if (!current) return
-        setData(value)
-        setError('')
+        setGot({ key, data: value })
+        setFailed(null)
       },
       (e: Error) => {
-        if (current) setError(e.message)
+        if (current) setFailed({ key, message: e.message })
       },
     )
     return () => {
@@ -125,5 +215,6 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
     }
     // `load` is rebuilt on every render; the key and the turn say when the answer can differ.
   }, [key, turn])
-  return { data, error, again }
+  // An answer belongs to what was asked: last month's figures are never shown, or downloaded, under this month's name.
+  return { data: got?.key === key ? got.data : null, error: failed?.key === key ? failed.message : '', again }
 }

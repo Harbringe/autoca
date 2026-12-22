@@ -23250,6 +23250,12 @@ components:
           - $ref: '#/components/schemas/Trial'
           readOnly: true
           nullable: true
+        notices:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Messages from the platform owner, shown on every page.
       required:
       - email
       - firm
@@ -23257,6 +23263,7 @@ components:
       - id
       - is_owner
       - membership_id
+      - notices
       - permissions
       - role
       - role_display

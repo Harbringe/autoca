@@ -24,6 +24,7 @@ from classify.models import (
     LedgerGroup,
     MatchType,
     Party,
+    PartyRole,
     TransactionClassification,
 )
 from classify.treatment import ReviewBand, TdsSection
@@ -182,9 +183,10 @@ class PartySerializer(VersionedMixin, serializers.ModelSerializer):
 
     def validate_role(self, value):
         """A supplier cannot become a customer under bills already booked to it: they would be on the wrong side."""
-        if self.instance is not None and value != self.instance.role and self.instance.bills.exists():
+        both = value == PartyRole.BOTH
+        if self.instance is not None and value != self.instance.role and not both and self.instance.bills.exists():
             raise serializers.ValidationError(
-                "This party already has bills, so its role cannot change. Book the other side under a new party."
+                "This party already has bills, so it cannot change sides. Make it both a supplier and a customer."
             )
         return value
 

@@ -9846,6 +9846,8 @@ export interface components {
             readonly is_owner: boolean;
             readonly permissions: string[];
             readonly trial: components["schemas"]["Trial"] | null;
+            /** @description Messages from the platform owner, shown on every page. */
+            readonly notices: string[];
         };
         /**
          * @description A member of the firm, as named beside a client or in a list.

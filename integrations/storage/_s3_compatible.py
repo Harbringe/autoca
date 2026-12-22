@@ -66,6 +66,10 @@ class S3CompatibleStorageAdapter(StorageAdapter):
         response = self.client.get_object(Bucket=self.bucket, Key=key)
         return response["Body"].read()
 
+    def get_range(self, key, first, last):
+        response = self.client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={first}-{last}")
+        return response["Body"].read()
+
     def delete(self, key):
         self.client.delete_object(Bucket=self.bucket, Key=key)
 

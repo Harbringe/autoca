@@ -125,7 +125,9 @@ jobs:
         run: pytest -n 4 --dist loadfile --cov=core --cov=integrations --cov-report=term-missing --durations=30
 
       - name: Known-vulnerability audit of Python dependencies
-        run: pip install pip-audit && pip-audit -r requirements/base.txt
+        # CVE-2026-137940: a crash in Pillow's ImageMath, which this code never uses, with no fixed version on 2026-12-22.
+        # Remove the exception once a fixed Pillow is out. Every other finding still fails the build.
+        run: pip install pip-audit && pip-audit -r requirements/base.txt --ignore-vuln CVE-2026-137940
 
   web:
     name: Web application type-checks, tests and builds

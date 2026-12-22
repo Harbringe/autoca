@@ -34,7 +34,8 @@ import { toggleSidebar, useSidebarHidden } from './useSidebar'
 import { usePalette } from './CommandPalette'
 import { ClientNavList, PanelHeader, ClientPanel } from './ClientPanel'
 import { PhoneClientButton, ClientStrip } from './PhoneChrome'
-import { Rail, RAIL_ICONS } from './Rail'
+import { SupportWatch } from '@/features/support/SupportWatch'
+import { AnswerDot, Rail, RAIL_ICONS, useNewAnswer } from './Rail'
 import { useRouteFocus } from './routeFocus'
 import { ShortcutSheet } from './ShortcutSheet'
 import { UserMenu } from './UserMenu'
@@ -60,6 +61,7 @@ const FIRM_TITLE: Partial<Record<ModuleId, string>> = {
   alerts: 'Alerts',
   staff: 'Staff performance',
   settings: 'Settings',
+  support: 'Support',
   documents: 'Documents',
   bookkeeping: 'Bookkeeping',
   bank: 'Bank statements',
@@ -206,6 +208,16 @@ export function TrialStrip() {
   )
 }
 
+/** What the platform owner is telling this firm: an announcement, or that its account is read-only for now. */
+export function NoticeStrip() {
+  const { me } = useSession()
+  return me?.notices?.map((text) => (
+    <div key={text} role="status" className="no-print border-b border-accent-edge bg-accent px-4 py-2 text-center text-[13px] font-medium text-accent-foreground">
+      {text}
+    </div>
+  ))
+}
+
 /** Said once, at the top, while the browser has no network: nothing typed now would be saved. */
 function OfflineStrip() {
   const [online, setOnline] = useState(() => navigator.onLine)
@@ -234,6 +246,7 @@ function DrawerBody({ clientId, onClose, onShortcuts }: { clientId?: string; onC
   const path = useRouterState({ select: (s) => s.location.pathname })
   const active = railActive(path)
   const alertDot = useAlertDot()
+  const answered = useNewAnswer()
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between py-1.5 pl-4 pr-1.5 text-white">
@@ -278,6 +291,7 @@ function DrawerBody({ clientId, onClose, onShortcuts }: { clientId?: string; onC
                     {RAIL_ICONS[item.id]}
                     <span className="truncate">{item.long}</span>
                     {dot && <AlertDot level={dot} className="ml-auto" />}
+                    {item.id === 'support' && answered && <><AnswerDot className="ml-auto" /><span className="sr-only"> new answer</span></>}
                   </Link>
                 </li>
               )
@@ -379,6 +393,7 @@ export function Shell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <OfflineStrip />
         <TrialStrip />
+        <NoticeStrip />
         <header
           aria-label="Top bar"
           data-region="header"
@@ -435,6 +450,7 @@ export function Shell() {
       </div>
 
       <JumpKeys />
+      <SupportWatch />
       <ShortcutSheet open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   )

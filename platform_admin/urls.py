@@ -3,7 +3,8 @@
 from django.urls import path, re_path
 
 from core import views as session
-from platform_admin import views
+from core.reset import reset_password
+from platform_admin import console, money, support, views
 
 UUID = "[0-9a-f-]{36}"
 
@@ -14,6 +15,8 @@ urlpatterns = [
     path("auth/logout/", session.logout_view),
     path("auth/mfa/setup/", session.mfa_setup, name="mfa-setup"),
     path("auth/mfa/verify/", session.mfa_verify, name="mfa-verify"),
+    # Where a support agent chooses a password. A firm's people do it in the firm app.
+    path("auth/reset/", reset_password),
     path("admin-api/me", views.me),
     path("admin-api/firms", views.firms),
     path("admin-api/firms/<uuid:firm_id>", views.firm_detail),
@@ -31,5 +34,45 @@ urlpatterns = [
     path("admin-api/users/<uuid:user_id>/reset-password", views.reset_password),
     path("admin-api/users/<uuid:user_id>/reset-two-step", views.reset_two_step),
     path("admin-api/people", views.people),
+    path("admin-api/firms/<uuid:firm_id>/access", console.firm_access),
+    path("admin-api/firms/<uuid:firm_id>/end-sessions", console.firm_sessions),
+    path("admin-api/firms/<uuid:firm_id>/note", console.firm_note),
+    path("admin-api/firms/<uuid:firm_id>/billing", console.firm_billing),
+    path("admin-api/firms/<uuid:firm_id>/subscription", console.subscription),
+    path("admin-api/firms/<uuid:firm_id>/invoice-preview", console.invoice_preview),
+    path("admin-api/firms/<uuid:firm_id>/invoices", console.invoice_issue),
+    path("admin-api/notices", console.notices),
+    path("admin-api/notices/<uuid:notice_id>/end", console.notice_end),
+    path("admin-api/billing", console.billing_overview),
+    path("admin-api/ledger", console.ledger),
+    path("admin-api/plans", console.plans),
+    path("admin-api/business", console.business),
+    path("admin-api/invoices/<uuid:invoice_id>", console.invoice),
+    path("admin-api/invoices/<uuid:invoice_id>/credit", console.invoice_credit),
+    path("admin-api/invoices/<uuid:invoice_id>/payments", console.payment),
+    path("admin-api/payments/<uuid:payment_id>/reverse", console.payment_reverse),
+    path("admin-api/security", console.security),
+    path("admin-api/system", console.system),
     path("admin-api/activity", views.activity),
+    path("admin-api/costs", money.overview),
+    path("admin-api/costs/bills", money.bills),
+    path("admin-api/costs/bills/<uuid:line_id>/reverse", money.bill_reverse),
+    path("admin-api/costs/aws", money.read_aws),
+    path("admin-api/costs/credits", money.aws_credits),
+    path("admin-api/income", money.income),
+    path("admin-api/health", money.health),
+    path("admin-api/alerts", money.alerts),
+    path("admin-api/firms/<uuid:firm_id>/costs", money.firm_costs),
+    path("admin-api/firms/<uuid:firm_id>/log", money.firm_log),
+    path("admin-api/firms/<uuid:firm_id>/log/<uuid:log_id>/settle", money.log_settle),
+    path("admin-api/firms/<uuid:firm_id>/export", money.firm_export),
+    path("admin-api/support/tickets", support.tickets),
+    path("admin-api/support/tickets/<int:number>", support.ticket),
+    path("admin-api/support/tickets/<int:number>/reply", support.reply),
+    path("admin-api/support/tickets/<int:number>/change", support.change),
+    path("admin-api/support/tickets/<int:number>/live", support.live),
+    path("admin-api/support/tickets/<int:number>/files/<uuid:file_id>", support.file),
+    path("admin-api/support/pulse", support.pulse),
+    path("admin-api/agents", support.agents),
+    re_path(rf"^admin-api/agents/(?P<user_id>{UUID})/(?P<step>enable|disable|password|two-step)$", support.agent_step),
 ]

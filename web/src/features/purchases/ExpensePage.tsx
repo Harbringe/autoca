@@ -47,7 +47,7 @@ import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { EDocumentsDialog } from './EDocumentsDialog'
 import { suggestable, suggestLedger } from './model'
-import { blankPrefill, prefillFromReading, prefillOfBill } from './prefill'
+import { blankPrefill, failedChecks, prefillFromReading, prefillOfBill, readTotal } from './prefill'
 
 const ALERT_LINK = 'shrink-0 font-medium text-link underline underline-offset-2'
 
@@ -151,7 +151,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const documentId = bill?.document ?? reading?.document ?? null
   const filename = reading?.filename ?? ''
 
-  const total = bill ? bill.total_paise : (read?.total_paise ?? null)
+  const total = bill ? bill.total_paise : readTotal(read)
   const counterparty = readingKind === 'SALES' ? read?.buyer_name : readingKind === 'PURCHASE' ? read?.supplier_name : ''
   const party = normaliseName(bill?.party_name ?? counterparty ?? '')
   const title = `${kindUnknown ? 'Invoice' : (KIND_LABEL[wantedKind] ?? 'Voucher')}${party ? ` · ${party}` : ''}${total != null ? `  ${formatPaise(total)}` : ''}`
@@ -159,7 +159,7 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
   const why = reading?.unreadable_reason || reading?.attention || ''
   const alertList: { text: string; show?: string; go?: 'gst' | 'documents' | 'statements' }[] = [
     /own GSTIN is not on record/.test(why) ? { text: why, go: 'gst' as const } : { text: why, show: 'gstin' },
-    ...(read && reading && !reading.proved ? reading.checks.filter((c) => !c.ok).map((c) => ({ text: c.detail, show: c.name })) : []),
+    ...(read && reading && !reading.proved ? failedChecks(reading).map((c) => ({ text: c.detail, show: c.name })) : []),
     // What was settled about the lines without asking, such as a product told by its price.
     { text: String(read?.details?.line_note ?? ''), show: 'items' },
     ...((read?.unsure ?? []).length ? [{ text: `The reader was not sure of: ${read!.unsure.map((f) => f.replaceAll('_', ' ')).join(', ')}. Check against the page.`, show: read!.unsure[0] }] : []),

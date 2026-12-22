@@ -57,8 +57,8 @@ def _says(narration: str, names: list[str]) -> bool:
 
 
 #: What a customer may deduct under each section, in basis points of the taxable value (the rate depends on who is paid, so
-#: every usual rate is tried). TDS is deducted to the nearest rupee.
-TDS_RATES_BP = {"194C": (100, 200), "194H": (500,), "194I": (1000, 200), "194J": (1000, 200), "194Q": (10,), "194A": (1000,)}
+#: every usual rate is tried; 194H came down to 2% in October 2024). ``TDS_RATES`` in the web app's vouchers.ts is the same list. TDS is deducted to the nearest rupee.
+TDS_RATES_BP = {"194C": (100, 200), "194H": (200, 500), "194I": (1000, 200), "194J": (1000, 200), "194Q": (10,), "194A": (1000,)}
 
 
 def _tds_options(bill: Bill) -> list[int]:

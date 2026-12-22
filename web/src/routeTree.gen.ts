@@ -35,6 +35,8 @@ import { Route as AppSettingsFirmRouteImport } from './routes/_app/settings/firm
 import { Route as AppSettingsPreferencesRouteImport } from './routes/_app/settings/preferences'
 import { Route as AppSettingsTeamRouteImport } from './routes/_app/settings/team'
 import { Route as AppSoonModuleRouteImport } from './routes/_app/soon.$module'
+import { Route as AppSupportIndexRouteImport } from './routes/_app/support/index'
+import { Route as AppSupportNumberRouteImport } from './routes/_app/support/$number'
 import { Route as AppClientsClientIdIndexRouteImport } from './routes/_app/clients/$clientId/index'
 import { Route as AppClientsClientIdAssetsRouteImport } from './routes/_app/clients/$clientId/assets'
 import { Route as AppClientsClientIdAuditRouteImport } from './routes/_app/clients/$clientId/audit'
@@ -188,6 +190,16 @@ const AppSettingsTeamRoute = AppSettingsTeamRouteImport.update({
 const AppSoonModuleRoute = AppSoonModuleRouteImport.update({
   id: '/soon/$module',
   path: '/soon/$module',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSupportIndexRoute = AppSupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSupportNumberRoute = AppSupportNumberRouteImport.update({
+  id: '/support/$number',
+  path: '/support/$number',
   getParentRoute: () => AppRoute,
 } as any)
 const AppClientsClientIdIndexRoute = AppClientsClientIdIndexRouteImport.update({
@@ -355,8 +367,10 @@ export interface FileRoutesByFullPath {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/settings/team': typeof AppSettingsTeamRoute
   '/soon/$module': typeof AppSoonModuleRoute
+  '/support/$number': typeof AppSupportNumberRoute
   '/clients/': typeof AppClientsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/support/': typeof AppSupportIndexRoute
   '/clients/$clientId/assets': typeof AppClientsClientIdAssetsRoute
   '/clients/$clientId/audit': typeof AppClientsClientIdAuditRoute
   '/clients/$clientId/bills': typeof AppClientsClientIdBillsRoute
@@ -405,8 +419,10 @@ export interface FileRoutesByTo {
   '/settings/preferences': typeof AppSettingsPreferencesRoute
   '/settings/team': typeof AppSettingsTeamRoute
   '/soon/$module': typeof AppSoonModuleRoute
+  '/support/$number': typeof AppSupportNumberRoute
   '/clients': typeof AppClientsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/support': typeof AppSupportIndexRoute
   '/clients/$clientId/assets': typeof AppClientsClientIdAssetsRoute
   '/clients/$clientId/audit': typeof AppClientsClientIdAuditRoute
   '/clients/$clientId/bills': typeof AppClientsClientIdBillsRoute
@@ -459,8 +475,10 @@ export interface FileRoutesById {
   '/_app/settings/preferences': typeof AppSettingsPreferencesRoute
   '/_app/settings/team': typeof AppSettingsTeamRoute
   '/_app/soon/$module': typeof AppSoonModuleRoute
+  '/_app/support/$number': typeof AppSupportNumberRoute
   '/_app/clients/': typeof AppClientsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/support/': typeof AppSupportIndexRoute
   '/_app/clients/$clientId/assets': typeof AppClientsClientIdAssetsRoute
   '/_app/clients/$clientId/audit': typeof AppClientsClientIdAuditRoute
   '/_app/clients/$clientId/bills': typeof AppClientsClientIdBillsRoute
@@ -513,8 +531,10 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/settings/team'
     | '/soon/$module'
+    | '/support/$number'
     | '/clients/'
     | '/settings/'
+    | '/support/'
     | '/clients/$clientId/assets'
     | '/clients/$clientId/audit'
     | '/clients/$clientId/bills'
@@ -563,8 +583,10 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/settings/team'
     | '/soon/$module'
+    | '/support/$number'
     | '/clients'
     | '/settings'
+    | '/support'
     | '/clients/$clientId/assets'
     | '/clients/$clientId/audit'
     | '/clients/$clientId/bills'
@@ -616,8 +638,10 @@ export interface FileRouteTypes {
     | '/_app/settings/preferences'
     | '/_app/settings/team'
     | '/_app/soon/$module'
+    | '/_app/support/$number'
     | '/_app/clients/'
     | '/_app/settings/'
+    | '/_app/support/'
     | '/_app/clients/$clientId/assets'
     | '/_app/clients/$clientId/audit'
     | '/_app/clients/$clientId/bills'
@@ -834,6 +858,20 @@ declare module '@tanstack/react-router' {
       path: '/soon/$module'
       fullPath: '/soon/$module'
       preLoaderRoute: typeof AppSoonModuleRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/support/': {
+      id: '/_app/support/'
+      path: '/support'
+      fullPath: '/support/'
+      preLoaderRoute: typeof AppSupportIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/support/$number': {
+      id: '/_app/support/$number'
+      path: '/support/$number'
+      fullPath: '/support/$number'
+      preLoaderRoute: typeof AppSupportNumberRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/clients/$clientId/': {
@@ -1113,7 +1151,9 @@ interface AppRouteChildren {
   AppWorkRoute: typeof AppWorkRoute
   AppClientsClientIdRouteRoute: typeof AppClientsClientIdRouteRouteWithChildren
   AppSoonModuleRoute: typeof AppSoonModuleRoute
+  AppSupportNumberRoute: typeof AppSupportNumberRoute
   AppClientsIndexRoute: typeof AppClientsIndexRoute
+  AppSupportIndexRoute: typeof AppSupportIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1133,7 +1173,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppWorkRoute: AppWorkRoute,
   AppClientsClientIdRouteRoute: AppClientsClientIdRouteRouteWithChildren,
   AppSoonModuleRoute: AppSoonModuleRoute,
+  AppSupportNumberRoute: AppSupportNumberRoute,
   AppClientsIndexRoute: AppClientsIndexRoute,
+  AppSupportIndexRoute: AppSupportIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

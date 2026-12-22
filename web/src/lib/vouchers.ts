@@ -115,6 +115,12 @@ export const TDS_SECTIONS: [string, string][] = [
   ['194Q', '194Q · Purchase of goods'],
 ]
 
+/** The usual rates under each section, in percent. The same list as TDS_RATES_BP in ledger/matching.py, which looks for a receipt less these. */
+export const TDS_RATES: Record<string, number[]> = { '194C': [1, 2], '194H': [2, 5], '194I': [10, 2], '194J': [10, 2], '194Q': [0.1], '194A': [10] }
+
+/** TDS at a rate on a value before GST, to the nearest rupee, as the server works it out. Whole paise. */
+export const tdsOn = (taxable: number, rate: number): number => Math.floor((Math.floor((taxable * Math.round(rate * 100)) / 10_000) + 50) / 100) * 100
+
 /**
  * What is still owing across a list of bills, by who owes it. Payables are purchases less the debit notes that reverse
  * them; receivables are sales less their credit notes. Whole paise; a note larger than what it reverses shows as negative,

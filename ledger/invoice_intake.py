@@ -850,6 +850,12 @@ def _book(reading: InvoiceReading, membership) -> str:
                     f"TDS (section {party.tds_section}) normally applies to {party.canonical_name}. "
                     "Enter the amount deducted and book it."
                 )
+            charged = (fields.get("other_charges_paise") or 0) + (fields.get("tcs_paise") or 0)
+            if not purchase and charged:
+                raise IntakeError(
+                    f"The bill charges Rs {charged / 100:,.2f} of freight, TCS or other charges outside its value. "
+                    "On a sale they are part of the value before GST: check it and book it."
+                )
             if purchase and party.rcm_default:
                 raise IntakeError(
                     f"Reverse charge applies to {party.canonical_name}. Confirm the tax treatment and book it."

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import datetime
 
+from django.conf import settings
 from django.utils import timezone
+from django.utils.module_loading import import_string
 from rest_framework import serializers
 
 from core.access import can_post, can_sign_off
@@ -237,6 +239,12 @@ def _trial_notice(firm, membership) -> dict | None:
     return {"ends_at": ends, "days_left": days}
 
 
+def _notices(firm) -> list[str]:
+    """What the platform owner is telling this firm (``settings.FIRM_NOTICES``)."""
+    path = getattr(settings, "FIRM_NOTICES", None)
+    return import_string(path)(firm) if path and firm is not None else []
+
+
 class MeSerializer(serializers.Serializer):
     """The session, the firm it is bound to, and the permissions it carries.
 
@@ -255,6 +263,7 @@ class MeSerializer(serializers.Serializer):
     is_owner = serializers.BooleanField(read_only=True)
     permissions = serializers.ListField(child=serializers.CharField(), read_only=True)
     trial = TrialSerializer(read_only=True, allow_null=True)
+    notices = serializers.ListField(child=serializers.CharField(), read_only=True, help_text="Messages from the platform owner, shown on every page.")
 
     @classmethod
     def for_request(cls, request) -> dict:
@@ -275,6 +284,7 @@ class MeSerializer(serializers.Serializer):
             "is_owner": bool(membership and membership.is_owner),
             "permissions": sorted(PERMISSIONS.get(membership.role, set())) if membership else [],
             "trial": _trial_notice(getattr(request, "firm", None), membership),
+            "notices": _notices(getattr(request, "firm", None)),
         }
 
 

@@ -343,7 +343,7 @@ def _post(client, party, kind, plan: VoucherPlan, data: BillInput, *, membership
     if party.role not in roles:
         raise BillingError(
             f"{party.canonical_name} is recorded as {party.get_role_display().lower()}, "
-            f"which cannot have a {kind.lower().replace('_', ' ')}. Change the party's role first."
+            f"which cannot have a {kind.lower().replace('_', ' ')}. Make them both a supplier and a customer first."
         )
 
     through = editing.locked_through(client.pk)

@@ -624,6 +624,8 @@ urlpatterns = [
         name="gst-run-sign-off",
     ),
     path("team/", include("teams.urls")),
+    # Removable: a firm's questions to support (platform_admin/README.md).
+    path("support/", include("platform_admin.firm_urls")),
     path("firm/", FirmSettingsView.as_view(), name="firm-settings"),
     path("firm/overview/", FirmOverviewView.as_view(), name="firm-overview"),
     path("firm/portfolio/", PortfolioView.as_view(), name="firm-portfolio"),

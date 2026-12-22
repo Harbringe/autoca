@@ -10,9 +10,11 @@ refused and nothing is booked. Taxes, TDS and the party's account are untouched;
 
 from __future__ import annotations
 
+import re
+
 from classify.models import LedgerAccount, LedgerGroup, LedgerStatus
 from core.names import normalise
-from ledger.billing import BillingError
+from ledger.billing import BillingError, standard_ledger
 from ledger.item_memory import similar
 from ledger.item_names import tidy
 from ledger.models import BillKind, StockItem
@@ -22,6 +24,18 @@ from ledger.models import BillKind, StockItem
 LINE_ROUNDING_PAISE = 5
 #: Long enough that two products whose names differ only late do not land on one ledger (a ledger's name is at most 255).
 LEDGER_NAME_LIMIT = 120
+
+#: A line that is a charge on the bill, not a product: booked to the general ledger, never made a stock item.
+CHARGE_LINE = re.compile(
+    r"^(freight|cartage|transport(ation)?|hamali|loading|unloading|packing|forwarding|insurance|delivery|other charges?)\b"
+    r"( (and|&|/) \w+)?( charges?)?$",
+    re.IGNORECASE,
+)
+
+
+def is_charge_line(line: dict) -> bool:
+    return not str(line.get("quantity") or "").strip() and bool(CHARGE_LINE.match(" ".join(str(line.get("description") or "").split())))
+
 
 PREFIX = {BillKind.PURCHASE: "Purchases", BillKind.SALES: "Sales", BillKind.DEBIT_NOTE: "Purchases", BillKind.CREDIT_NOTE: "Sales"}
 GROUP = {BillKind.PURCHASE: LedgerGroup.PURCHASE, BillKind.SALES: LedgerGroup.SALES}
@@ -101,6 +115,10 @@ def heads_from_items(client, kind: str, items: list[dict], taxable_paise: int) -
         amounts[amounts.index(max(amounts))] += gap
     by_ledger: dict = {}
     for line, amount in zip(lines, amounts, strict=True):
+        if is_charge_line(line):
+            general = standard_ledger(client, PREFIX[kind])
+            by_ledger[general] = by_ledger.get(general, 0) + amount
+            continue
         item = item_for(client, line["description"], line.get("unit", ""), line.get("hsn_sac", ""), line.get("gst_rate"), line.get("per_box", ""))
         ledger = ledger_for(client, item, kind)
         by_ledger[ledger] = by_ledger.get(ledger, 0) + amount

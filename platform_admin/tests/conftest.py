@@ -13,7 +13,9 @@ from rest_framework.test import APIClient
 from core.db.session import firm_context
 from core.models import FirmMembership, Role, User
 from core.provisioning import create_firm
+from platform_admin import meter
 from platform_admin.conf import overlay
+from platform_admin.models import UsageDay
 
 PASSWORD = "correct-horse-battery-staple"
 
@@ -22,6 +24,16 @@ PASSWORD = "correct-horse-battery-staple"
 def admin_urls(settings):
     for name, value in overlay(settings.API_PATH_PREFIXES).items():
         setattr(settings, name, value)
+
+
+@pytest.fixture(autouse=True)
+def no_counts_left_over(db):
+    """The meter keeps counts in memory between requests, and background work saves them from its own connection, so another
+    test's counts can be waiting or already saved when this one begins."""
+    meter.reset()
+    UsageDay.objects.all().delete()
+    yield
+    meter.reset()
 
 
 def sign_in(user, *, second_step: bool = True) -> APIClient:

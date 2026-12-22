@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button'
-import { openPlatformAdmin } from '@/platform/links'
 import { useSession } from '@/session/session'
 import { AuthLayout } from './AuthLayout'
 
@@ -22,18 +21,13 @@ export function BlockedScreen({ detail }: { detail: string }) {
 export function PlatformOwnerScreen() {
   const { signOut, me } = useSession()
   return (
-    <AuthLayout title="Platform administration" subtitle={`Signed in as ${me?.email ?? ''}.`}>
+    <AuthLayout title="Nothing to open here" subtitle={`Signed in as ${me?.email ?? ''}.`}>
       <p className="mb-5 text-sm text-muted-foreground">
-        This account is not part of any firm. Firms and their owners are managed in the platform admin.
+        This account is not part of any firm, and nothing is managed from this site.
       </p>
-      <div className="grid gap-2">
-        <Button className="w-full" onClick={openPlatformAdmin}>
-          Open the platform admin
-        </Button>
-        <Button variant="ghost" className="w-full" onClick={() => void signOut()}>
-          Sign out
-        </Button>
-      </div>
+      <Button className="w-full" onClick={() => void signOut()}>
+        Sign out
+      </Button>
     </AuthLayout>
   )
 }

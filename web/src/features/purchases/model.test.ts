@@ -36,6 +36,11 @@ describe('the Purchases & Sales list', () => {
     expect(items[0]!.status).toBe('Settled')
   })
 
+  it('does not take TDS deducted from a supplier for a difference from the invoice', () => {
+    const items = buildItems([reading({ status: 'BOOKED', bill: 'b1', read: { total_paise: 118000 } as never })], [bill({ id: 'b1', total_paise: 116000, tds_paise: 2000 })])
+    expect(items[0]!.alerts.join(' ')).not.toMatch(/The books have/)
+  })
+
   it('flags a booked invoice whose books differ from the total the invoice prints', () => {
     const wrong = buildItems([reading({ status: 'BOOKED', bill: 'b1', read: { total_paise: 118604 } as never })], [bill({ id: 'b1', total_paise: 118000 })])
     expect(wrong[0]!.alerts).toHaveLength(1)

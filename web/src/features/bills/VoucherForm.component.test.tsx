@@ -102,10 +102,38 @@ describe('Booking a voucher', () => {
     open()
     await userEvent.type(await screen.findByLabelText('Amount (₹)'), '50,000')
     await userEvent.type(screen.getByLabelText('IGST'), '9000')
-    await userEvent.click(screen.getByRole('button', { name: 'Add charge or discount' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'TDS deducted' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add TDS' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'TDS deducted' }), '5000')
     expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent('₹54,000.00')
+  })
+
+  it('works TDS out at a usual rate on the value before GST, and follows that value', async () => {
+    open()
+    const value = await screen.findByLabelText('Amount (₹)')
+    await userEvent.type(value, '50,000')
+    await userEvent.type(screen.getByLabelText('IGST'), '9000')
+    await userEvent.click(screen.getByRole('button', { name: 'Add TDS' }))
+    await userEvent.selectOptions(screen.getByLabelText('TDS section'), '194J')
+    await userEvent.click(screen.getByRole('button', { name: '10%' }))
+    const totals = screen.getByRole('region', { name: 'What this comes to' })
+    expect(screen.getByRole('textbox', { name: 'TDS deducted' })).toHaveValue('5000.00')
+    expect(totals).toHaveTextContent('₹54,000.00')
+    await userEvent.clear(value)
+    await userEvent.type(value, '60,000')
+    expect(screen.getByRole('textbox', { name: 'TDS deducted' })).toHaveValue('6000.00')
+  })
+
+  it('on a sale shows what will be received less the customer’s TDS, and still books the whole bill', async () => {
+    open()
+    await userEvent.selectOptions(await screen.findByLabelText('Voucher type'), 'SALES')
+    await userEvent.type(screen.getByLabelText('Amount (₹)'), '1,00,000')
+    await userEvent.click(screen.getByRole('button', { name: 'Add TDS' }))
+    await userEvent.selectOptions(screen.getByLabelText('TDS section'), '194C')
+    const tds = screen.getByRole('group', { name: 'TDS the customer deducts' })
+    expect(tds).toHaveTextContent('At 1%: less ₹1,000.00₹99,000.00')
+    expect(tds).toHaveTextContent('At 2%: less ₹2,000.00₹98,000.00')
+    expect(screen.queryByRole('textbox', { name: 'TDS deducted' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'What this comes to' })).toHaveTextContent('Total₹1,00,000.00')
   })
 
   it('says why, in the server’s words, when the figures cannot make a voucher', async () => {
@@ -130,11 +158,10 @@ describe('Booking a voucher', () => {
     expect(within(customer).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Choose…', 'Both Ways Ltd', 'Mehta Stores', '+ Add a new customer…',
     ])
-    // TDS and reverse charge belong to a purchase, not a sale.
+    // Reverse charge belongs to a purchase, not a sale.
     expect(screen.queryByLabelText(/Reverse charge/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Add charge or discount' }))
     expect(await screen.findByRole('button', { name: 'Discount' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'TDS deducted' })).not.toBeInTheDocument()
   })
 
   it('never offers a bank, cash or party account as what an invoice is for', async () => {

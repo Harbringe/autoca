@@ -2,6 +2,7 @@
 
 import type { InvoiceReading } from '@/api/types'
 import { cn } from '@/lib/utils'
+import { failedChecks } from './prefill'
 
 /** The part of the form each check is about. The form marks its parts with `data-bill-part`. */
 const PART: Record<string, string> = {
@@ -19,7 +20,8 @@ export function showPart(form: HTMLElement | null, check: string) {
 }
 
 export function FailedChecks({ reading, formId }: { reading: InvoiceReading; formId: string }) {
-  const failed = reading.checks.filter((c) => !c.ok)
+  const failed = failedChecks(reading)
+  if (!failed.length) return null
   const onlyRepaired = failed.every((c) => c.name === 'repaired_figure')
   return (
     <ul aria-label="Check these against the page" className={cn('mb-3 grid gap-1 rounded-md border p-2 text-sm', onlyRepaired ? 'border-warning/40 bg-warning-bg' : 'border-destructive/40 bg-destructive-bg')}>

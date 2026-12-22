@@ -307,3 +307,26 @@ def test_a_bill_voucher_has_no_such_status(api, client_record, ravi_with_two_bil
     response = api.post(f"{V1}/journal-entries/{bills[0]['entry']}/bill-status/", {"status": "NEEDS_INVOICE"}, format="json")
 
     assert response.status_code == 409 and response.json()["code"] == "wrong_entry_kind"
+
+
+def test_a_supplier_made_both_and_then_sold_to_shows_the_sale_everywhere(api, client_record, ravi_with_two_bills):
+    party = api.get(f"{base(client_record)}/parties/{ravi_with_two_bills['id']}/").json()
+    both = api.patch(f"{base(client_record)}/parties/{party['id']}/", {"role": "BOTH", "expected_version": party["version"]}, format="json")
+    assert both.status_code == 200, both.content
+    sales = make_ledger(api, client_record, "Sales", "SALES")
+    sale = post_bill(api, client_record, voucher(
+        party, sales, kind="SALES", reference="S-1", bill_date="2025-07-25", cgst_paise=0, sgst_paise=0,
+        heads=[{"ledger": sales["id"], "amount_paise": 1_500_00}],
+    ))
+    assert sale.status_code == 201, sale.content
+
+    statement = api.get(f"{base(client_record)}/parties/{party['id']}/statement/", {"date_from": "2025-04-01", "date_to": "2025-12-31"}).json()
+    assert [(r["voucher_type"], r["debit_paise"]) for r in statement["rows"]][-1] == ("Sales", 1_500_00)
+    assert statement["closing_paise"] == -3_500_00
+    receivables = outstanding(api, client_record, side="receivables", as_of="2025-08-01").json()["parties"]
+    payables = outstanding(api, client_record, side="payables", as_of="2025-08-01").json()["parties"]
+    # One account: the sale reduces what they are owed, and is not owed to us a second time.
+    assert receivables == []
+    (owed,) = payables
+    assert [(b["reference"], b["open_paise"]) for b in owed["bills"]] == [("OLD", 1_000_00), ("NEW", 4_000_00), ("S-1", -1_500_00)]
+    assert owed["total_paise"] == 3_500_00

@@ -5,12 +5,14 @@ import { createRoot } from 'react-dom/client'
 import { ApiError } from '@/api/errors'
 import { Notifications } from '@/components/ca/Notifications'
 import { PreferencesProvider } from '@/lib/preferences'
+import { watchCrashes } from '@/lib/trail'
 import { watchScrolling } from '@/lib/scrollbars'
 import { SessionProvider } from '@/session/session'
 import { routeTree } from './routeTree.gen'
 import './styles.css'
 
 watchScrolling()
+watchCrashes()
 
 const queryClient = new QueryClient({
   defaultOptions: {

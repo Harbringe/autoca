@@ -17,11 +17,14 @@ import signal
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import connection, connections
+from django.utils.module_loading import import_string
 
 from classify.models import ModelState, TransactionClassification
 from classify.queue import process_next_batch
+from core import jobqueue
 from core.db.session import firm_context
 from core.models import Client
 
@@ -47,10 +50,15 @@ def clients_waiting(firm_id) -> list[Client]:
         return list(Client.objects.filter(pk__in=ids, assistant_paused_at__isnull=True)) if ids else []
 
 
+def _read(client):
+    with jobqueue.measured(client.firm_id, getattr(client, "pk", None)):
+        return process_next_batch(client)
+
+
 def _one_batch(client):
     """One batch on a worker thread, which has a database connection of its own and gives it back when done."""
     try:
-        return process_next_batch(client)
+        return _read(client)
     finally:
         connections.close_all()
 
@@ -62,14 +70,15 @@ def tick(parallel: int = 1) -> int:
     so one at a time is the slowest way through a long statement. Several at once is what ``process_next_batch`` is built for
     (rows are claimed with ``SKIP LOCKED``, and a pause is firm-wide), so they take different rows and stop together on a pause.
     """
-    waiting = [client for firm_id in firm_ids() for client in clients_waiting(firm_id)]
+    paused = jobqueue.paused_firms()
+    waiting = [client for firm_id in firm_ids() if str(firm_id) not in paused for client in clients_waiting(firm_id)]
     if parallel <= 1:
         read = 0
         paused_firms = set()
         for client in waiting:
             if client.firm_id in paused_firms:
                 continue  # the pause is per firm; the rest of its clients would only be told the same
-            outcome = process_next_batch(client)
+            outcome = _read(client)
             read += outcome.processed
             if outcome.state == "paused" or outcome.reason == "assistant_off":
                 paused_firms.add(client.firm_id)
@@ -106,6 +115,8 @@ class Command(BaseCommand):
         signal.signal(signal.SIGINT, stop)
         while not stopping:
             try:
+                if daily := getattr(settings, "DAILY_METER", None):
+                    import_string(daily)()
                 read = tick(parallel)
             except Exception:  # never let one bad pass end the worker
                 logger.exception("assistant pass failed")

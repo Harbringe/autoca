@@ -7,6 +7,7 @@
 import type { Bill, InvoiceReading, LedgerAccount } from '@/api/types'
 import { formatPaise } from '@/lib/format'
 import { normaliseName } from '@/lib/names'
+import { failedChecks, readTotal } from './prefill'
 
 export type Tone = 'attention' | 'done' | 'neutral'
 
@@ -35,7 +36,7 @@ export interface ListItem {
   createdAt: string
 }
 
-const FAILED_CHECKS = (r: InvoiceReading) => r.checks.filter((c) => !c.ok).map((c) => c.detail)
+const FAILED_CHECKS = (r: InvoiceReading) => failedChecks(r).map((c) => c.detail)
 
 /** The alerts on an uploaded invoice that is not yet in the books. */
 function readingAlerts(r: InvoiceReading): string[] {
@@ -70,8 +71,10 @@ export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[
       if (r.auto_booked) alerts.push('Booked automatically from the file. Check it, and change it if anything is wrong.')
       // A booked bill that does not match what the invoice prints is the thing most worth a second look, wherever it was booked.
       const printed = r.read?.total_paise
-      if (printed != null && printed !== bill.total_paise) {
-        alerts.push(`The books have ${formatPaise(bill.total_paise)} but the invoice prints ${formatPaise(printed)}. Check the figures against the page.`)
+      // The party's amount is less the TDS deducted, which the invoice does not print.
+      const inBooks = bill.total_paise + (bill.tds_paise ?? 0)
+      if (printed != null && printed !== inBooks) {
+        alerts.push(`The books have ${formatPaise(inBooks)} but the invoice prints ${formatPaise(printed)}. Check the figures against the page.`)
       }
       // Booked by the system without a person's eye, and the arithmetic did not prove: say what failed.
       if (r.auto_booked && r.read && !r.proved) alerts.push(...FAILED_CHECKS(r))
@@ -107,7 +110,7 @@ export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[
       party: normaliseName(partyRead(r)) || 'Name not read',
       detail: address,
       reference: r.read?.invoice_no ?? '',
-      paise: r.read?.total_paise ?? null,
+      paise: readTotal(r.read),
       documentId: r.document,
       status: setAside ? 'Set aside' : 'Needs you',
       tone: setAside ? 'neutral' : 'attention',

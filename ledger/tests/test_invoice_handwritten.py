@@ -154,9 +154,9 @@ def test_a_taxable_value_taken_from_the_lines_is_never_proved_even_when_everythi
     assert [c.name for c in reading.failed] == ["taxable_from_lines"] and not reading.proved
 
 
-def test_tax_without_a_taxable_line_is_left_empty_when_the_lines_cannot_give_one():
+def test_tax_without_a_taxable_line_or_a_total_is_left_empty_when_the_lines_cannot_give_one():
     for items in ([], [{"description": "A", "amount": 100}, {"description": "B"}]):
-        reading = reading_from_fields({"cgst": 900, "sgst": 900, "total": 11800, "items": items})
+        reading = reading_from_fields({"cgst": 900, "sgst": 900, "items": items})
 
         assert reading.taxable_paise is None and "amounts_found" in [c.name for c in reading.failed]
 
@@ -176,3 +176,38 @@ def test_the_prompt_tells_the_model_about_handwriting_scripts_and_rupee_paise_ma
     assert '"supplier_name_original"' in text and '"buyer_name_original"' in text
     for key in ("supplier_name_original", "buyer_name_original"):
         assert key in invoice_vision.INVOICE_SCHEMA["properties"] and key in invoice_vision.INVOICE_SCHEMA["required"]
+
+
+def test_a_value_before_tax_written_as_zero_is_read_as_none_and_taken_from_the_lines():
+    reading = _tax_without_taxable(taxable=0, cgst="27000", sgst="27000", total="354000")
+
+    assert reading.taxable_paise == 3_00_000_00 and not reading.proved
+
+
+def test_an_interstate_bill_with_no_taxable_line_is_added_up_too():
+    reading = _tax_without_taxable(cgst=None, sgst=None, igst="54000", total="354000")
+
+    assert reading.taxable_paise == 3_00_000_00 and reading.items[0]["gst_rate"] == 18.0 and not reading.proved
+
+
+def test_lines_with_no_rate_take_the_one_the_tax_comes_to_and_an_unusual_one_is_flagged():
+    lines = [{"description": "Sample item A", "amount": 100000}, {"description": "Sample item B", "amount": 200000}]
+    odd = reading_from_fields({"taxable": 300000, "igst": 27000, "total": 327000, "items": lines})
+    usual = reading_from_fields({"taxable": 300000, "igst": 54000, "total": 354000, "items": lines})
+
+    assert [i["gst_rate"] for i in odd.items] == [9.0, 9.0] and "9%" in next(c.detail for c in odd.failed if c.name == "gst_amount")
+    assert [i["gst_rate"] for i in usual.items] == [18.0, 18.0] and "gst_amount" not in [c.name for c in usual.failed]
+
+
+def test_a_bill_with_a_total_and_tax_but_no_value_or_lines_takes_the_total_less_the_tax():
+    reading = reading_from_fields({"cgst": 900, "sgst": 900, "total": 11800, "items": []})
+
+    assert reading.taxable_paise == 10_000_00 and "taxable" in reading.unsure and not reading.proved
+    assert "total less the GST" in next(c.detail for c in reading.failed if c.name == "taxable_from_lines")
+
+
+def test_lines_written_with_the_gst_in_them_are_not_taken_for_the_value():
+    lines = [{"description": "Sample item A", "amount": 5900}, {"description": "Sample item B", "amount": 5900}]
+    reading = reading_from_fields({"cgst": 900, "sgst": 900, "total": 11800, "items": lines})
+
+    assert reading.taxable_paise == 10_000_00 and not reading.proved

@@ -30,7 +30,7 @@ describe('route table', () => {
         `/clients/${ID}/bookkeeping`, `/clients/${ID}/bills`, `/clients/${ID}/daybook`, `/clients/${ID}/ledgers`, `/clients/${ID}/masters`, `/clients/${ID}/books`,
         `/clients/${ID}/reports`, `/clients/${ID}/team`, `/clients/${ID}/gst`, '/pipeline', '/bookkeeping', '/bank',
         '/gst', '/reports', '/work', '/staff', '/team', '/firm', '/settings/team', '/settings/firm',
-        '/settings/activity', '/settings/preferences', '/settings', '/soon/documents',
+        '/settings/activity', '/settings/preferences', '/settings', '/soon/documents', '/support', '/support/1001',
       ]),
     ).toEqual([])
   })

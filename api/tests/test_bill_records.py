@@ -147,3 +147,34 @@ def test_old_bills_are_filled_from_their_readings_once(api, client_record, firm,
         assert BillLine.objects.count() == 1 and BillDetail.objects.count() == 1
         assert bill_records.details_of(Bill.objects.get()) == {"vehicle_no": "MH12AB1234", "supplier_address": "12 Market Yard, Pune"}
         assert inventory.build(client_record, 2025).items == before
+
+
+def test_a_bill_whose_tax_is_no_usual_rate_is_booked_with_its_tds(api, client_record, ravi, purchases):
+    items = [{"description": f"Sample work {n}", "amount_paise": paise, "gst_rate": 10} for n, paise in enumerate((17_900_000, 34_950_000, 16_245_000, 27_892_000))]
+    response = post_bill(api, client_record, voucher(
+        ravi, purchases, heads=[{"ledger": purchases["id"], "amount_paise": 96_987_000}], items=items, cgst_paise=4_849_350, sgst_paise=4_849_350,
+        tds_paise=1_939_700, tds_section="194C",
+    ))
+
+    assert response.status_code == 201, response.content
+    bill = response.json()
+    assert bill["total_paise"] == 104_746_000 and [i["gst_rate"] for i in bill["items"]] == [10.0] * 4
+    lines = api.get(f"{base(client_record)}/bills/{bill['id']}/").json()["lines"]
+    sides = {side: sum(i["amount_paise"] for i in lines if i["direction"] == side) for side in ("DR", "CR")}
+    assert sides["DR"] == sides["CR"] == 106_685_700
+    assert [(i["ledger_name"], i["amount_paise"]) for i in lines if i["tds_section"] == "194C"] == [("TDS Payable", 1_939_700)]
+
+
+def test_a_freight_line_on_an_itemwise_sale_goes_to_sales_and_is_no_stock_item(api, client_record, firm):
+    customer = make_party(api, client_record, "Mehta Stores", "CUSTOMER", "")
+    sales = make_ledger(api, client_record, "Sales", "SALES")
+    freight = {"description": "Freight", "quantity": "", "amount_paise": 50_000}
+    bill = post_bill(api, client_record, voucher(
+        customer, sales, kind="SALES", reference="S-1", cgst_paise=0, sgst_paise=0, itemwise=True,
+        heads=[{"ledger": sales["id"], "amount_paise": 10_050_000}], items=[LINE, freight],
+    ))
+    assert bill.status_code == 201, bill.content
+    with firm_context(firm.pk):
+        assert StockItem.objects.count() == 1 and not StockItem.objects.filter(name__icontains="freight").exists()
+        credits = {line.ledger_account.name: line.amount_paise for line in Bill.objects.get().entry.lines.select_related("ledger_account") if line.direction == "CR"}
+    assert credits["Sales"] == 50_000 and sum(credits.values()) == 10_050_000

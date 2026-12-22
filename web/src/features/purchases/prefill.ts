@@ -9,6 +9,55 @@ import { isPurchaseSide, NOT_A_HEAD } from '@/lib/vouchers'
 
 type Read = NonNullable<InvoiceReading['read']>
 
+/** The usual GST rates, as the reader knows them (GST_SLABS in ledger/invoice_reader.py). */
+const SLABS = [0.1, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 14, 18, 28, 40]
+
+/**
+ * A reading with no value before GST has its lines added up, and lines with no GST rate are given the one the bill's tax comes to. The
+ * reader does this itself now; this is for what was read before it did. Left alone unless every line has an amount and they make the value.
+ * `oddRate` is that rate when it is no usual one: a misread figure, or lines at different rates.
+ */
+export function withValueFromLines(read: Read): { read: Read; added: boolean; fromTotal?: boolean; oddRate?: number } {
+  const items = read.items ?? []
+  const value = items.reduce((sum, i) => sum + (i.amount_paise ?? 0), 0)
+  const added = !read.taxable_paise
+  // No lines that make it, or lines written with the GST in them: the value is the total less the GST and what is charged beside it.
+  const tax = read.cgst_paise + read.sgst_paise + read.igst_paise + read.cess_paise
+  const rest = (read.total_paise ?? 0) - tax - read.round_off_paise - (read.tcs_paise ?? 0) - (read.other_charges_paise ?? 0)
+  const linesNoGood = value <= 0 || items.some((i) => i.amount_paise == null) || Math.abs(value - (read.total_paise ?? 0)) < 100
+  if (added && read.total_paise != null && tax > 0 && rest > 0 && linesNoGood) return { read: { ...read, taxable_paise: rest }, added: true, fromTotal: true }
+  if (value <= 0 || items.some((i) => i.amount_paise == null) || (!added && Math.abs(value - read.taxable_paise!) > 100)) return { read, added: false }
+  const percent = ((read.cgst_paise + read.sgst_paise + read.igst_paise) * 100) / value
+  const half = Math.round(percent * 2) / 2
+  const slab = SLABS.reduce((best, s) => (Math.abs(s - percent) < Math.abs(best - percent) ? s : best))
+  const rate = half && Math.abs(half - percent) <= 0.05 ? half : Math.abs(slab - percent) <= 0.25 ? slab : null
+  const fill = !!rate && percent > 0 && items.every((i) => i.gst_rate == null)
+  const rated = fill ? items.map((i) => ({ ...i, gst_rate: rate, gst_rate_derived: true })) : items
+  return { read: { ...read, taxable_paise: added ? value : read.taxable_paise, items: rated }, added, oddRate: fill && !SLABS.includes(rate) ? rate : undefined }
+}
+
+/** What a reading comes to: the printed total, or with none printed, the value and the tax and charges beside it. Null when unknown. */
+export function readTotal(read: Read | null | undefined): number | null {
+  if (!read) return null
+  if (read.total_paise != null) return read.total_paise
+  const value = withValueFromLines(read).read.taxable_paise
+  if (!value) return null
+  return value + read.cgst_paise + read.sgst_paise + read.igst_paise + read.cess_paise + read.round_off_paise + (read.tcs_paise ?? 0) + (read.other_charges_paise ?? 0)
+}
+
+/** The checks a reading failed, less the one saying no value was found when its lines now give it. */
+export const failedChecks = (reading: InvoiceReading) =>
+  reading.checks.filter((c) => !c.ok && !(c.name === 'amounts_found' && reading.read?.total_paise && withValueFromLines(reading.read).added))
+
+/** On a sale, a charge is booked as a line. Where the lines already have it, it is neither asked for again nor left out of the value. */
+function withChargeInLines(read: Read): Read {
+  const charge = read.other_charges_paise ?? 0
+  const items = read.items ?? []
+  const lines = items.reduce((sum, i) => sum + (i.amount_paise ?? 0), 0)
+  if (!charge || !read.taxable_paise || items.some((i) => i.amount_paise == null) || lines !== read.taxable_paise + charge) return read
+  return { ...read, taxable_paise: lines, other_charges_paise: 0, details: { ...read.details, freight_paise: '' } }
+}
+
 const factsOf = (read: Read, matched: InvoiceReading['suggested_party']): ReceiptFacts => ({
   seller: { name: read.supplier_name, gstin: read.supplier_gstin ?? '', original: String(read.details?.supplier_name_original ?? ''), address: read.supplier_address },
   buyer: { name: read.buyer_name, gstin: read.buyer_gstin ?? '', original: String(read.details?.buyer_name_original ?? ''), address: read.buyer_address },
@@ -59,10 +108,11 @@ export function narrationFrom(read: Read, purchase: boolean, counterparty: strin
 
 /** The form for an uploaded invoice that is not booked yet. ``headLedger`` is the ledger its taxable value goes to. */
 export function prefillFromReading(reading: InvoiceReading, headLedger?: string): VoucherPrefill | null {
-  const read = reading.read
-  if (!read) return null
+  if (!reading.read) return null
+  const { read: valued, added, fromTotal, oddRate } = withValueFromLines(reading.read)
   // The file's own kind, else what the names suggested; with neither, the person chooses (never a silent purchase).
-  const decided = reading.kind === 'SALES' || reading.kind === 'PURCHASE' ? reading.kind : read.suggested_kind
+  const decided = reading.kind === 'SALES' || reading.kind === 'PURCHASE' ? reading.kind : valued.suggested_kind
+  const read = decided === 'SALES' ? withChargeInLines(valued) : valued
   const unsure = decided !== 'SALES' && decided !== 'PURCHASE'
   const purchase = decided !== 'SALES'
   const counterparty = unsure ? '' : purchase ? read.supplier_name : read.buyer_name
@@ -89,7 +139,7 @@ export function prefillFromReading(reading: InvoiceReading, headLedger?: string)
     headLedger,
     items: read.items ?? [],
     details: detailsOf(read),
-    facts: factsOf(read, reading.suggested_party),
+    facts: { ...factsOf(read, reading.suggested_party), valueFrom: added ? (fromTotal ? 'total' : 'lines') : undefined, oddRate: reading.checks.some((c) => c.name === 'gst_amount' && !c.ok) ? undefined : oddRate },
   }
 }
 

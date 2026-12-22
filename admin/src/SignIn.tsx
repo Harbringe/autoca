@@ -49,11 +49,11 @@ export function SignIn({ onDone, start = 'password' }: { onDone: () => void; sta
   }
 
   return (
-    <form className="card gate" onSubmit={submit}>
+    <form className="panel gate" onSubmit={submit}>
       <h1>AutoCA admin</h1>
       {step === 'password' ? (
         <>
-          <p className="muted">Platform owner only.</p>
+          <p className="muted">For the platform owner and support staff.</p>
           <label>
             Email
             <input type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />

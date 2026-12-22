@@ -1,99 +1,112 @@
 import { useState } from 'react'
 import { post, ROLES, type Person } from './api'
-import { OnceLink, Problem, Reason, Table } from './ui'
+import { DataTable, type Column } from './table'
+import { Form, OnceLink, Problem, Tag, useRun } from './ui'
+import { roleName } from './words'
 
 type Step = 'reset-password' | 'reset-two-step' | 'disable' | 'enable' | 'remove' | 'role' | 'make-owner'
 
-const TITLES: Record<Step, string> = {
-  'reset-password': 'Reset the password of',
-  'reset-two-step': 'Reset the two-step sign-in of',
-  disable: 'Disable',
-  enable: 'Enable',
-  remove: 'Remove',
-  role: 'Change the role of',
-  'make-owner': 'Make this person the owner:',
+const STEPS: Record<Step, [button: string, title: (who: string) => string, effect: string]> = {
+  'reset-password': ['Reset password', (who) => `Reset the password of ${who}`, 'They are signed out everywhere. You get a one-time link to send them.'],
+  'reset-two-step': ['Reset two-step', (who) => `Reset the two-step sign-in of ${who}`, 'They are signed out everywhere and set up a new authenticator when they next sign in.'],
+  role: ['Change role', (who) => `Change the role of ${who}`, ''],
+  'make-owner': ['Make owner', (who) => `Make ${who} the owner`, 'The present owner stays on as an administrator.'],
+  disable: ['Disable', (who) => `Disable ${who}`, 'They cannot use the firm until you enable them again.'],
+  enable: ['Enable', (who) => `Enable ${who}`, ''],
+  remove: ['Remove', (who) => `Remove ${who}`, 'They leave the firm. The work they did stays.'],
 }
 
-export function PeopleTable({ people, withFirm, onChanged }: { people: Person[]; withFirm?: boolean; onChanged: () => void }) {
-  const [asking, setAsking] = useState<{ step: Step; person: Person; role?: string } | null>(null)
+export function PeopleTable({ people, openFirm, onChanged }: { people: Person[] | null; openFirm?: (id: string) => void; onChanged: () => void }) {
+  const [managing, setManaging] = useState<string | null>(null)
+  const [step, setStep] = useState<Step | null>(null)
   const [link, setLink] = useState<{ link: string; email: string } | null>(null)
-  const [problem, setProblem] = useState('')
+  const { problem, run } = useRun(onChanged)
 
-  async function run(work: () => Promise<unknown>) {
-    setProblem('')
-    setAsking(null)
-    try {
-      await work()
-    } catch (e) {
-      setProblem((e as Error).message)
-    }
-    onChanged()
+  function manage(id: string | null) {
+    setManaging(id)
+    setStep(null)
   }
 
-  const memberPath = (p: Person, step: string) => `/admin-api/firms/${p.firm_id}/members/${p.membership_id}/${step}`
-
-  function confirm(reason: string) {
-    const { step, person, role } = asking!
-    void run(async () => {
-      if (step === 'reset-password') {
-        const made = await post<{ link: string }>(`/admin-api/users/${person.user_id}/reset-password`, { reason })
-        setLink({ link: made.link, email: person.email })
-      } else if (step === 'role') await post(memberPath(person, 'role'), { role, reason })
-      else if (step === 'reset-two-step') await post(`/admin-api/users/${person.user_id}/reset-two-step`, { reason })
-      else await post(memberPath(person, step), { reason })
+  async function confirm(p: Person, values: Record<string, string>) {
+    const { reason } = values
+    const member = (what: string) => `/admin-api/firms/${p.firm_id}/members/${p.membership_id}/${what}`
+    const done = await run(async () => {
+      if (step === 'reset-password') setLink({ link: (await post<{ link: string }>(`/admin-api/users/${p.user_id}/reset-password`, { reason })).link, email: p.email })
+      else if (step === 'reset-two-step') await post(`/admin-api/users/${p.user_id}/reset-two-step`, { reason })
+      else if (step === 'role') await post(member('role'), { role: values.role, reason })
+      else await post(member(step!), { reason })
     })
+    if (done) manage(null)
   }
+
+  const under = (p: Person) => {
+    if (managing !== p.membership_id) return null
+    if (step)
+      return (
+        <>
+          <Problem message={problem} />
+          <Form
+            key={step}
+            title={STEPS[step][1](p.email)}
+            about={STEPS[step][2]}
+            reason
+            submit="Confirm"
+            fields={step === 'role' ? [{ name: 'role', label: 'New role', options: ROLES, value: p.role }] : undefined}
+            onSubmit={(values) => confirm(p, values)}
+            onCancel={() => setStep(null)}
+          />
+        </>
+      )
+    // The owner is replaced, never disabled or removed: the firm must always have one.
+    const steps: Step[] = p.is_owner ? ['reset-password', 'reset-two-step'] : ['role', 'reset-password', 'reset-two-step', 'make-owner', p.is_active ? 'disable' : 'enable', 'remove']
+    return (
+      <div className="row">
+        {steps.map((s) => (
+          <button key={s} className={s === 'remove' ? 'danger' : undefined} onClick={() => setStep(s)}>
+            {STEPS[s][0]}
+          </button>
+        ))}
+        {p.is_owner && <span className="muted">To disable or remove an owner, make someone else the owner first.</span>}
+      </div>
+    )
+  }
+
+  const role = (p: Person) => (p.is_owner ? 'Owner' : roleName(p.role))
+  const columns: Column<Person>[] = [
+    {
+      key: 'person',
+      label: 'Person',
+      value: (p) => `${p.full_name} ${p.email}`.trim(),
+      cell: (p) => (
+        <>
+          <div>{p.full_name || p.email}</div>
+          {p.full_name && <div className="cell-sub">{p.email}</div>}
+        </>
+      ),
+    },
+    ...(openFirm ? [{ key: 'firm', label: 'Firm', value: (p: Person) => p.firm_name, cell: (p: Person) => <button className="link" onClick={() => openFirm(p.firm_id)}>{p.firm_name}</button> }] : []),
+    { key: 'role', label: 'Role', value: role, cell: (p) => <span className="date">{role(p)}</span> },
+    { key: 'two', label: 'Two-step sign-in', value: (p) => (p.two_step ? 'On' : 'Not set up'), cell: (p) => <Tag tone={p.two_step ? 'good' : 'warn'}>{p.two_step ? 'On' : 'Not set up'}</Tag> },
+    { key: 'state', label: 'State', value: (p) => (p.is_active ? 'Active' : 'Disabled'), cell: (p) => <Tag tone={p.is_active ? 'good' : 'bad'}>{p.is_active ? 'Active' : 'Disabled'}</Tag> },
+    {
+      key: 'manage',
+      label: '',
+      kind: 'action',
+      cell: (p) => {
+        const open = managing === p.membership_id
+        return (
+          <button aria-expanded={open} aria-label={`Manage ${p.email}`} onClick={() => manage(open ? null : p.membership_id)}>
+            {open ? 'Close' : 'Manage'}
+          </button>
+        )
+      },
+    },
+  ]
 
   return (
     <>
       {link && <OnceLink label={`Password reset link for ${link.email}`} link={link.link} onClose={() => setLink(null)} />}
-      {asking && <Reason title={`${TITLES[asking.step]} ${asking.person.email}`} onSubmit={confirm} onCancel={() => setAsking(null)} />}
-      <Problem message={problem} />
-      <Table head={['Person', ...(withFirm ? ['Firm'] : []), 'Role', 'Two-step', 'State', 'Actions']} empty={!people.length}>
-        {people.map((p) => (
-          <tr key={p.membership_id}>
-            <td>
-              {p.full_name || p.email}
-              <div className="muted">{p.email}</div>
-            </td>
-            {withFirm && <td>{p.firm_name}</td>}
-            <td>
-              {p.is_owner ? (
-                'Owner'
-              ) : (
-                <select aria-label={`Role of ${p.email}`} value={p.role} onChange={(e) => setAsking({ step: 'role', person: p, role: e.target.value })}>
-                  {ROLES.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </td>
-            <td>
-              <span className={p.two_step ? 'tag' : 'tag warn'}>{p.two_step ? 'On' : 'Not set up'}</span>
-            </td>
-            <td>
-              <span className={p.is_active ? 'tag' : 'tag warn'}>{p.is_active ? 'Active' : 'Disabled'}</span>
-            </td>
-            <td>
-              <div className="row">
-                <button onClick={() => setAsking({ step: 'reset-password', person: p })}>Reset password</button>
-                <button onClick={() => setAsking({ step: 'reset-two-step', person: p })}>Reset two-step</button>
-                {!p.is_owner && (
-                  <>
-                    <button onClick={() => setAsking({ step: 'make-owner', person: p })}>Make owner</button>
-                    <button onClick={() => setAsking({ step: p.is_active ? 'disable' : 'enable', person: p })}>{p.is_active ? 'Disable' : 'Enable'}</button>
-                    <button className="danger" onClick={() => setAsking({ step: 'remove', person: p })}>
-                      Remove
-                    </button>
-                  </>
-                )}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </Table>
+      <DataTable name="People" search="Search people" columns={columns} rows={people} rowKey={(p) => p.membership_id} under={under} empty="Nobody has joined yet." />
     </>
   )
 }

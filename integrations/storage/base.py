@@ -59,6 +59,10 @@ class StorageAdapter(abc.ABC):
     def get(self, key: str) -> bytes:
         ...
 
+    def get_range(self, key: str, first: int, last: int) -> bytes:
+        """The bytes from ``first`` to ``last``, both included. A store that can fetch only those should."""
+        return self.get(key)[first : last + 1]
+
     @abc.abstractmethod
     def delete(self, key: str) -> None:
         ...

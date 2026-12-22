@@ -14,7 +14,7 @@ def test_nobody_but_the_signed_in_owner_with_the_second_step_gets_in(operator, o
     assert sign_in(owner.user).get("/admin-api/firms").status_code == 403
     half = sign_in(operator, second_step=False).get("/admin-api/firms")
     assert half.status_code == 403 and half.json()["code"] in ("mfa_required", "mfa_enrolment_required")
-    assert sign_in(operator).get("/admin-api/me").json() == {"email": "operator@example.test"}
+    assert sign_in(operator).get("/admin-api/me").json()["role"] == "owner"
 
 
 def test_the_second_step_is_required_even_with_the_local_switch_that_turns_it_off(operator, settings):

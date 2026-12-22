@@ -6,8 +6,11 @@ import { raw } from '@/api/client'
 import { defaultReturnMonth } from '@/lib/returnMonth'
 import { Gstr1Working } from './Gstr1Working'
 
-vi.mock('@/api/client', () => ({ raw: { get: vi.fn() } }))
+vi.mock('@/api/client', () => ({ raw: { get: vi.fn(), put: vi.fn() } }))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('./Gstr1Filing', () => ({ Gstr1Filing: () => null }))
+vi.mock('./SupplyTypes', () => ({ SupplyTypes: () => null }))
+vi.mock('./GstAdvances', () => ({ GstAdvances: () => null }))
 const saveFile = vi.fn()
 vi.mock('@/platform/download', () => ({ saveFile: (...a: unknown[]) => saveFile(...a) }))
 
@@ -57,5 +60,34 @@ describe('Gstr1Working', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Download GSTR-1 JSON' }))
     await waitFor(() => expect(saveFile).toHaveBeenCalledWith(`gstr1-${defaultReturnMonth(2025)}.json`, expect.any(Blob)))
     expect(await screen.findByLabelText('Missing from the GSTR-1 file')).toHaveTextContent('Aggregate turnover')
+  })
+
+  it('asks for the state of an inter-state sale, and for the GSTIN when the client has several', async () => {
+    const asked = { ...row, number: 'C-7', party: 'Walk In', gstin: '', bill: 'bill-7', pos: '' }
+    const several = {
+      ...REPORT,
+      registration: { id: 'mh', gstin: '27AAAAA0000A1Z5' },
+      registrations: [{ id: 'mh', gstin: '27AAAAA0000A1Z5' }, { id: 'ka', gstin: '29AAAAA0000A1Z1' }],
+      unassigned: 2,
+      needs_place_of_supply: [asked],
+      place_of_supply_rows: [asked],
+      place_of_supply_conflicts: [],
+      states: [{ code: '29', name: 'Karnataka' }],
+    }
+    vi.mocked(raw.get).mockResolvedValue(several)
+    vi.mocked(raw.put).mockResolvedValue(several)
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Gstr1Working clientId="c1" fy={2025} />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/1 inter-state sale\(s\) need a state/)).toBeInTheDocument()
+    expect(screen.getByText(/2 name no GSTIN/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Place of supply of C-7'), '29')
+    await waitFor(() =>
+      expect(raw.put).toHaveBeenCalledWith(`/api/v1/clients/c1/reports/gstr1/place-of-supply/?month=${defaultReturnMonth(2025)}`, { bill: 'bill-7', place_of_supply: '29' }),
+    )
+    await userEvent.selectOptions(screen.getByLabelText('GSTR-1 GSTIN'), 'ka')
+    await waitFor(() => expect(raw.get).toHaveBeenCalledWith('/api/v1/clients/c1/reports/gstr1/', { month: defaultReturnMonth(2025), registration: 'ka' }))
   })
 })

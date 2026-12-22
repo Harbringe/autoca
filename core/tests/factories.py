@@ -27,13 +27,23 @@ from classify.models import (
     TransactionClassification,
 )
 from classify.narration import normalise
+from core.crypto import encrypt_for_firm
 from core.models import AuditLog, Client, ClientAssignment, Firm, FirmMembership, Job, Role, User
 from documents.models import Document, DocumentKind
 from gst.models import (
     DecisionKind,
+    GstAdvance,
+    GstEDocument,
     GstinCheck,
+    GstNicLogin,
+    GstPortalReturn,
     Gstr2bInvoice,
     GstRegistration,
+    GstReturnFile,
+    GstReturnFiling,
+    GstSalesDecision,
+    GstSalesRecon,
+    GstTripSheet,
     ReconDecision,
     ReconMatch,
     ReconRun,
@@ -47,6 +57,7 @@ from ledger.models import (
     BillKind,
     BillLine,
     BillOfMaterials,
+    BillSupplyDetail,
     BooksAction,
     BooksEvent,
     Budget,
@@ -459,6 +470,70 @@ def _invoice_reading(firm, **kw):
     )
 
 
+def _bill_supply_detail(firm, **kw):
+    bill = kw.get("bill") or _bill(firm)
+    return BillSupplyDetail.objects.create(firm=firm, client=bill.client, bill=bill, place_of_supply="29")
+
+
+def _gst_return_filing(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstReturnFiling.objects.create(
+        firm=firm, client=registration.client, registration=registration, period_start=datetime.date(2025, 4, 1),
+        status="UPLOADED", payload_hash="x" * 64, uploaded_at=datetime.datetime(2025, 5, 10, tzinfo=datetime.UTC),
+    )
+
+
+def _gst_sales_recon(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstSalesRecon.objects.create(
+        firm=firm, client=registration.client, registration=registration, period_start=datetime.date(2025, 4, 1),
+        portal_enc=encrypt_for_firm("{}", firm.pk, "gst-sales-recon"), fetched_at=datetime.datetime(2025, 5, 12, tzinfo=datetime.UTC),
+    )
+
+
+def _gst_advance(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstAdvance.objects.create(
+        firm=firm, client=registration.client, registration=registration, month=datetime.date(2025, 4, 1), kind="RECEIVED", place_of_supply="27",
+        rate=18, amount_paise=1000_00, entered_by=_membership(firm).user,
+    )
+
+
+def _gst_portal_return(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstPortalReturn.objects.create(firm=firm, client=registration.client, registration=registration, form="GSTR3B", period_start=datetime.date(2025, 4, 1))
+
+
+def _gst_nic_login(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstNicLogin.objects.create(
+        firm=firm, client=registration.client, registration=registration, service="EINVOICE", username_enc=encrypt_for_firm("u", firm.pk, "gst-nic-login"),
+        password_enc=encrypt_for_firm("p", firm.pk, "gst-nic-login"), added_by=_membership(firm).user,
+    )
+
+
+def _gst_e_document(firm, **kw):
+    bill = kw.get("bill") or _bill(firm)
+    return GstEDocument.objects.create(firm=firm, client=bill.client, registration=_gst_registration(firm, client=bill.client), bill=bill, irn="0" * 64)
+
+
+def _gst_trip_sheet(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstTripSheet.objects.create(firm=firm, client=registration.client, registration=registration, number="2210011690", made_at=datetime.datetime(2025, 5, 10, tzinfo=datetime.UTC))
+
+
+def _gst_sales_decision(firm, **kw):
+    return GstSalesDecision.objects.create(firm=firm, recon=kw.get("recon") or _gst_sales_recon(firm), kind="note", note="checked")
+
+
+def _gst_return_file(firm, **kw):
+    registration = kw.get("registration") or _gst_registration(firm)
+    return GstReturnFile.objects.create(
+        firm=firm, client=registration.client, registration=registration, period_start=datetime.date(2025, 4, 1), filename="gstr1.json",
+        payload_enc=encrypt_for_firm("{}", firm.pk, "gst-return-file"), added_at=datetime.datetime(2025, 5, 10, tzinfo=datetime.UTC), added_by=_membership(firm).user,
+    )
+
+
 def _close_acknowledgement(firm, **kw):
     return CloseAcknowledgement.objects.create(
         firm=firm, client=kw.get("client") or _client(firm), item_key=f"party_out_of_balance|party|{uuid.uuid4()}", note="stands"
@@ -626,6 +701,16 @@ def _bill_allocation(firm, **kw):
 
 #: model -> callable(firm, **kwargs) -> instance
 FACTORIES = {
+    GstReturnFiling: _gst_return_filing,
+    GstReturnFile: _gst_return_file,
+    GstAdvance: _gst_advance,
+    GstPortalReturn: _gst_portal_return,
+    GstNicLogin: _gst_nic_login,
+    GstEDocument: _gst_e_document,
+    GstTripSheet: _gst_trip_sheet,
+    GstSalesRecon: _gst_sales_recon,
+    GstSalesDecision: _gst_sales_decision,
+    BillSupplyDetail: _bill_supply_detail,
     Client: _client,
     FirmMembership: _membership,
     ClientAssignment: _client_assignment,

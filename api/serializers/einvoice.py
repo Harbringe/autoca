@@ -23,6 +23,10 @@ class EDocumentDetailsSerializer(serializers.Serializer):
     vehicle_no = serializers.CharField(required=False, allow_blank=True, max_length=15)
     transporter_name = serializers.CharField(required=False, allow_blank=True, max_length=100)
     transporter_id = serializers.CharField(required=False, allow_blank=True, max_length=15)
+    vehicle_type = serializers.ChoiceField(choices=["R", "O"], required=False, help_text="R regular, O over-dimensional cargo.")
+    transport_doc_no = serializers.CharField(required=False, allow_blank=True, max_length=15)
+    transport_doc_date = serializers.DateField(required=False, allow_null=True)
+    country = serializers.RegexField(r"^[A-Za-z]{2}$", required=False, allow_blank=True, help_text="For an export: the buyer's country, two letters.")
 
     def _pin(self, value):
         if value and not PIN.match(value):

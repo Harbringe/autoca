@@ -150,7 +150,23 @@ export const gstTieOut = (clientId: string, fy: number) =>
 export type Gstr3bRow = { taxable_paise: number; igst_paise: number; cgst_paise: number; sgst_paise: number; cess_paise: number }
 export type Gstr3bTax = Omit<Gstr3bRow, 'taxable_paise'>
 
-export interface Gstr3b {
+export interface GstinRow {
+  id: string
+  gstin: string
+}
+export interface ByGstin {
+  registration: GstinRow | null
+  registrations: GstinRow[]
+  unassigned: number
+}
+
+export interface Gstr3b extends ByGstin {
+  zero_rated?: Gstr3bRow
+  /** What amendments and advances in the period's GSTR-1 change, already inside the rows above. */
+  adjustments?: Gstr3bRow
+  buyer_pays_paise?: number
+  as_operator?: Gstr3bRow
+  by_operator_paise?: number
   month: string
   outward_taxable: Gstr3bRow
   zero_rated_paise: number
@@ -168,16 +184,22 @@ export interface Gstr3b {
   interest: Gstr3bTax
   late_fee_paise: number
   carry_forward: Gstr3bTax
+  /** Tax met from earlier months of the year that came below nothing, and what is still below. */
+  negative_used?: Gstr3bTax
+  negative_carried?: Gstr3bTax
   untaxed_sales_paise: number
   untaxed_unexplained_paise: number
   counts: { sales: number; purchases: number; reverse_charge: number }
   entries: Record<string, number | null>
 }
 
-export const gstr3b = (clientId: string, month: string) =>
+/** The month and, when the client has several GSTINs, which one. */
+const gstrQuery = (month: string, registration: string) => ({ month, ...(registration ? { registration } : {}) })
+
+export const gstr3b = (clientId: string, month: string, registration = '') =>
   queryOptions({
-    queryKey: clientKeys.part(clientId, 'reports', 'gstr3b', month),
-    queryFn: () => raw.get<Gstr3b>(`${V1}/clients/${clientId}/reports/gstr3b/`, { month }),
+    queryKey: clientKeys.part(clientId, 'reports', 'gstr3b', month, registration),
+    queryFn: () => raw.get<Gstr3b>(`${V1}/clients/${clientId}/reports/gstr3b/`, gstrQuery(month, registration)),
   })
 
 export interface Gstr1Row {
@@ -192,20 +214,51 @@ export interface Gstr1Row {
   cgst_paise: number
   sgst_paise: number
   cess_paise: number
+  bill: string
+  pos: string
+  note?: '' | 'C' | 'D'
+  supply_type?: string
+  reverse?: boolean
+  shipping_bill_no?: string
+  shipping_bill_date?: string
+  port_code?: string
+  ecommerce?: string
+  ecommerce_gstin?: string
+}
+export type OperatorSales = Gstr3bRow & { gstin: string }
+export interface Choice {
+  code: string
+  name: string
 }
 export interface Gstr1Section {
   rows: Gstr1Row[]
   total: Record<string, number>
 }
-export interface Gstr1 {
+export interface Gstr1 extends ByGstin {
   month: string
+  checks: { blocking: string[]; warnings: string[] }
+  needs_place_of_supply: Gstr1Row[]
+  place_of_supply_rows: Gstr1Row[]
+  place_of_supply_conflicts: string[]
+  states: { code: string; name: string }[]
+  covers: string[]
+  quarterly: boolean
+  unassigned_bills: { bill: string; number: string; date: string; party: string; value_paise: number; kind: string }[]
   b2b: Gstr1Section
   b2cl: Gstr1Section
-  b2cs: { rows: { supply: string; rate: string; taxable_paise: number; igst_paise: number; cgst_paise: number; sgst_paise: number; cess_paise: number }[] }
+  b2cs: { rows: { supply: string; pos: string; rate: string; taxable_paise: number; igst_paise: number; cgst_paise: number; sgst_paise: number; cess_paise: number }[] }
   credit_notes_registered: Gstr1Section
   credit_notes_unregistered: Gstr1Section
+  exports?: Gstr1Section
+  nil_table?: { inter: boolean; registered: boolean; nil_paise: number; exempt_paise: number; non_gst_paise: number }[]
+  through_operators?: { tcs: OperatorSales[]; operator_pays: OperatorSales[] }
+  as_operator?: Gstr1Section
+  supply_type_problems?: string[]
+  untold?: number
+  supply_types?: Choice[]
+  ecommerce_roles?: Choice[]
   exempt_nil_non_gst: { zero_rated_paise: number; exempt_paise: number; non_gst_paise: number; untaxed_sales_paise: number }
-  hsn: { hsn: string; unit: string; quantity: number; taxable_paise: number; igst_paise: number; cgst_paise: number; sgst_paise: number; cess_paise: number }[]
+  hsn: { hsn: string; unit: string; rate: string; quantity: number; taxable_paise: number; igst_paise: number; cgst_paise: number; sgst_paise: number; cess_paise: number }[]
   hsn_bills_without_items: number
   documents: { label: string; from: string; to: string; count: number }[]
   agrees_with_3b: boolean
@@ -218,23 +271,96 @@ export interface Gstr1File {
   missing: string[]
 }
 
-export const gstr1File = (clientId: string, month: string) =>
+export const gstr1File = (clientId: string, month: string, registration = '') =>
   queryOptions({
-    queryKey: clientKeys.part(clientId, 'reports', 'gstr1-file', month),
-    queryFn: () => raw.get<Gstr1File>(`${V1}/clients/${clientId}/reports/gstr1/file/`, { month }),
+    queryKey: clientKeys.part(clientId, 'reports', 'gstr1-file', month, registration),
+    queryFn: () => raw.get<Gstr1File>(`${V1}/clients/${clientId}/reports/gstr1/file/`, gstrQuery(month, registration)),
     enabled: false,
   })
 
-export const gstr1 = (clientId: string, month: string) =>
+export const gstr1 = (clientId: string, month: string, registration = '') =>
   queryOptions({
-    queryKey: clientKeys.part(clientId, 'reports', 'gstr1', month),
-    queryFn: () => raw.get<Gstr1>(`${V1}/clients/${clientId}/reports/gstr1/`, { month }),
+    queryKey: clientKeys.part(clientId, 'reports', 'gstr1', month, registration),
+    queryFn: () => raw.get<Gstr1>(`${V1}/clients/${clientId}/reports/gstr1/`, gstrQuery(month, registration)),
   })
 
-export function useSaveGstr3bEntries(clientId: string, month: string) {
+export interface Gstr1FilingState {
+  enabled: boolean
+  status: '' | 'UPLOADED' | 'PROCEEDED' | 'FILED' | 'CLEARED'
+  is_nil: boolean
+  nil_possible: boolean
+  /** The GSTR-1 file from Tally that is sent instead of the books' return. */
+  file: { filename: string; added_at: string; sales: number; books_empty: boolean; differences: string[]; extra_tables: string[] } | null
+  uploaded_at: string | null
+  filed_at: string | null
+  ack_num: string
+  books_changed: boolean
+  /** A quarterly filer's first or second month: what is sent is an IFF, of sales to registered buyers only. */
+  is_iff?: boolean
+  /** Corrections of earlier periods this return takes with it. */
+  carried?: { what: string; month: string; how: string }[]
+  remarks?: string[]
+  portal_state?: 'processed' | 'pending' | 'errors'
+  errors?: string[]
+  differences?: string[]
+  notes?: string[]
+  summary?: Record<string, unknown>[]
+}
+
+const filingUrl = (clientId: string, registration: string, month: string) => `${V1}/clients/${clientId}/gst/registrations/${registration}/gstr1/${month}/`
+
+export const gstr1Filing = (clientId: string, registration: string, month: string) =>
+  queryOptions({
+    queryKey: clientKeys.part(clientId, 'reports', 'gstr1-filing', month, registration),
+    queryFn: () => raw.get<Gstr1FilingState>(filingUrl(clientId, registration, month)),
+    enabled: registration !== '',
+  })
+
+export function useGstr1Step(clientId: string, registration: string, month: string) {
   const invalidate = useInvalidateClient(clientId)
   return useMutation({
-    mutationFn: (entries: Record<string, number | null>) => raw.put<Gstr3b>(`${V1}/clients/${clientId}/reports/gstr3b/?month=${month}`, entries),
+    mutationFn: ({ name, body }: { name: 'upload' | 'check' | 'proceed' | 'nil' | 'clear' | 'evc' | 'file'; body: object }) =>
+      raw.post<Gstr1FilingState | undefined>(`${filingUrl(clientId, registration, month)}${name}/`, body),
+    onSuccess: invalidate,
+  })
+}
+
+/** Attach a Tally GSTR-1 file to the period, or (with none) go back to the books. */
+export function useGstr1Source(clientId: string, registration: string, month: string) {
+  const invalidate = useInvalidateClient(clientId)
+  return useMutation({
+    mutationFn: (file: File | null) => {
+      const at = `${filingUrl(clientId, registration, month)}source/`
+      if (!file) return raw.delete<Gstr1FilingState>(at)
+      const form = new FormData()
+      form.append('file', file)
+      return raw.post<Gstr1FilingState>(at, form)
+    },
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetBillsGstin(clientId: string) {
+  const invalidate = useInvalidateClient(clientId)
+  return useMutation({
+    mutationFn: (body: { bills: string[]; registration: string }) => raw.put<undefined>(`${V1}/clients/${clientId}/reports/bills-gstin/`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetPlaceOfSupply(clientId: string, month: string, registration = '') {
+  const invalidate = useInvalidateClient(clientId)
+  return useMutation({
+    mutationFn: (body: { bill: string; place_of_supply: string }) =>
+      raw.put<Gstr1>(`${V1}/clients/${clientId}/reports/gstr1/place-of-supply/?${new URLSearchParams(gstrQuery(month, registration))}`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSaveGstr3bEntries(clientId: string, month: string, registration = '') {
+  const invalidate = useInvalidateClient(clientId)
+  return useMutation({
+    mutationFn: (entries: Record<string, number | null>) => raw.put<Gstr3b>(`${V1}/clients/${clientId}/reports/gstr3b/?${new URLSearchParams(gstrQuery(month, registration))}`, entries),
     onSuccess: invalidate,
   })
 }

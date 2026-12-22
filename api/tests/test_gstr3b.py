@@ -53,12 +53,25 @@ def test_unused_credit_carries_to_the_next_month_and_can_be_put_right_by_hand(ap
     assert month(api, client_record, "2025-11")["opening_credit"]["cgst_paise"] == 500_000
 
 
-def test_igst_credit_pays_igst_then_cgst_and_cgst_credit_pays_igst_last(api, client_record):
+def test_igst_credit_is_used_up_before_cgst_and_sgst_credit_is_touched(api, client_record):
     assert enter(api, client_record, opening_credit_igst_paise=1_000_000, opening_credit_cgst_paise=100_000).status_code == 200
     book(api, client_record, sale_tax=300_000)
     body = month(api, client_record)
-    # CGST liability 300,000: CGST credit (100,000 + 900,000 from the purchase) covers it; the IGST credit is untouched.
-    assert body["paid_by_credit"]["cgst_paise"] == 300_000 and body["carry_forward"]["igst_paise"] == 1_000_000
+    # CGST and SGST of 300,000 each: section 49A has the IGST credit pay both, though the CGST credit would have covered its own.
+    assert body["paid_by_credit"]["cgst_paise"] == 300_000 and body["carry_forward"]["igst_paise"] == 400_000
+    assert body["carry_forward"]["cgst_paise"] == 1_000_000
+
+
+def test_the_credit_order_leaves_the_least_to_pay_in_cash():
+    from ledger.gst_credit import use
+
+    none = {"igst": 0, "cgst": 0, "sgst": 0, "cess": 0}
+    # The IGST credit goes first to SGST, which has no credit of its own.
+    assert use({**none, "cgst": 50, "sgst": 50}, {**none, "igst": 60, "cgst": 50}) == {("sgst", "igst"): 50, ("cgst", "igst"): 10, ("cgst", "cgst"): 40}
+    assert use({**none, "igst": 100, "cgst": 10}, {**none, "igst": 30, "cgst": 40, "sgst": 90}) == {
+        ("igst", "igst"): 30, ("cgst", "cgst"): 10, ("igst", "cgst"): 30, ("igst", "sgst"): 40,
+    }
+    assert use({**none, "cgst": 50, "cess": 5}, {**none, "sgst": 90}) == {}
 
 
 def test_reverse_charge_interest_and_late_fee_are_cash_and_reversed_credit_is_taken_off(api, client_record):

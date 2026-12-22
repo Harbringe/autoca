@@ -27,6 +27,7 @@ from ledger.models import (
     EntryMarker,
     JournalEntry,
     JournalLine,
+    VoucherType,
 )
 
 
@@ -96,6 +97,21 @@ def require_editable(entry) -> None:
             f"longer be changed; record a correcting entry dated after the sign-off, or ask "
             f"a senior to reopen the books."
         )
+    if entry.voucher_type in (VoucherType.SALES, VoucherType.CREDIT_NOTE):
+        _require_unregistered(entry)
+
+
+def _require_unregistered(entry) -> None:
+    """An invoice the government's register holds is not changed here: the two would say different things for good."""
+    from gst.models import GstEDocument
+
+    made = GstEDocument.objects.filter(bill__entry=entry).first()
+    if made and made.irn and not made.irn_cancelled_at:
+        raise EntryLockedError(
+            "This invoice is registered as an e-invoice. Cancel the e-invoice first (within 24 hours of making it), or record a credit note."
+        )
+    if made and made.ewb_no and not made.ewb_cancelled_at:
+        raise EntryLockedError("Goods are moving on this invoice's e-way bill. Cancel the e-way bill first, or record a credit note.")
 
 
 def snapshot(entry) -> dict:

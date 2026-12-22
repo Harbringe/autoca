@@ -115,7 +115,7 @@ export function GstLanding() {
 
   return (
     <div className="grid gap-4">
-      <PageHeader title="GST reconciliation" description="Match each month’s purchase register against GSTR-2B, decide the differences, and sign the month off." className="mb-0" />
+      <PageHeader title="GST reconciliation" description="Match purchases with GSTR-2B and sales with GSTR-1 and GSTR-3B, decide the differences, and sign each month off." className="mb-0" />
       <div className="relative w-full max-w-sm">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input aria-label="Search clients" placeholder="Search clients" className="pl-9" value={term} onChange={(e) => setTerm(e.target.value)} />

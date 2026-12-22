@@ -45,11 +45,12 @@ def load_register_from_books(run: ReconRun) -> BooksLoad:
     kinds = Q(kind__in=[BillKind.PURCHASE, BillKind.DEBIT_NOTE])
     base = Bill.objects.filter(firm_id=run.firm_id, client=run.client).filter(month, kinds).select_related("party")
 
-    mine = Q(own_gstin_hash=run.registration.gstin_hash)
+    # Booked under this GSTIN, or put under it by a person since.
+    mine = Q(own_gstin_hash=run.registration.gstin_hash) | Q(supply_detail__own_gstin_hash=run.registration.gstin_hash)
     if only_registration:
         mine |= Q(own_gstin_hash="")
     bills = list(base.filter(mine).order_by("bill_date", "created_at"))
-    unassigned = 0 if only_registration else base.filter(own_gstin_hash="").count()
+    unassigned = 0 if only_registration else base.filter(own_gstin_hash="").exclude(supply_detail__own_gstin_hash__gt="").count()
 
     carried = _booked_without_a_bill(run, first, after)
     if not only_registration:

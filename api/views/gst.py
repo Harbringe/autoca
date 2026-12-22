@@ -25,7 +25,7 @@ from api.permissions import HasFirmPermission
 from api.throttles import enforce
 from classify.models import Party
 from core.access import get_visible_client
-from gst import books, report, services, verify
+from gst import books, filing, report, return_file, services, verify
 from gst.lines import STATUSES as LINE_STATUSES
 from gst.matching import ItcStatus, MatchKind, Section
 from gst.models import (
@@ -813,3 +813,184 @@ class PortalConnectViewSet(viewsets.GenericViewSet):
     def destroy(self, request, client_id=None, pk=None):
         services.portal_disconnect(self._reg(request, client_id, pk))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReturnFileSerializer(serializers.Serializer):
+    filename = serializers.CharField()
+    added_at = serializers.DateTimeField()
+    sales = serializers.IntegerField(help_text="Invoices, notes and rate-wise totals in it.")
+    books_empty = serializers.BooleanField(help_text="The books hold no sales for the period, so there was nothing to compare.")
+    differences = serializers.ListField(child=serializers.CharField(), help_text="Where the file and the books disagree. Does not stop an upload.")
+    extra_tables = serializers.ListField(child=serializers.CharField(), help_text="Tables the books cannot fill, such as exports.")
+
+
+class AttachFileSerializer(serializers.Serializer):
+    file = serializers.FileField(help_text="The GSTR-1 JSON exported from Tally.")
+
+
+class Gstr1FilingSerializer(serializers.Serializer):
+    file = ReturnFileSerializer(allow_null=True, help_text="The Tally return file that is sent instead of the books' return, if one is attached.")
+    enabled = serializers.BooleanField(help_text="Whether this server writes returns to the portal at all.")
+    status = serializers.CharField(allow_blank=True, help_text="Blank before anything is sent; then UPLOADED, PROCEEDED, FILED; CLEARED after the portal's copy was thrown away.")
+    uploaded_at = serializers.DateTimeField(allow_null=True)
+    filed_at = serializers.DateTimeField(allow_null=True)
+    ack_num = serializers.CharField(allow_blank=True)
+    is_nil = serializers.BooleanField(help_text="A nil return: nothing to report.")
+    nil_possible = serializers.BooleanField(help_text="The books hold no sales for the period, so it can be filed as a nil return.")
+    books_changed = serializers.BooleanField(help_text="The books no longer match what was uploaded.")
+    portal_state = serializers.CharField(required=False, help_text="`processed`, `pending` or `errors`, after a check.")
+    errors = serializers.ListField(child=serializers.CharField(), required=False)
+    is_iff = serializers.BooleanField(help_text="A quarterly filer's first or second month: what is sent is an IFF, of sales to registered buyers only.")
+    carried = serializers.ListField(child=serializers.DictField(), help_text="What this return amends or adds of earlier periods: `what`, `month`, `how`.")
+    remarks = serializers.ListField(child=serializers.CharField(), help_text="What could not be carried, and why.")
+    differences = serializers.ListField(child=serializers.CharField(), required=False, help_text="Portal against books.")
+    notes = serializers.ListField(child=serializers.CharField(), required=False, help_text="Tables 12 and 13 against the books. Does not stop filing.")
+    summary = serializers.ListField(child=serializers.DictField(), required=False, help_text="The portal's section totals.")
+
+
+class PanSerializer(serializers.Serializer):
+    pan = serializers.RegexField(r"^[A-Z]{5}[0-9]{4}[A-Z]$", help_text="The authorised signatory's PAN. Not stored.")
+
+
+class FileGstr1Serializer(PanSerializer):
+    otp = serializers.RegexField(r"^\d{4,8}$", help_text="The EVC OTP the portal sent the signatory.")
+    gstin = serializers.CharField(max_length=15, help_text="The GSTIN being filed, repeated to confirm it.")
+
+
+class _FilingBase(viewsets.GenericViewSet):
+    serializer_class = Gstr1FilingSerializer
+    permission_classes = [HasFirmPermission]
+    pagination_class = None
+
+    def _reg(self, request, client_id, pk) -> GstRegistration:
+        client = get_visible_client(request, client_id)
+        reg = GstRegistration.objects.filter(client=client, is_active=True, pk=pk).first()
+        if reg is None:
+            raise NotFound("No such GST registration for this client.")
+        return reg
+
+
+_FILING = {"responses": _responses(Gstr1FilingSerializer, rule=True)}
+
+
+@extend_schema(tags=["gst"])
+class Gstr1UploadViewSet(_FilingBase):
+    """Sending a month's GSTR-1 to the portal and seeing that the portal holds what the books hold. Files nothing."""
+
+    required_permission = {"GET": "gst.view", "POST": "gst.prepare"}
+
+    @extend_schema(summary="How far the month's GSTR-1 has got", description="Requires `gst.view`." + _ERRORS + ".", **_FILING)
+    def retrieve(self, request, client_id=None, pk=None, month=None):
+        return Response(filing.state(self._reg(request, client_id, pk), month))
+
+    @extend_schema(
+        request=None, summary="Upload the month's GSTR-1 to the portal",
+        description="Saves the invoices on the portal; files nothing. Refused while anything blocks it. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def upload(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        return Response(filing.upload(reg, month, request.user))
+
+    @extend_schema(
+        request=None, summary="Compare what the portal holds with the books",
+        description="Whether the portal has processed the upload, and every invoice that differs. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def check(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        return Response(filing.check(reg, month, request.user))
+
+    @extend_schema(
+        request=None, summary="Have the portal make the GSTR-1 summary",
+        description="Only when the portal agrees with the books. Returns the portal's section totals to read before filing. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def proceed(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        return Response(filing.proceed(reg, month, request.user))
+
+    @extend_schema(
+        request=None, summary="Make a nil GSTR-1 ready to file",
+        description="For a period with no sales at all. Refused when the books or the portal hold any. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def nil(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        return Response(filing.prepare_nil(reg, month, request.user))
+
+
+@extend_schema(tags=["gst"])
+class Gstr1SourceViewSet(_FilingBase):
+    """Which return is sent: the books' own, or a file Tally made."""
+
+    parser_classes = [MultiPartParser, FormParser]
+    required_permission = "gst.prepare"
+
+    @extend_schema(
+        request={"multipart/form-data": AttachFileSerializer}, summary="Send a GSTR-1 file made in Tally instead of the books' return",
+        description="Keeps the JSON file for this GSTIN and period and compares it with the books. Sends nothing. Requires `gst.prepare`." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def attach(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "upload")
+        body = AttachFileSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        upload = body.validated_data["file"]
+        if upload.size > return_file.MAX_BYTES:
+            raise services.GstError("The file is larger than 5 MB.")
+        return Response(filing.attach_file(reg, month, upload.read(), upload.name, request.user))
+
+    @extend_schema(
+        request=None, summary="Go back to the books' return",
+        description="Removes the attached file. Requires `gst.prepare`." + _ERRORS + _RULE + ".", responses=_responses(Gstr1FilingSerializer, rule=True),
+    )
+    def remove(self, request, client_id=None, pk=None, month=None):
+        return Response(filing.remove_file(self._reg(request, client_id, pk), month, request.user))
+
+
+@extend_schema(tags=["gst"])
+class Gstr1FileViewSet(_FilingBase):
+    """Filing: the signatory's OTP, then the return. The lead's or an administrator's act, and it cannot be undone."""
+
+    required_permission = "gst.sign_off"
+
+    @extend_schema(
+        request=None, summary="Clear the portal's saved copy of the GSTR-1",
+        description="Throws away everything saved and not filed on the portal for the period, including what was typed there. Requires `gst.sign_off` and being the client's lead or a firm administrator." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def clear(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        return Response(filing.clear(reg, month, request.user, request.membership))
+
+    @extend_schema(
+        request=PanSerializer, summary="Send the signatory the filing OTP",
+        description="Requires `gst.sign_off` and being the client's lead or a firm administrator." + _ERRORS + _RULE + ".",
+        responses={204: None, 400: GstErrorSerializer, 403: GstErrorSerializer, 404: GstErrorSerializer, 409: GstErrorSerializer},
+    )
+    def evc(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        body = PanSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        filing.request_evc(reg, month, body.validated_data["pan"], request.membership)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        request=FileGstr1Serializer, summary="File the GSTR-1",
+        description="Files the return with the signatory's OTP. It cannot be undone. Requires `gst.sign_off` and being the client's lead or a firm administrator." + _ERRORS + _RULE + ".",
+        **_FILING,
+    )
+    def file(self, request, client_id=None, pk=None, month=None):
+        reg = self._reg(request, client_id, pk)
+        enforce(request, self, "gstportal")
+        body = FileGstr1Serializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(filing.file(reg, month, user=request.user, membership=request.membership, **body.validated_data))

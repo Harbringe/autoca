@@ -43,7 +43,8 @@ def test_the_gstr1_file_carries_b2b_b2cs_and_credit_notes_in_the_portals_shape_a
     assert out["b2cs"][0]["sply_ty"] == "INTRA" and out["b2cs"][0]["txval"] == 5000.0
     note = out["cdnr"][0]["nt"][0]
     assert (note["ntty"], note["nt_num"], note["val"]) == ("C", "CN-1", 1180.0), "a credit note is listed with positive amounts"
-    assert out["doc_issue"]["doc_det"][0]["docs"][0]["totnum"] == 2
+    issued = {d["doc_num"]: [(x["from"], x["totnum"]) for x in d["docs"]] for d in out["doc_issue"]["doc_det"]}
+    assert issued == {1: [("B-1", 1), ("C-1", 1)], 5: [("CN-1", 1)]}
     text = " ".join(body["missing"])
     assert "aggregate turnover" in text.lower() and "GSTIN" in text, "no GST registration is recorded for the client"
 

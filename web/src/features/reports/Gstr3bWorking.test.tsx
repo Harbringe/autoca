@@ -7,6 +7,7 @@ import { defaultReturnMonth } from '@/lib/returnMonth'
 import { Gstr3bWorking } from './Gstr3bWorking'
 
 vi.mock('@/api/client', () => ({ raw: { get: vi.fn(), put: vi.fn() } }))
+vi.mock('./PortalReturn', () => ({ PortalReturn: () => null }))
 vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ can: () => true }) }))
 

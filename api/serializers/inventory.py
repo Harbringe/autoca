@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from api.fields import PaiseField
 from api.serializers.ledger import ReportFooterSerializer
+from ledger.models import ECommerceRole, SupplyType
 
 
 def _qty(value) -> str:
@@ -149,6 +150,12 @@ class Gstr3bSerializer(serializers.Serializer):
     month = serializers.CharField()
     outward_taxable = serializers.DictField(child=serializers.IntegerField())
     zero_rated_paise = PaiseField()
+    zero_rated_tax = serializers.DictField(child=serializers.IntegerField(), help_text="IGST and cess on exports and SEZ sales made with payment of tax.")
+    adjustments = serializers.DictField(child=serializers.IntegerField(), help_text="Tax on advances and amendments of earlier months, already counted in the rows above.")
+    buyer_pays_paise = PaiseField(help_text="Sales on which the buyer pays the tax (reverse charge): in no row of table 3.1.")
+    as_operator = serializers.DictField(child=serializers.IntegerField(), help_text="3.1.1(i): tax the client owes as an e-commerce operator.")
+    by_operator_paise = PaiseField(help_text="3.1.1(ii): sales on which an e-commerce operator pays the tax.")
+    to_unregistered = serializers.ListField(child=serializers.DictField(), help_text="3.2: inter-state sales to unregistered buyers, by state.")
     exempt_nil_paise = PaiseField()
     non_gst_outward_paise = PaiseField()
     inward_reverse_charge = serializers.DictField(child=serializers.IntegerField())
@@ -163,10 +170,15 @@ class Gstr3bSerializer(serializers.Serializer):
     interest = serializers.DictField(child=serializers.IntegerField())
     late_fee_paise = PaiseField()
     carry_forward = serializers.DictField(child=serializers.IntegerField())
+    negative_used = serializers.DictField(child=serializers.IntegerField(), help_text="Tax met from earlier months of the year that came below nothing, head by head.")
+    negative_carried = serializers.DictField(child=serializers.IntegerField(), help_text="What this month and those before it came below nothing by, not yet used.")
     untaxed_sales_paise = PaiseField()
     untaxed_unexplained_paise = PaiseField()
     counts = serializers.DictField(child=serializers.IntegerField())
     entries = serializers.DictField(child=serializers.IntegerField(allow_null=True))
+    registration = serializers.DictField(allow_null=True, help_text="The GSTIN this working is for.")
+    registrations = serializers.ListField(child=serializers.DictField())
+    unassigned = serializers.IntegerField(help_text="Invoices and entries that name none of the client's GSTINs, so are in no return.")
 
 
 class Gstr3bEntriesSerializer(serializers.Serializer):
@@ -198,6 +210,20 @@ class Gstr1Serializer(serializers.Serializer):
     b2cs = serializers.JSONField()
     credit_notes_registered = serializers.JSONField()
     credit_notes_unregistered = serializers.JSONField()
+    checks = serializers.DictField(child=serializers.ListField(child=serializers.CharField()), help_text="`blocking` stops an upload; `warnings` are to read.")
+    needs_place_of_supply = serializers.ListField(child=serializers.DictField(), help_text="Inter-state sales whose state nothing records.")
+    place_of_supply_rows = serializers.ListField(child=serializers.DictField())
+    place_of_supply_conflicts = serializers.ListField(child=serializers.CharField())
+    covers = serializers.ListField(child=serializers.CharField(), help_text="The months the return holds: a quarter's three for a quarterly filer, else one.")
+    quarterly = serializers.BooleanField()
+    unassigned_bills = serializers.ListField(child=serializers.DictField(), help_text="Sales that name none of the client's GSTINs, to be put under one.")
+    states = serializers.ListField(child=serializers.DictField())
+    exports = serializers.JSONField(help_text="Table 6A.")
+    nil_rated = serializers.JSONField(help_text="The sales marked nil-rated, exempt or non-GST.")
+    nil_table = serializers.ListField(child=serializers.DictField(), help_text="Table 8: by whether the sale left the state and whether the buyer is registered.")
+    through_operators = serializers.DictField(help_text="Table 14.")
+    as_operator = serializers.JSONField(help_text="Table 15.")
+    untold = serializers.SerializerMethodField(help_text="How many sales without GST nobody has said the supply type of: they are in no table.")
     exempt_nil_non_gst = serializers.JSONField()
     hsn = serializers.JSONField()
     hsn_bills_without_items = serializers.IntegerField()
@@ -205,6 +231,58 @@ class Gstr1Serializer(serializers.Serializer):
     agrees_with_3b = serializers.BooleanField()
     taxable_in_tables_paise = PaiseField()
     taxable_in_3b_paise = PaiseField()
+    registration = serializers.DictField(allow_null=True, help_text="The GSTIN this working is for.")
+    registrations = serializers.ListField(child=serializers.DictField())
+    unassigned = serializers.IntegerField(help_text="Invoices and entries that name none of the client's GSTINs, so are in no return.")
+
+
+    def get_untold(self, work) -> int:
+        return sum(1 for row in work["sales"] if not row["told"])
+
+
+class SupplyTypeRowsSerializer(serializers.Serializer):
+    rows = serializers.ListField(child=serializers.DictField())
+    total = serializers.IntegerField(help_text="How many there are; `rows` holds at most 200.")
+    untold = serializers.IntegerField()
+    supply_types = serializers.ListField(child=serializers.DictField())
+    ecommerce_roles = serializers.ListField(child=serializers.DictField())
+
+
+class SupplyTypeSerializer(serializers.Serializer):
+    """What these bills are, for the returns. Only what is sent is changed."""
+
+    bills = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=500)
+    supply_type = serializers.ChoiceField(choices=SupplyType.choices, required=False, allow_blank=True)
+    is_debit_note = serializers.BooleanField(required=False)
+    buyer_rate = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False, allow_null=True)
+    shipping_bill_no = serializers.RegexField(r"^[0-9]{3,15}$", required=False, allow_blank=True)
+    shipping_bill_date = serializers.DateField(required=False, allow_null=True)
+    port_code = serializers.RegexField(r"^[A-Za-z0-9]{6}$", required=False, allow_blank=True)
+    ecommerce = serializers.ChoiceField(choices=ECommerceRole.choices, required=False, allow_blank=True)
+    ecommerce_gstin = serializers.CharField(max_length=15, required=False, allow_blank=True)
+
+    def validate_port_code(self, value: str) -> str:
+        return value.upper()
+
+    def validate_ecommerce_gstin(self, value: str) -> str:
+        return value.strip().upper()
+
+
+class PlaceOfSupplySerializer(serializers.Serializer):
+    bill = serializers.UUIDField()
+    place_of_supply = serializers.CharField(max_length=2, help_text="The two-digit GST state code.")
+
+    def validate_place_of_supply(self, value: str) -> str:
+        from ledger.gst_states import STATES
+
+        if value not in STATES:
+            raise serializers.ValidationError("Not a GST state code.")
+        return value
+
+
+class BillsGstinSerializer(serializers.Serializer):
+    bills = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=500)
+    registration = serializers.UUIDField(help_text="The client's GSTIN these bills belong to.")
 
 
 class Gstr1FileSerializer(serializers.Serializer):

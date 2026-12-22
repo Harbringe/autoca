@@ -645,6 +645,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A bill's e-invoice and e-way bill
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_bills_e_document_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/eway/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the e-way bill
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_eway_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/eway/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the e-way bill
+         * @description Within 24 hours. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_eway_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/eway/extend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend the e-way bill's validity
+         * @description From 8 hours before it ends to 8 hours after. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_eway_extend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/eway/transporter/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the e-way bill to another transporter
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_eway_transporter_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/eway/vehicle/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give or change the vehicle (Part B)
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_eway_vehicle_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/irn/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register the e-invoice
+         * @description It can be cancelled for 24 hours and never changed. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_irn_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/irn/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the e-invoice
+         * @description Within 24 hours. The number can never be registered again. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_irn_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/pdf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A link to the printed e-invoice or e-way bill
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_pdf_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/{id}/e-document/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask NIC how the documents stand
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_bills_e_document_refresh_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/bills/{id}/e-documents/": {
         parameters: {
             query?: never;
@@ -1458,6 +1678,532 @@ export interface paths {
         patch: operations["clients_gst_registrations_partial_update"];
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/advances/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The advances entered for a return period
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_gst_registrations_advances_list"];
+        put?: never;
+        /**
+         * Enter an advance for the GSTR-1
+         * @description Counts in table 11 and in the GSTR-3B. Changes no books. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_advances_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/advances/{advance_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an advance
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        delete: operations["clients_gst_registrations_advances_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/consolidated-eways/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consolidated e-way bills, and the e-way bills that can go on one
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_gst_registrations_consolidated_eways_list"];
+        put?: never;
+        /**
+         * Put several e-way bills on one
+         * @description It changes none of them and cannot be cancelled. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_consolidated_eways_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/consolidated-eways/{trip_id}/vehicle/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The goods go on in another vehicle
+         * @description NIC gives a new number for the same e-way bills. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_consolidated_eways_vehicle_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/consolidated-eways/look-up/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a consolidated e-way bill
+         * @description Made here or on NIC's site. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_consolidated_eways_look_up_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/e-invoice/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up an e-invoice by its IRN
+         * @description One this GSTIN sold or bought on in the last six months, and the bill in the books it is for. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_e_invoice_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/e-invoicing-applies/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Whether e-invoicing applies to this taxpayer
+         * @description From the turnover the portal holds for each year since 2017-18. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_e_invoicing_applies_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How far the month's GSTR-1 has got
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_gst_registrations_gstr1_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare what the portal holds with the books
+         * @description Whether the portal has processed the upload, and every invoice that differs. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/clear/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the portal's saved copy of the GSTR-1
+         * @description Throws away everything saved and not filed on the portal for the period, including what was typed there. Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_clear_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/evc/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the signatory the filing OTP
+         * @description Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_evc_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/file/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File the GSTR-1
+         * @description Files the return with the signatory's OTP. It cannot be undone. Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_file_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/nil/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a nil GSTR-1 ready to file
+         * @description For a period with no sales at all. Refused when the books or the portal hold any. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_nil_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/proceed/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the portal make the GSTR-1 summary
+         * @description Only when the portal agrees with the books. Returns the portal's section totals to read before filing. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_proceed_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/source/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a GSTR-1 file made in Tally instead of the books' return
+         * @description Keeps the JSON file for this GSTIN and period and compares it with the books. Sends nothing. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_source_create"];
+        /**
+         * Go back to the books' return
+         * @description Removes the attached file. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        delete: operations["clients_gst_registrations_gstr1_source_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr1/{month}/upload/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the month's GSTR-1 to the portal
+         * @description Saves the invoices on the portal; files nothing. Refused while anything blocks it. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr1_upload_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr9c/{period}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A year's GSTR-9C: the accounts against the GSTR-9
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        get: operations["clients_gst_registrations_gstr9c_retrieve"];
+        /**
+         * Type figures and reasons into it
+         * @description Changes no books. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        put: operations["clients_gst_registrations_gstr9c_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr9c/{period}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The GSTR-9C as Excel
+         * @description To enter in the portal's offline tool. Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        get: operations["clients_gst_registrations_gstr9c_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/gstr9c/{period}/filed/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write down that the GSTR-9C was filed on the portal
+         * @description Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_gstr9c_filed_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/monthly-tax/{month}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A quarterly filer's tax for a month
+         * @description Both ways of working it out. Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        get: operations["clients_gst_registrations_monthly_tax_retrieve"];
+        put?: never;
+        /**
+         * Choose the way
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_monthly_tax_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/monthly-tax/{month}/fetch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the ledgers and the last quarter's payment
+         * @description Reads only. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_monthly_tax_fetch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/nic-logins/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which NIC logins are kept
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_gst_registrations_nic_logins_list"];
+        put?: never;
+        /**
+         * Keep a NIC API login
+         * @description Tried with NIC first, and kept only if it is accepted. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_nic_logins_create"];
+        /**
+         * Forget a NIC login
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        delete: operations["clients_gst_registrations_nic_logins_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/gst/registrations/{id}/portal/": {
         parameters: {
             query?: never;
@@ -1518,6 +2264,408 @@ export interface paths {
          *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (wrong OTP, or refused).
          */
         post: operations["clients_gst_registrations_portal_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A GSTR-3B or GSTR-9 and how far it has got
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["clients_gst_registrations_returns_retrieve"];
+        /**
+         * Type figures into the return
+         * @description Sends nothing and changes no books. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        put: operations["clients_gst_registrations_returns_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/breakup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save which periods a GSTR-3B's tax belongs to
+         * @description After the tax is paid, for periods from February 2026. The portal works interest out from it. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_breakup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare the portal with what is here, and see what is to be paid
+         * @description For a GSTR-3B, `to_pay` is the split between credit and cash to approve; for a GSTR-9 made ready, the late fee. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/evc/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the signatory the filing OTP
+         * @description Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_evc_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/fetch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bring the portal's figures for the year (GSTR-9)
+         * @description Reads only. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_fetch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/file/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * File the return
+         * @description Files it with the signatory's OTP. It cannot be undone, and a GSTR-9 cannot be revised. Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_file_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/nil/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a nil return ready to file
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_nil_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/pay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay a GSTR-3B's tax from the portal's ledgers
+         * @description Uses the taxpayer's credit and cash exactly as approved, and locks the return. It cannot be undone. Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_pay_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/proceed/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a GSTR-9 ready to file
+         * @description Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_proceed_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/returns/{form}/{period}/save/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the return on the portal
+         * @description Files nothing. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_returns_save_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A year's sales: books, GSTR-1 and GSTR-3B, period by period
+         * @description Periods that are over. The portal's side is what was last fetched. Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["gst_sales_recon_year"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One period's sales against the GSTR-1 and the GSTR-3B
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        get: operations["clients_gst_registrations_sales_recon_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/decisions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide on a difference, or note something on a line
+         * @description Kept for good; the latest decision counts, while the figures it was made on stand. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        post: operations["clients_gst_registrations_sales_recon_decisions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One period as Excel
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (not fetched yet).
+         */
+        get: operations["clients_gst_registrations_sales_recon_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/fetch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the period's GSTR-1 and GSTR-3B from the portal
+         * @description Reads them, filed or not and however they were filed, and replaces the copy kept. Changes nothing on the portal. Requires `gst.prepare`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (not connected, or the portal refused).
+         */
+        post: operations["clients_gst_registrations_sales_recon_fetch_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/gstr1a/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the period's GSTR-1A would carry
+         * @description For a person to file on the GST portal: no provider sends a GSTR-1A. Fetch the period again afterwards and it is read back. Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched).
+         */
+        get: operations["clients_gst_registrations_sales_recon_gstr1a_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/{month}/sign-off/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign the period's sales off
+         * @description Keeps both sides as they are and locks the period. Requires `gst.sign_off` and being the client's lead or a firm administrator.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong); `409 gst_rule` (a reconciliation rule refused the step: the run is already signed off, or the message says what is missing or mismatched) (the GSTR-1 is not filed, or differences are open).
+         */
+        post: operations["clients_gst_registrations_sales_recon_sign_off_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/gst/registrations/{id}/sales-recon/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The year as Excel
+         * @description Requires `gst.view`.
+         *
+         *     Errors are `{code, detail}`: `403 forbidden` (the role lacks the permission), `404 not_found` (no such client, run or row for the caller), `400 invalid` (the body has a `fields` object naming what is wrong).
+         */
+        get: operations["gst_sales_recon_year_export"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2488,6 +3636,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clients/{client_id}/reports/bills-gstin/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which of the client's GSTINs bills belong to
+         * @description For bills booked without one, when the client has several. The GST returns then count them; the books do not change. Requires `ledger.manage`.
+         */
+        put: operations["clients_reports_bills_gstin_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/{client_id}/reports/client-export/": {
         parameters: {
             query?: never;
@@ -2621,7 +3789,7 @@ export interface paths {
         };
         /**
          * GSTR-1 working for a month
-         * @description The tables a GSTR-1 return is filled from, from the booked sales invoices and credit notes: B2B (4), B2C large (5), B2C other by rate and inter/intra-state (7), credit notes (9B), exempt, nil and non-GST from the month's GSTR-3B entries (8), the HSN summary from invoices with item lines (12) and documents issued (13). Place of supply is not recorded, so B2C is not by state.
+         * @description The tables a GSTR-1 return is filled from, from the booked sales invoices and credit notes: B2B (4), B2C large (5), B2C other by rate and state (7), exports (6A), credit and debit notes (9B), nil-rated, exempt and non-GST (8), the HSN summary from invoices with item lines (12), documents issued (13) and sales through e-commerce operators (14, 15).
          */
         get: operations["clients_reports_gstr1_retrieve"];
         put?: never;
@@ -2645,6 +3813,50 @@ export interface paths {
          */
         get: operations["clients_reports_gstr1_file_retrieve"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/reports/gstr1/place-of-supply/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a sale's place of supply for the GSTR-1
+         * @description The state an invoice or credit note was supplied to, where nothing else records it. Changes no books. Requires `ledger.manage`.
+         */
+        put: operations["clients_reports_gstr1_place_of_supply_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/reports/gstr1/supply-types/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The period's sales and what kind of supply each is
+         * @description `show=untold` (the default) is those without GST that nobody has said the kind of; `special` those marked; `all` every sale. `q` looks in the number and the buyer.
+         */
+        get: operations["clients_reports_gstr1_supply_types_retrieve"];
+        /**
+         * Say what kind of supply bills are
+         * @description Export, SEZ, deemed export, reverse charge, nil-rated, exempt, non-GST, a debit note to a customer, or a sale through an e-commerce operator. The GST returns then put them in the right tables; the books do not change. Refused when the tax on a bill contradicts it. Requires `ledger.manage`.
+         */
+        put: operations["clients_reports_gstr1_supply_types_update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4734,6 +5946,60 @@ export interface components {
          * @enum {string}
          */
         AccountSideEnum: "DR" | "CR";
+        Advance: {
+            /** Format: uuid */
+            id: string;
+            readonly month: string;
+            kind: string;
+            place_of_supply: string;
+            /** Format: decimal */
+            rate: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            amount_paise: number;
+            readonly tax_paise: number;
+            readonly corrects: string | null;
+            note: string;
+        };
+        /**
+         * @description * `RECEIVED` - Advance received
+         *     * `ADJUSTED` - Advance set against an invoice
+         * @enum {string}
+         */
+        AdvanceInKindEnum: "RECEIVED" | "ADJUSTED";
+        AdvanceInRequest: {
+            /** @description YYYY-MM: the month it was received, or set against an invoice. */
+            month: string;
+            kind: components["schemas"]["AdvanceInKindEnum"];
+            place_of_supply: components["schemas"]["PlaceOfSupplyEnum"];
+            /** Format: decimal */
+            rate: string;
+            /**
+             * Format: int64
+             * @description Without the tax in it.
+             */
+            amount_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            cess_paise: number;
+            /** @description The earlier return period (YYYY-MM) whose figure for this state and rate this replaces. */
+            corrects?: string | null;
+            /** @default  */
+            note: string;
+        };
+        Advances: {
+            covers: string[];
+            rows: components["schemas"]["Advance"][];
+            /** @description Receipts booked as advances in these months and not yet set against a bill: `party`, `date`, `amount_paise`. */
+            unapplied: {
+                [key: string]: unknown;
+            }[];
+        };
         /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
         AgingBucket: {
             bucket: components["schemas"]["BucketEnum"];
@@ -4809,6 +6075,12 @@ export interface components {
          * @enum {string}
          */
         AllocationKindEnum: "AGAINST_BILL" | "ON_ACCOUNT" | "ADVANCE";
+        Applies: {
+            applies: boolean;
+            years_over: string[];
+            /** @description Years the portal has no turnover for. */
+            unknown: string[];
+        };
         /**
          * @description Post reviewed rows to the immutable journal.
          *
@@ -4995,6 +6267,13 @@ export interface components {
          * @enum {string}
          */
         AssistantStateEnum: "working" | "idle" | "paused";
+        AttachFileRequest: {
+            /**
+             * Format: binary
+             * @description The GSTR-1 JSON exported from Tally.
+             */
+            file: string;
+        };
         AttachRequest: {
             /**
              * Format: uuid
@@ -5741,6 +7020,14 @@ export interface components {
          * @enum {string}
          */
         BillStatusStatusEnum: "NO_INVOICE_EXPECTED" | "NEEDS_INVOICE";
+        BillsGstinRequest: {
+            bills: string[];
+            /**
+             * Format: uuid
+             * @description The client's GSTIN these bills belong to.
+             */
+            registration: string;
+        };
         /** @enum {unknown} */
         BlankEnum: "";
         Bom: {
@@ -5870,6 +7157,16 @@ export interface components {
             can_sign_off: boolean;
             history: components["schemas"]["BooksEvent"][];
         };
+        Breakup: {
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** @description The portal filled it from the dates in the GSTR-1. Otherwise all of it is shown as this period's. */
+            from_portal: boolean;
+            rows: components["schemas"]["PeriodTax"][];
+        };
+        BreakupRowsRequest: {
+            rows: components["schemas"]["PeriodTaxRequest"][];
+        };
         /**
          * @description * `0-30` - 0-30
          *     * `31-60` - 31-60
@@ -5955,6 +7252,42 @@ export interface components {
             date: string;
             count: number;
         };
+        CanGo: {
+            ewb_no: string;
+            reference: string;
+            party: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            total_paise: number;
+            /** Format: date-time */
+            valid_until: string | null;
+        };
+        /**
+         * @description * `1` - Duplicate
+         *     * `2` - Order cancelled
+         *     * `3` - Data entry mistake
+         *     * `4` - Other
+         * @enum {string}
+         */
+        CancelEwayReasonEnum: "1" | "2" | "3" | "4";
+        CancelEwayRequest: {
+            remark: string;
+            reason: components["schemas"]["CancelEwayReasonEnum"];
+        };
+        /**
+         * @description * `1` - Duplicate
+         *     * `2` - Data entry mistake
+         *     * `3` - Order cancelled
+         *     * `4` - Other
+         * @enum {string}
+         */
+        CancelIrnReasonEnum: "1" | "2" | "3" | "4";
+        CancelIrnRequest: {
+            remark: string;
+            reason: components["schemas"]["CancelIrnReasonEnum"];
+        };
         CapitalTable: {
             rows: components["schemas"]["PartnerRow"][];
             /** @description The year before, partner by partner. */
@@ -5969,6 +7302,17 @@ export interface components {
              * @description Owners' funds on the balance sheet less the partners' closing balances; nil when they agree.
              */
             difference_paise: number;
+        };
+        CashUse: {
+            head: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            paise: number;
+            /** @description tax, interest or late fee. */
+            kind: string;
+            reverse_charge: boolean;
         };
         CentreLedger: {
             ledger: string;
@@ -6030,6 +7374,13 @@ export interface components {
             name: string;
             ok: boolean;
             detail: string;
+        };
+        CheckRequest: {
+            /**
+             * @description Work the payment out with a hundredth of the tax in cash.
+             * @default false
+             */
+            rule_86b: boolean;
         };
         Cheque: {
             /** Format: uuid */
@@ -6573,6 +7924,16 @@ export interface components {
             /** @description Parties made or found, one per name ticked. */
             created: number;
         };
+        CreditUse: {
+            head: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            paise: number;
+            /** @description The credit it is paid from. */
+            from: string;
+        };
         CustomVoucherType: {
             /** Format: uuid */
             readonly id: string;
@@ -6614,6 +7975,30 @@ export interface components {
             kind: components["schemas"]["DecisionKindEnum"];
             /** @default  */
             note: string;
+        };
+        Deposit: {
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            igst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            sgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cess: number;
+            date: string;
+            reference: string;
         };
         DepreciationStatus: {
             /** @description Starting year: 2025 is FY 2025-26. */
@@ -6731,14 +8116,6 @@ export interface components {
             /** @description What a person must supply before it is uploaded. */
             missing: string[];
         };
-        /**
-         * @description * `ROAD` - ROAD
-         *     * `RAIL` - RAIL
-         *     * `AIR` - AIR
-         *     * `SHIP` - SHIP
-         * @enum {string}
-         */
-        EDocumentDetailsModeEnum: "ROAD" | "RAIL" | "AIR" | "SHIP";
         /** @description What the books do not hold, supplied for this invoice. Everything is optional: what is left out is listed as missing. */
         EDocumentDetailsRequest: {
             seller_address?: string;
@@ -6748,10 +8125,65 @@ export interface components {
             buyer_place?: string;
             buyer_pin?: string;
             distance_km?: number;
-            mode?: components["schemas"]["EDocumentDetailsModeEnum"];
+            mode?: components["schemas"]["ModeFecEnum"];
             vehicle_no?: string;
             transporter_name?: string;
             transporter_id?: string;
+            /**
+             * @description R regular, O over-dimensional cargo.
+             *
+             *     * `R` - R
+             *     * `O` - O
+             */
+            vehicle_type?: components["schemas"]["VehicleTypeEnum"];
+            transport_doc_no?: string;
+            /** Format: date */
+            transport_doc_date?: string | null;
+            /** @description For an export: the buyer's country, two letters. */
+            country?: string;
+        };
+        EDocumentState: {
+            enabled: boolean;
+            /** @description Whether it can be registered as an e-invoice. */
+            can_issue: boolean;
+            /** @description Whether an e-way bill can be made for it. */
+            can_travel: boolean;
+            /**
+             * @description Which way the goods go: the other party's address is under `buyer_` whichever it is.
+             *
+             *     * `to_customer` - to_customer
+             *     * `from_customer` - from_customer
+             *     * `to_supplier` - to_supplier
+             */
+            going: components["schemas"]["GoingEnum"];
+            /** Format: uuid */
+            registration: string | null;
+            logins: {
+                [key: string]: boolean;
+            };
+            irn: string;
+            irn_ack_no: string;
+            /** Format: date-time */
+            irn_at: string | null;
+            /** Format: date-time */
+            irn_cancelled_at: string | null;
+            /** @description Made within the last 24 hours. */
+            irn_cancellable: boolean;
+            ewb_no: string;
+            /** Format: date-time */
+            ewb_at: string | null;
+            /**
+             * Format: date-time
+             * @description Empty until a vehicle is given.
+             */
+            ewb_valid_until: string | null;
+            /** Format: date-time */
+            ewb_cancelled_at: string | null;
+            ewb_cancellable: boolean;
+            /** @description Addresses and transport given before, for this bill, this client or this buyer. */
+            details: {
+                [key: string]: unknown;
+            };
         };
         EDocuments: {
             eligible: boolean;
@@ -6767,6 +8199,14 @@ export interface components {
             /** @description The invoice is over Rs 50,000, so goods moving on it need an e-way bill. */
             required: boolean;
         };
+        /**
+         * @description * `` - Not through an e-commerce operator
+         *     * `TCS` - Sold through an operator that collects TCS
+         *     * `OPERATOR_PAYS` - Sold through an operator that pays the tax, section 9(5)
+         *     * `AS_OPERATOR` - The client is the operator and pays the tax, section 9(5)
+         * @enum {string}
+         */
+        EcommerceEnum: "TCS" | "OPERATOR_PAYS" | "AS_OPERATOR";
         Employee: {
             /** Format: uuid */
             readonly id: string;
@@ -6834,6 +8274,71 @@ export interface components {
             item_key: string;
             /** @description Why this can stand, in a few words. */
             note: string;
+        };
+        /**
+         * @description * `1` - Natural calamity
+         *     * `2` - Law and order
+         *     * `4` - Transshipment
+         *     * `5` - Accident
+         *     * `99` - Other
+         * @enum {string}
+         */
+        ExtendReasonEnum: "1" | "2" | "4" | "5" | "99";
+        ExtendRequest: {
+            remark: string;
+            /** @default ROAD */
+            mode: components["schemas"]["ModeFecEnum"];
+            /** @default  */
+            vehicle_no: string;
+            /** @default R */
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** @default  */
+            transport_doc_no: string;
+            /** Format: date */
+            transport_doc_date?: string | null;
+            /** @description Where the goods are now. */
+            place: string;
+            state: components["schemas"]["StateF9eEnum"];
+            reason: components["schemas"]["ExtendReasonEnum"];
+            /** @description Still to go. */
+            distance_km: number;
+            pin: string;
+            /**
+             * @description Halted on the way, not on a vehicle.
+             * @default false
+             */
+            in_transit: boolean;
+        };
+        FiguresRequest: {
+            /** @description `{row key: {column: paise}}`. Replaces everything typed before. */
+            rows: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+        };
+        FileGstr1Request: {
+            /** @description The authorised signatory's PAN. Not stored. */
+            pan: string;
+            /** @description The EVC OTP the portal sent the signatory. */
+            otp: string;
+            /** @description The GSTIN being filed, repeated to confirm it. */
+            gstin: string;
+        };
+        FileReturnRequest: {
+            /** @description The authorised signatory's PAN. Not stored. */
+            pan: string;
+            /** @description The EVC OTP the portal sent the signatory. */
+            otp: string;
+            /** @description The GSTIN being filed, repeated to confirm it. */
+            gstin: string;
+            /** @description GSTR-9 with a late fee: `to_pay.approve` from the last check. Filing pays it from the cash ledger. */
+            approve?: string;
+        };
+        Filed: {
+            ack_num: string;
+            /** Format: date */
+            filed_on: string | null;
         };
         /**
          * @description * `monthly` - Monthly
@@ -6914,6 +8419,56 @@ export interface components {
             counts: components["schemas"]["FirmCounts"];
             can: components["schemas"]["FirmCan"];
         };
+        FoundInvoice: {
+            irn: string;
+            /** @description active or cancelled */
+            status: string;
+            ack_no: string;
+            /** @description True when this GSTIN is the seller. */
+            sold: boolean;
+            kind: string;
+            number: string;
+            date: string;
+            party: string;
+            gstin: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            taxable_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            igst_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cgst_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            sgst_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cess_paise: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            total_paise: number;
+            /**
+             * Format: uuid
+             * @description The bill in the books with this number and party.
+             */
+            bill: string | null;
+            /** @description That bill is for the same total. */
+            agrees: boolean;
+        };
         FoundParties: {
             count: number;
             candidates: components["schemas"]["FoundParty"][];
@@ -6957,6 +8512,13 @@ export interface components {
         GodownRequest: {
             name: string;
         };
+        /**
+         * @description * `to_customer` - to_customer
+         *     * `from_customer` - from_customer
+         *     * `to_supplier` - to_supplier
+         * @enum {string}
+         */
+        GoingEnum: "to_customer" | "from_customer" | "to_supplier";
         Group: {
             group: string;
             label: string;
@@ -7119,6 +8681,44 @@ export interface components {
             b2cs: unknown;
             credit_notes_registered: unknown;
             credit_notes_unregistered: unknown;
+            /** @description `blocking` stops an upload; `warnings` are to read. */
+            checks: {
+                [key: string]: string[];
+            };
+            /** @description Inter-state sales whose state nothing records. */
+            needs_place_of_supply: {
+                [key: string]: unknown;
+            }[];
+            place_of_supply_rows: {
+                [key: string]: unknown;
+            }[];
+            place_of_supply_conflicts: string[];
+            /** @description The months the return holds: a quarter's three for a quarterly filer, else one. */
+            covers: string[];
+            quarterly: boolean;
+            /** @description Sales that name none of the client's GSTINs, to be put under one. */
+            unassigned_bills: {
+                [key: string]: unknown;
+            }[];
+            states: {
+                [key: string]: unknown;
+            }[];
+            /** @description Table 6A. */
+            exports: unknown;
+            /** @description The sales marked nil-rated, exempt or non-GST. */
+            nil_rated: unknown;
+            /** @description Table 8: by whether the sale left the state and whether the buyer is registered. */
+            nil_table: {
+                [key: string]: unknown;
+            }[];
+            /** @description Table 14. */
+            through_operators: {
+                [key: string]: unknown;
+            };
+            /** @description Table 15. */
+            as_operator: unknown;
+            /** @description How many sales without GST nobody has said the supply type of: they are in no table. */
+            readonly untold: number;
             exempt_nil_non_gst: unknown;
             hsn: unknown;
             hsn_bills_without_items: number;
@@ -7134,12 +8734,84 @@ export interface components {
              * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
              */
             taxable_in_3b_paise: number;
+            /** @description The GSTIN this working is for. */
+            registration: {
+                [key: string]: unknown;
+            } | null;
+            registrations: {
+                [key: string]: unknown;
+            }[];
+            /** @description Invoices and entries that name none of the client's GSTINs, so are in no return. */
+            unassigned: number;
         };
         Gstr1File: {
             /** @description The GSTR-1 as the GST offline tool reads it, as far as the books can fill it. */
             json: unknown;
             /** @description What a person must supply or check before filing. */
             missing: string[];
+        };
+        Gstr1Filing: {
+            /** @description The Tally return file that is sent instead of the books' return, if one is attached. */
+            file: components["schemas"]["ReturnFile"] | null;
+            /** @description Whether this server writes returns to the portal at all. */
+            enabled: boolean;
+            /** @description Blank before anything is sent; then UPLOADED, PROCEEDED, FILED; CLEARED after the portal's copy was thrown away. */
+            status: string;
+            /** Format: date-time */
+            uploaded_at: string | null;
+            /** Format: date-time */
+            filed_at: string | null;
+            ack_num: string;
+            /** @description A nil return: nothing to report. */
+            is_nil: boolean;
+            /** @description The books hold no sales for the period, so it can be filed as a nil return. */
+            nil_possible: boolean;
+            /** @description The books no longer match what was uploaded. */
+            books_changed: boolean;
+            /** @description `processed`, `pending` or `errors`, after a check. */
+            portal_state?: string;
+            errors?: string[];
+            /** @description A quarterly filer's first or second month: what is sent is an IFF, of sales to registered buyers only. */
+            is_iff: boolean;
+            /** @description What this return amends or adds of earlier periods: `what`, `month`, `how`. */
+            carried: {
+                [key: string]: unknown;
+            }[];
+            /** @description What could not be carried, and why. */
+            remarks: string[];
+            /** @description Portal against books. */
+            differences?: string[];
+            /** @description Tables 12 and 13 against the books. Does not stop filing. */
+            notes?: string[];
+            /** @description The portal's section totals. */
+            summary?: {
+                [key: string]: unknown;
+            }[];
+        };
+        Gstr1a: {
+            /** @description The GSTR-1 is filed and the GSTR-3B is not, so a GSTR-1A can still be filed. */
+            possible: boolean;
+            /** @description Why not. */
+            why: string;
+            /** @description What was decided for this period and the portal does not have yet. */
+            items: components["schemas"]["Gstr1aItem"][];
+            problems: string[];
+            /** @description The tables, in the GST portal's own shape. */
+            payload: {
+                [key: string]: unknown;
+            } | null;
+            /** @description What its GSTR-1A held when the period was last fetched. */
+            on_portal: components["schemas"]["Gstr1aTable"][];
+        };
+        Gstr1aItem: {
+            what: string;
+            month: string;
+            /** @description added, amended or brought to nothing */
+            how: string;
+        };
+        Gstr1aTable: {
+            table: string;
+            rows: number;
         };
         Gstr3b: {
             month: string;
@@ -7151,6 +8823,32 @@ export interface components {
              * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
              */
             zero_rated_paise: number;
+            /** @description IGST and cess on exports and SEZ sales made with payment of tax. */
+            zero_rated_tax: {
+                [key: string]: number;
+            };
+            /** @description Tax on advances and amendments of earlier months, already counted in the rows above. */
+            adjustments: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int64
+             * @description Sales on which the buyer pays the tax (reverse charge): in no row of table 3.1.
+             */
+            buyer_pays_paise: number;
+            /** @description 3.1.1(i): tax the client owes as an e-commerce operator. */
+            as_operator: {
+                [key: string]: number;
+            };
+            /**
+             * Format: int64
+             * @description 3.1.1(ii): sales on which an e-commerce operator pays the tax.
+             */
+            by_operator_paise: number;
+            /** @description 3.2: inter-state sales to unregistered buyers, by state. */
+            to_unregistered: {
+                [key: string]: unknown;
+            }[];
             /**
              * Format: int64
              * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
@@ -7201,6 +8899,14 @@ export interface components {
             carry_forward: {
                 [key: string]: number;
             };
+            /** @description Tax met from earlier months of the year that came below nothing, head by head. */
+            negative_used: {
+                [key: string]: number;
+            };
+            /** @description What this month and those before it came below nothing by, not yet used. */
+            negative_carried: {
+                [key: string]: number;
+            };
             /**
              * Format: int64
              * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
@@ -7217,7 +8923,22 @@ export interface components {
             entries: {
                 [key: string]: number | null;
             };
+            /** @description The GSTIN this working is for. */
+            registration: {
+                [key: string]: unknown;
+            } | null;
+            registrations: {
+                [key: string]: unknown;
+            }[];
+            /** @description Invoices and entries that name none of the client's GSTINs, so are in no return. */
+            unassigned: number;
         };
+        /**
+         * @description * `portal` - portal
+         *     * `tables` - tables
+         * @enum {string}
+         */
+        Gstr3bBasisEnum: "portal" | "tables";
         /** @description What no invoice holds, for one month. Amounts are whole paise, zero or more; an opening credit left out is carried forward. */
         Gstr3bEntriesRequest: {
             /**
@@ -7306,6 +9027,13 @@ export interface components {
              */
             opening_credit_cess_paise?: number | null;
         };
+        Gstr3bRow: {
+            code: string;
+            label: string;
+            books: components["schemas"]["SalesSide"];
+            gstr1: components["schemas"]["SalesSide"];
+            filed: components["schemas"]["SalesSide"] | null;
+        };
         HeadRequest: {
             /**
              * Format: uuid
@@ -7317,6 +9045,28 @@ export interface components {
              * @description The taxable value that goes to this ledger.
              */
             amount_paise: number;
+        };
+        Heads: {
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            igst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            sgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            cess: number;
         };
         /**
          * @description * `on_track` - on_track
@@ -7527,6 +9277,10 @@ export interface components {
              * @default true
              */
             book: boolean;
+        };
+        IrnRequest: {
+            /** @description The 64 characters printed on the e-invoice. */
+            irn: string;
         };
         /**
          * @description * `eligible` - eligible
@@ -7746,6 +9500,26 @@ export interface components {
          * @enum {string}
          */
         KindA27Enum: "PURCHASE" | "SALES";
+        /**
+         * @description * `accept` - Leave it as it is
+         *     * `amend` - Amend it in a later GSTR-1
+         *     * `add_later` - Add it in a later GSTR-1
+         *     * `correct_3b` - Put it right in a later GSTR-3B
+         *     * `fix_books` - Correct the books
+         *     * `note` - Note
+         * @enum {string}
+         */
+        KindAf8Enum: "accept" | "amend" | "add_later" | "correct_3b" | "fix_books" | "note";
+        /**
+         * @description * `accept` - Leave it as it is
+         *     * `amend` - Amend it in a later GSTR-1
+         *     * `add_later` - Add it in a later GSTR-1
+         *     * `correct_3b` - Put it right in a later GSTR-3B
+         *     * `fix_books` - Correct the books
+         *     * `note` - Note
+         * @enum {string}
+         */
+        KindsEnum: "accept" | "amend" | "add_later" | "correct_3b" | "fix_books" | "note";
         LayoutPreview: {
             /** @description The table's own header cells, if it has one. */
             header: string[];
@@ -7978,6 +9752,13 @@ export interface components {
             existing_ledger: string | null;
             existing_name: string | null;
             rows_sharing: number;
+        };
+        Link: {
+            /**
+             * Format: uri
+             * @description Good for a short while.
+             */
+            url: string;
         };
         /**
          * @description * `AI_POSTED` - AI_POSTED
@@ -8288,6 +10069,14 @@ export interface components {
             median_days_request_to_sign_off: number | null;
         };
         /**
+         * @description * `ROAD` - ROAD
+         *     * `RAIL` - RAIL
+         *     * `AIR` - AIR
+         *     * `SHIP` - SHIP
+         * @enum {string}
+         */
+        ModeFecEnum: "ROAD" | "RAIL" | "AIR" | "SHIP";
+        /**
          * @description * `waiting` - Waiting for the assistant
          *     * `claimed` - Being read by the assistant
          *     * `done` - The assistant suggested a ledger
@@ -8304,6 +10093,43 @@ export interface components {
          * @enum {string}
          */
         ModuleEnum: "bank" | "bookkeeping" | "reports" | "gst" | "documents";
+        /**
+         * @description * `fixed` - fixed
+         *     * `self_assessed` - self_assessed
+         * @enum {string}
+         */
+        MonthlyMethodMethodEnum: "fixed" | "self_assessed";
+        MonthlyMethodRequest: {
+            method: components["schemas"]["MonthlyMethodMethodEnum"];
+        };
+        MonthlyTax: {
+            month: string;
+            /** @description False for a monthly filer, and for the last month of a quarter. */
+            applies: boolean;
+            why: string;
+            /** Format: date */
+            due_on: string;
+            /** Format: date-time */
+            fetched_at: string | null;
+            /** @description fixed or self_assessed, once chosen. */
+            method: string;
+            remarks: string[];
+            /** @description The ledgers already cover the quarter's tax so far. */
+            nothing_needed: boolean;
+            cash_balance: components["schemas"]["Heads"] | null;
+            fixed: components["schemas"]["MonthlyWay"] | null;
+            self_assessed: components["schemas"]["MonthlyWay"] | null;
+            /** @description What reached the cash ledger in the month after. */
+            deposits: components["schemas"]["Deposit"][];
+        };
+        MonthlyWay: {
+            available: boolean;
+            /** @description How it is worked out, or why it is not available. */
+            why: string;
+            amounts: components["schemas"]["Heads"] | null;
+            /** @description What is left to deposit: after the month's deposits (fixed sum), or after the cash balance (self-assessed). */
+            still: components["schemas"]["Heads"] | null;
+        };
         /**
          * @description * `MICRO` - Micro
          *     * `SMALL` - Small
@@ -8396,6 +10222,57 @@ export interface components {
                 [key: string]: string;
             };
             severity: components["schemas"]["SeverityEnum"];
+        };
+        NicLoginRequest: {
+            service: components["schemas"]["ServiceEnum"];
+            username: string;
+            /** @description Kept encrypted and never shown again. */
+            password: string;
+        };
+        NicState: {
+            /** @description Whether this server makes e-invoices and e-way bills at all. */
+            enabled: boolean;
+            /** @description `EINVOICE` and `EWAYBILL`: whether a login is kept. */
+            logins: {
+                [key: string]: boolean;
+            };
+        };
+        NineC: {
+            period: string;
+            rows: components["schemas"]["SheetRow"][];
+            typed: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** @description Up to three for each of tables 6, 8, 10, 13 and 15. */
+            reasons: {
+                [key: string]: string[];
+            };
+            /** @description What is still to be done. It does not stop the Excel. */
+            problems: string[];
+            remarks: string[];
+            gstr9_filed: boolean;
+            /** Format: date-time */
+            filed_at: string | null;
+            ack_num: string;
+        };
+        NineCFiguresRequest: {
+            /** @description `{row key: {column: paise}}`. Replaces everything typed before. */
+            rows: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            reasons?: {
+                [key: string]: string[];
+            };
+        };
+        NineCFiledRequest: {
+            /** @description The portal's 15-character acknowledgement number. */
+            ack_num: string;
+            /** Format: date */
+            filed_on: string;
         };
         Note: {
             number: number;
@@ -9317,6 +11194,10 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["VoucherClass"][];
         };
+        PanRequest: {
+            /** @description The authorised signatory's PAN. Not stored. */
+            pan: string;
+        };
         /**
          * @description * `Payment` - Payment
          *     * `Receipt` - Receipt
@@ -9735,6 +11616,15 @@ export interface components {
             /** Format: decimal */
             gst_rate?: string | null;
         };
+        PayRequest: {
+            /**
+             * @description Work the payment out with a hundredth of the tax in cash.
+             * @default false
+             */
+            rule_86b: boolean;
+            /** @description `to_pay.approve` from the last check: the split the person saw. */
+            approve: string;
+        };
         Payable: {
             /** Format: uuid */
             party: string;
@@ -9748,6 +11638,22 @@ export interface components {
             /** @description Whether the party has the bank details a payment needs. */
             ready: boolean;
             account_last4: string;
+        };
+        Payment: {
+            /** @description Send this back to pay exactly this split. */
+            approve?: string;
+            due?: components["schemas"]["CashUse"][];
+            credit?: components["schemas"]["CreditUse"][];
+            cash?: components["schemas"]["CashUse"][];
+            /** @description Below nothing this period: it goes to the portal's negative liability statement, against the same tax later. */
+            carried?: components["schemas"]["CashUse"][];
+            /** @description Met from an earlier return's negative liability. */
+            from_earlier?: components["schemas"]["CashUse"][];
+            credit_available?: components["schemas"]["Split"][];
+            /** @description What must be deposited on the portal first. */
+            short?: components["schemas"]["Short"][];
+            rule_86b?: boolean;
+            rule_86b_may_apply?: boolean;
         };
         /** @description Read: the last four digits only. Write: the whole account number, which is stored encrypted and never returned. */
         PaymentDetails: {
@@ -9875,6 +11781,9 @@ export interface components {
              */
             received_paise: number;
         };
+        PdfRequest: {
+            which: components["schemas"]["WhichEnum"];
+        };
         PeopleWork: {
             period: components["schemas"]["MetricsPeriod"];
             /** @description False when more than 60 clients have someone on them: the per-client detail behind `overdue` is not worked out then, so it shows 0. */
@@ -9886,6 +11795,60 @@ export interface components {
             to: string;
             /** Format: date */
             from: string;
+        };
+        PeriodTax: {
+            month: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            igst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            cgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            sgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            cess: number;
+        };
+        PeriodTaxRequest: {
+            month: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            igst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            cgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            sgst: number;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             * @default 0
+             */
+            cess: number;
         };
         /**
          * @description A member of the firm, as named beside a client or in a list.
@@ -9968,6 +11931,53 @@ export interface components {
          * @enum {string}
          */
         PipelineTierEnum: "UNKNOWN" | "TEXT_LAYER" | "OCR" | "VISION" | "MANUAL";
+        /**
+         * @description * `01` - Jammu and Kashmir
+         *     * `02` - Himachal Pradesh
+         *     * `03` - Punjab
+         *     * `04` - Chandigarh
+         *     * `05` - Uttarakhand
+         *     * `06` - Haryana
+         *     * `07` - Delhi
+         *     * `08` - Rajasthan
+         *     * `09` - Uttar Pradesh
+         *     * `10` - Bihar
+         *     * `11` - Sikkim
+         *     * `12` - Arunachal Pradesh
+         *     * `13` - Nagaland
+         *     * `14` - Manipur
+         *     * `15` - Mizoram
+         *     * `16` - Tripura
+         *     * `17` - Meghalaya
+         *     * `18` - Assam
+         *     * `19` - West Bengal
+         *     * `20` - Jharkhand
+         *     * `21` - Odisha
+         *     * `22` - Chhattisgarh
+         *     * `23` - Madhya Pradesh
+         *     * `24` - Gujarat
+         *     * `26` - Dadra and Nagar Haveli and Daman and Diu
+         *     * `27` - Maharashtra
+         *     * `29` - Karnataka
+         *     * `30` - Goa
+         *     * `31` - Lakshadweep
+         *     * `32` - Kerala
+         *     * `33` - Tamil Nadu
+         *     * `34` - Puducherry
+         *     * `35` - Andaman and Nicobar Islands
+         *     * `36` - Telangana
+         *     * `37` - Andhra Pradesh
+         *     * `38` - Ladakh
+         *     * `97` - Other Territory
+         * @enum {string}
+         */
+        PlaceOfSupplyEnum: "01" | "02" | "03" | "04" | "05" | "06" | "07" | 8 | 9 | "10" | "11" | "12" | "13" | "14" | "15" | "16" | "17" | "18" | "19" | "20" | "21" | "22" | "23" | "24" | "26" | "27" | "29" | "30" | "31" | "32" | "33" | "34" | "35" | "36" | "37" | "38" | "97";
+        PlaceOfSupplyRequest: {
+            /** Format: uuid */
+            bill: string;
+            /** @description The two-digit GST state code. */
+            place_of_supply: string;
+        };
         PlacementMemory: {
             kind: components["schemas"]["PlacementMemoryKindEnum"];
             /** @description A few words for a chip: where the placement came from. */
@@ -10004,6 +12014,53 @@ export interface components {
         PortalOtpRequestRequest: {
             /** @description The username the taxpayer uses on the GST portal (never the password). */
             username: string;
+        };
+        PortalReturn: {
+            form: string;
+            period: string;
+            /** @description Whether this server sends this return to the portal at all. */
+            enabled: boolean;
+            /** @description Blank, then SAVED, PAID (GSTR-3B) or PROCEEDED (GSTR-9), FILED. */
+            status: string;
+            is_nil: boolean;
+            nil_possible: boolean;
+            rows: components["schemas"]["SheetRow"][];
+            /** @description What a person has typed, as it is sent back: `{row key: {column: paise}}`. */
+            typed: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** @description What stops a save. */
+            problems: string[];
+            remarks: string[];
+            /** @description The figures are not those that were saved on the portal. */
+            books_changed: boolean;
+            /**
+             * Format: date-time
+             * @description GSTR-9: when the portal's figures were brought.
+             */
+            fetched_at: string | null;
+            /** Format: date-time */
+            saved_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @description What was paid. */
+            payment: components["schemas"]["Payment"] | null;
+            /** Format: date-time */
+            filed_at: string | null;
+            ack_num: string;
+            /** @description After a check: `processed`, `pending` or `errors`. */
+            portal_state?: string;
+            errors?: string[];
+            differences?: string[];
+            /** @description Where the portal worked out something else. Does not stop filing here. */
+            warnings?: string[];
+            /** @description The tax is paid and which periods it belongs to is still to be confirmed (from February 2026). */
+            breakup_needed?: boolean;
+            breakup?: components["schemas"]["Breakup"] | null;
+            to_pay?: components["schemas"]["Payment"] | null;
+            nothing_to_pay?: boolean;
         };
         PortalVerifyRequest: {
             /** @description The username the taxpayer uses on the GST portal (never the password). */
@@ -10436,6 +12493,11 @@ export interface components {
              */
             filing_frequency: components["schemas"]["FilingFrequencyEnum"];
         };
+        RegistrationRef: {
+            /** Format: uuid */
+            id: string;
+            gstin: string;
+        };
         RegistrationRequest: {
             gstin: string;
             /** @default regular */
@@ -10753,6 +12815,19 @@ export interface components {
             deducted_paise: number;
             voucher: string;
         };
+        ReturnFile: {
+            filename: string;
+            /** Format: date-time */
+            added_at: string;
+            /** @description Invoices, notes and rate-wise totals in it. */
+            sales: number;
+            /** @description The books hold no sales for the period, so there was nothing to compare. */
+            books_empty: boolean;
+            /** @description Where the file and the books disagree. Does not stop an upload. */
+            differences: string[];
+            /** @description Tables the books cannot fill, such as exports. */
+            extra_tables: string[];
+        };
         /**
          * @description * `HIGH` - High confidence -- bulk approvable
          *     * `ADVISED` - Review advised
@@ -11050,6 +13125,171 @@ export interface components {
              */
             tds_paise: number;
         };
+        SalesDecideRequest: {
+            line: string;
+            kind: components["schemas"]["KindAf8Enum"];
+            /** @default  */
+            note: string;
+        };
+        SalesDecision: {
+            kind: components["schemas"]["KindAf8Enum"];
+            note: string;
+            /** Format: date-time */
+            at: string;
+        };
+        SalesLine: {
+            id: string;
+            /**
+             * @description In a `gstr3b` line, `ours` is what the GSTR-1 comes to and `portal` the GSTR-3B as filed.
+             *
+             *     * `document` - document
+             *     * `total` - total
+             *     * `gstr3b` - gstr3b
+             *     * `info` - info
+             */
+            group: components["schemas"]["SalesLineGroupEnum"];
+            what: string;
+            party: string;
+            status: components["schemas"]["SalesLineStatusEnum"];
+            ours: components["schemas"]["SalesSide"] | null;
+            portal: components["schemas"]["SalesSide"] | null;
+            differences: string[];
+            cause: string;
+            action: string;
+            /** @description The decisions that apply. */
+            kinds: components["schemas"]["KindsEnum"][];
+            decision: components["schemas"]["SalesDecision"] | null;
+            /** @description It was decided before, but the figures have changed since. */
+            decision_stale: boolean;
+            remark: string;
+            /**
+             * @description The sale's e-invoice stands.
+             * @default false
+             */
+            einvoice: boolean;
+            needs_decision: boolean;
+        };
+        /**
+         * @description * `document` - document
+         *     * `total` - total
+         *     * `gstr3b` - gstr3b
+         *     * `info` - info
+         * @enum {string}
+         */
+        SalesLineGroupEnum: "document" | "total" | "gstr3b" | "info";
+        /**
+         * @description * `matched` - matched
+         *     * `differs` - differs
+         *     * `buyer_differs` - buyer_differs
+         *     * `number_differs` - number_differs
+         *     * `books_only` - books_only
+         *     * `portal_only` - portal_only
+         *     * `other_period` - other_period
+         *     * `amended_later` - amended_later
+         * @enum {string}
+         */
+        SalesLineStatusEnum: "matched" | "differs" | "buyer_differs" | "number_differs" | "books_only" | "portal_only" | "other_period" | "amended_later";
+        SalesPeriod: {
+            ours: components["schemas"]["SalesTotal"];
+            gstr1: components["schemas"]["SalesTotal"] | null;
+            /** @description What the GSTR-1 comes to in GSTR-3B table 3.1. */
+            gstr1_for_3b: components["schemas"]["SalesTotal"] | null;
+            /** @description Table 3.1 as filed; null until it is. */
+            gstr3b: components["schemas"]["SalesTotal"] | null;
+            month: string;
+            covers: string[];
+            fetched: boolean;
+            /** Format: date-time */
+            fetched_at: string | null;
+            source: components["schemas"]["Source3d9Enum"];
+            status: string;
+            undecided: number;
+            gstr1_filed: boolean;
+            gstr3b_filed: boolean;
+            gstr3b_unread: boolean;
+            changed_since_sign_off: boolean;
+        };
+        SalesRecon: {
+            month: string;
+            registration: components["schemas"]["RegistrationRef"];
+            /** @description False until the returns are fetched; then nothing below is present. */
+            fetched: boolean;
+            /**
+             * @description `file` when a Tally return file is attached to the period.
+             *
+             *     * `books` - books
+             *     * `file` - file
+             */
+            source?: components["schemas"]["Source3d9Enum"];
+            covers?: string[];
+            filed?: components["schemas"]["Filed"] | null;
+            filed_3b?: components["schemas"]["Filed"] | null;
+            /** @description The portal would not give the GSTR-3B; the remarks say why. */
+            gstr3b_unread?: boolean;
+            iff?: string[];
+            /** Format: date-time */
+            fetched_at?: string;
+            status?: components["schemas"]["SalesReconStatusEnum"];
+            /** Format: date-time */
+            signed_off_at?: string | null;
+            changed_since_sign_off?: boolean;
+            undecided?: number;
+            counts?: {
+                [key: string]: number;
+            };
+            totals?: components["schemas"]["SalesTotals"];
+            lines?: components["schemas"]["SalesLine"][];
+            gstr3b?: components["schemas"]["Gstr3bRow"][];
+            /**
+             * @description Whether the GSTR-1's side of the GSTR-3B is the portal's own working or the tables added up.
+             *
+             *     * `portal` - portal
+             *     * `tables` - tables
+             */
+            gstr3b_basis?: components["schemas"]["Gstr3bBasisEnum"];
+            remarks?: string[];
+        };
+        /**
+         * @description * `draft` - draft
+         *     * `signed_off` - signed_off
+         * @enum {string}
+         */
+        SalesReconStatusEnum: "draft" | "signed_off";
+        /** @description One side's figures, in paise; a credit note is negative. */
+        SalesSide: {
+            taxable: number;
+            igst: number;
+            cgst: number;
+            sgst: number;
+            cess: number;
+            number?: string;
+            /** Format: date */
+            date?: string | null;
+            gstin?: string;
+            /** @description State of supply, as a two-digit code. */
+            pos?: string;
+            /** @description The portal's supply type: R, SEWP, SEWOP, DE, EXP. */
+            supply?: string;
+            /** @description For documents issued, in place of amounts. */
+            count?: number;
+        };
+        SalesTotal: {
+            taxable: number;
+            tax: number;
+        };
+        SalesTotals: {
+            ours: components["schemas"]["SalesTotal"];
+            gstr1: components["schemas"]["SalesTotal"] | null;
+            /** @description What the GSTR-1 comes to in GSTR-3B table 3.1. */
+            gstr1_for_3b: components["schemas"]["SalesTotal"] | null;
+            /** @description Table 3.1 as filed; null until it is. */
+            gstr3b: components["schemas"]["SalesTotal"] | null;
+        };
+        SalesYear: {
+            start: number;
+            registration: components["schemas"]["RegistrationRef"];
+            periods: components["schemas"]["SalesPeriod"][];
+        };
         SameRecord: {
             /** Format: uuid */
             id: string;
@@ -11119,6 +13359,12 @@ export interface components {
          * @enum {string}
          */
         SectionEnum: "B2B" | "CDN" | "DN" | "IMPG" | "ISD";
+        /**
+         * @description * `EINVOICE` - e-Invoice
+         *     * `EWAYBILL` - e-Way bill
+         * @enum {string}
+         */
+        ServiceEnum: "EINVOICE" | "EWAYBILL";
         /** @description Settle the unallocated part of an entry that is already posted. */
         SettleEntryRequest: {
             allocations?: components["schemas"]["SettlementAllocationRequest"][];
@@ -11180,6 +13426,27 @@ export interface components {
          * @enum {string}
          */
         SeverityEnum: "critical" | "high" | "medium";
+        SheetRow: {
+            key: string;
+            /** @description The return's own number for the row, such as 3.1(a). */
+            table: string;
+            label: string;
+            /** @description By the portal's column names: `txval`, `iamt`, `camt`, `samt`, `csamt`, and others where a row has them. */
+            values: {
+                [key: string]: number;
+            };
+            /** @description The columns a person may type. */
+            editable: string[];
+        };
+        Short: {
+            head: string;
+            kind: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            short_paise: number;
+        };
         SignOffRequest: {
             /**
              * Format: date
@@ -11221,6 +13488,20 @@ export interface components {
             next_seal_date: string | null;
         };
         /**
+         * @description * `books` - books
+         *     * `file` - file
+         * @enum {string}
+         */
+        Source3d9Enum: "books" | "file";
+        Split: {
+            head: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            paise: number;
+        };
+        /**
          * @description * `no_statements` - no_statements
          *     * `needs_ledger` - needs_ledger
          *     * `ready_to_post` - ready_to_post
@@ -11230,6 +13511,47 @@ export interface components {
          * @enum {string}
          */
         StageEnum: "no_statements" | "needs_ledger" | "ready_to_post" | "in_review" | "ready_for_review" | "signed_off";
+        /**
+         * @description * `01` - Jammu and Kashmir
+         *     * `02` - Himachal Pradesh
+         *     * `03` - Punjab
+         *     * `04` - Chandigarh
+         *     * `05` - Uttarakhand
+         *     * `06` - Haryana
+         *     * `07` - Delhi
+         *     * `08` - Rajasthan
+         *     * `09` - Uttar Pradesh
+         *     * `10` - Bihar
+         *     * `11` - Sikkim
+         *     * `12` - Arunachal Pradesh
+         *     * `13` - Nagaland
+         *     * `14` - Manipur
+         *     * `15` - Mizoram
+         *     * `16` - Tripura
+         *     * `17` - Meghalaya
+         *     * `18` - Assam
+         *     * `19` - West Bengal
+         *     * `20` - Jharkhand
+         *     * `21` - Odisha
+         *     * `22` - Chhattisgarh
+         *     * `23` - Madhya Pradesh
+         *     * `24` - Gujarat
+         *     * `26` - Dadra and Nagar Haveli and Daman and Diu
+         *     * `27` - Maharashtra
+         *     * `29` - Karnataka
+         *     * `30` - Goa
+         *     * `31` - Lakshadweep
+         *     * `32` - Kerala
+         *     * `33` - Tamil Nadu
+         *     * `34` - Puducherry
+         *     * `35` - Andaman and Nicobar Islands
+         *     * `36` - Telangana
+         *     * `37` - Andhra Pradesh
+         *     * `38` - Ladakh
+         *     * `97` - Other Territory
+         * @enum {string}
+         */
+        StateF9eEnum: "01" | "02" | "03" | "04" | "05" | "06" | "07" | 8 | 9 | "10" | "11" | "12" | "13" | "14" | "15" | "16" | "17" | "18" | "19" | "20" | "21" | "22" | "23" | "24" | "26" | "27" | "29" | "30" | "31" | "32" | "33" | "34" | "35" | "36" | "37" | "38" | "97";
         /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
         Statement: {
             /** Format: uuid */
@@ -11748,6 +14070,48 @@ export interface components {
          * @enum {string}
          */
         SuggestedRoleEnum: "VENDOR" | "CUSTOMER" | "BOTH" | "OTHER";
+        /**
+         * @description * `` - Ordinary sale
+         *     * `EXPORT_PAID` - Export, IGST paid
+         *     * `EXPORT_UNPAID` - Export without tax (bond or LUT)
+         *     * `SEZ_PAID` - To an SEZ, IGST paid
+         *     * `SEZ_UNPAID` - To an SEZ without tax (bond or LUT)
+         *     * `DEEMED_EXPORT` - Deemed export
+         *     * `REVERSE_CHARGE` - Tax paid by the buyer (reverse charge)
+         *     * `NIL_RATED` - Nil-rated
+         *     * `EXEMPT` - Exempt
+         *     * `NON_GST` - Non-GST
+         * @enum {string}
+         */
+        SupplyTypeEnum: "EXPORT_PAID" | "EXPORT_UNPAID" | "SEZ_PAID" | "SEZ_UNPAID" | "DEEMED_EXPORT" | "REVERSE_CHARGE" | "NIL_RATED" | "EXEMPT" | "NON_GST";
+        /** @description What these bills are, for the returns. Only what is sent is changed. */
+        SupplyTypeRequest: {
+            bills: string[];
+            supply_type?: components["schemas"]["SupplyTypeEnum"] | components["schemas"]["BlankEnum"];
+            is_debit_note?: boolean;
+            /** Format: decimal */
+            buyer_rate?: string | null;
+            shipping_bill_no?: string;
+            /** Format: date */
+            shipping_bill_date?: string | null;
+            port_code?: string;
+            ecommerce?: components["schemas"]["EcommerceEnum"] | components["schemas"]["BlankEnum"];
+            ecommerce_gstin?: string;
+        };
+        SupplyTypeRows: {
+            rows: {
+                [key: string]: unknown;
+            }[];
+            /** @description How many there are; `rows` holds at most 200. */
+            total: number;
+            untold: number;
+            supply_types: {
+                [key: string]: unknown;
+            }[];
+            ecommerce_roles: {
+                [key: string]: unknown;
+            }[];
+        };
         TagAllocationRequest: {
             /** Format: uuid */
             cost_centre: string;
@@ -12714,6 +15078,9 @@ export interface components {
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly amount_display: string | null;
         };
+        TransporterRequest: {
+            transporter_id: string;
+        };
         /**
          * @description One complete accounting decision: where it goes, who it was with, and its tax.
          *
@@ -12809,6 +15176,89 @@ export interface components {
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly total_credit_display: string | null;
         };
+        TripBill: {
+            ewb_no: string;
+            reference: string;
+            from_name: string;
+            to_name: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            total_paise: number;
+            /** Format: date-time */
+            valid_until: string | null;
+            active: boolean;
+        };
+        /**
+         * @description * `1` - Breakdown
+         *     * `2` - Transshipment
+         *     * `3` - Other
+         * @enum {string}
+         */
+        TripChangeReasonEnum: "1" | "2" | "3";
+        TripChangeRequest: {
+            remark: string;
+            /** @default ROAD */
+            mode: components["schemas"]["ModeFecEnum"];
+            /** @default  */
+            vehicle_no: string;
+            /** @default R */
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** @default  */
+            transport_doc_no: string;
+            /** Format: date */
+            transport_doc_date?: string | null;
+            /** @description Where the goods are now. */
+            place: string;
+            state: components["schemas"]["StateF9eEnum"];
+            reason: components["schemas"]["TripChangeReasonEnum"];
+        };
+        TripFound: {
+            number: string;
+            /** @description active or cancelled */
+            status: string;
+            vehicle_no: string;
+            place: string;
+            bills: components["schemas"]["TripBill"][];
+        };
+        TripMade: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: date-time */
+            made_at: string;
+            eways: string[];
+            vehicle_no: string;
+            place: string;
+            /** @description The number made in place of this one, when the goods changed vehicle. */
+            replaced_by: string;
+        };
+        TripNumberRequest: {
+            number: string;
+        };
+        TripRequest: {
+            /** @default ROAD */
+            mode: components["schemas"]["ModeFecEnum"];
+            /** @default  */
+            vehicle_no: string;
+            /** @default R */
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** @default  */
+            transport_doc_no: string;
+            /** Format: date */
+            transport_doc_date?: string | null;
+            /** @description Where the goods are now. */
+            place: string;
+            state: components["schemas"]["StateF9eEnum"];
+            /** @description The e-way bills' 12-digit numbers. */
+            eways: string[];
+        };
+        TripSheets: {
+            /** @description E-way bills made here that are in force. */
+            can_go: components["schemas"]["CanGo"][];
+            made: components["schemas"]["TripMade"][];
+        };
         /**
          * @description * `bill` - bill
          *     * `entry` - entry
@@ -12868,6 +15318,37 @@ export interface components {
              */
             variance_paise: number;
         };
+        /**
+         * @description * `1` - Breakdown
+         *     * `2` - Transshipment
+         *     * `3` - Other
+         *     * `4` - First time
+         * @enum {string}
+         */
+        VehicleReasonEnum: "1" | "2" | "3" | "4";
+        VehicleRequest: {
+            remark: string;
+            /** @default ROAD */
+            mode: components["schemas"]["ModeFecEnum"];
+            /** @default  */
+            vehicle_no: string;
+            /** @default R */
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** @default  */
+            transport_doc_no: string;
+            /** Format: date */
+            transport_doc_date?: string | null;
+            /** @description Where the goods are now. */
+            place: string;
+            state: components["schemas"]["StateF9eEnum"];
+            reason: components["schemas"]["VehicleReasonEnum"];
+        };
+        /**
+         * @description * `R` - R
+         *     * `O` - O
+         * @enum {string}
+         */
+        VehicleTypeEnum: "R" | "O";
         /** @description A preset for a sales or purchase voucher: the head ledger and GST rate it fills in. Nothing posts differently. */
         VoucherClass: {
             /** Format: uuid */
@@ -12916,6 +15397,12 @@ export interface components {
             /** @default VENDOR */
             role: components["schemas"]["Role2a3Enum"];
         };
+        /**
+         * @description * `einvoice` - einvoice
+         *     * `eway` - eway
+         * @enum {string}
+         */
+        WhichEnum: "einvoice" | "eway";
         WithdrawRequest: {
             item_key: string;
         };
@@ -13971,6 +16458,586 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillDetail"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_eway_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EDocumentDetailsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EDocumentDetailsRequest"];
+                "multipart/form-data": components["schemas"]["EDocumentDetailsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_eway_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelEwayRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CancelEwayRequest"];
+                "multipart/form-data": components["schemas"]["CancelEwayRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_eway_extend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtendRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExtendRequest"];
+                "multipart/form-data": components["schemas"]["ExtendRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_eway_transporter_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransporterRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TransporterRequest"];
+                "multipart/form-data": components["schemas"]["TransporterRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_eway_vehicle_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["VehicleRequest"];
+                "multipart/form-data": components["schemas"]["VehicleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_irn_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EDocumentDetailsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["EDocumentDetailsRequest"];
+                "multipart/form-data": components["schemas"]["EDocumentDetailsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_irn_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelIrnRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CancelIrnRequest"];
+                "multipart/form-data": components["schemas"]["CancelIrnRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_pdf_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PdfRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PdfRequest"];
+                "multipart/form-data": components["schemas"]["PdfRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Link"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_bills_e_document_refresh_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EDocumentState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
                 };
             };
         };
@@ -15665,6 +18732,1617 @@ export interface operations {
             };
         };
     };
+    clients_gst_registrations_advances_list: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM */
+                month: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advances"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_advances_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceInRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdvanceInRequest"];
+                "multipart/form-data": components["schemas"]["AdvanceInRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advances"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_advances_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                advance_id: string;
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advances"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_consolidated_eways_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSheets"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_consolidated_eways_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TripRequest"];
+                "multipart/form-data": components["schemas"]["TripRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSheets"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_consolidated_eways_vehicle_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripChangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TripChangeRequest"];
+                "multipart/form-data": components["schemas"]["TripChangeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSheets"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_consolidated_eways_look_up_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripNumberRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TripNumberRequest"];
+                "multipart/form-data": components["schemas"]["TripNumberRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripFound"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_e_invoice_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IrnRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IrnRequest"];
+                "multipart/form-data": components["schemas"]["IrnRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundInvoice"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_e_invoicing_applies_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applies"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_check_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_clear_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_evc_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PanRequest"];
+                "multipart/form-data": components["schemas"]["PanRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_file_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileGstr1Request"];
+                "application/x-www-form-urlencoded": components["schemas"]["FileGstr1Request"];
+                "multipart/form-data": components["schemas"]["FileGstr1Request"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_nil_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_proceed_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_source_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AttachFileRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_source_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr1_upload_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1Filing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr9c_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                /** @description A year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NineC"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr9c_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                /** @description A year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NineCFiguresRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NineCFiguresRequest"];
+                "multipart/form-data": components["schemas"]["NineCFiguresRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NineC"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr9c_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                /** @description A year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    clients_gst_registrations_gstr9c_filed_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                /** @description A year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NineCFiledRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NineCFiledRequest"];
+                "multipart/form-data": components["schemas"]["NineCFiledRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NineC"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_monthly_tax_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyTax"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_monthly_tax_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthlyMethodRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MonthlyMethodRequest"];
+                "multipart/form-data": components["schemas"]["MonthlyMethodRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyTax"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_monthly_tax_fetch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyTax"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_nic_logins_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicState"][];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_nic_logins_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NicLoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NicLoginRequest"];
+                "multipart/form-data": components["schemas"]["NicLoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_nic_logins_destroy: {
+        parameters: {
+            query: {
+                /**
+                 * @description * `EINVOICE` - e-Invoice
+                 *     * `EWAYBILL` - e-Way bill
+                 */
+                service: "EINVOICE" | "EWAYBILL";
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
     clients_gst_registrations_portal_destroy: {
         parameters: {
             query?: never;
@@ -15817,6 +20495,1053 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FiguresRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FiguresRequest"];
+                "multipart/form-data": components["schemas"]["FiguresRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_breakup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakupRowsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BreakupRowsRequest"];
+                "multipart/form-data": components["schemas"]["BreakupRowsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_check_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CheckRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CheckRequest"];
+                "multipart/form-data": components["schemas"]["CheckRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_evc_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PanRequest"];
+                "multipart/form-data": components["schemas"]["PanRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_fetch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_file_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileReturnRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["FileReturnRequest"];
+                "multipart/form-data": components["schemas"]["FileReturnRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_nil_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_pay_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PayRequest"];
+                "multipart/form-data": components["schemas"]["PayRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_proceed_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_returns_save_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                form: "gstr3b" | "gstr9";
+                id: string;
+                /** @description GSTR-3B: YYYY-MM. GSTR-9: a year such as 2024-25. */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalReturn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    gst_sales_recon_year: {
+        parameters: {
+            query: {
+                /** @description The year the financial year begins in: 2025 for 2025-26. */
+                fy: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesYear"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRecon"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_decisions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesDecideRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SalesDecideRequest"];
+                "multipart/form-data": components["schemas"]["SalesDecideRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRecon"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_export_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_fetch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRecon"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_gstr1a_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1a"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    clients_gst_registrations_sales_recon_sign_off_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesRecon"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GstError"];
+                };
+            };
+        };
+    };
+    gst_sales_recon_year_export: {
+        parameters: {
+            query: {
+                /** @description The year the financial year begins in: 2025 for 2025-26. */
+                fy: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
         };
@@ -17628,6 +23353,32 @@ export interface operations {
             };
         };
     };
+    clients_reports_bills_gstin_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillsGstinRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BillsGstinRequest"];
+                "multipart/form-data": components["schemas"]["BillsGstinRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     clients_reports_client_export_retrieve: {
         parameters: {
             query?: never;
@@ -17798,6 +23549,8 @@ export interface operations {
             query: {
                 /** @description YYYY-MM */
                 month: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
             };
             header?: never;
             path: {
@@ -17822,6 +23575,8 @@ export interface operations {
             query: {
                 /** @description YYYY-MM */
                 month: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
             };
             header?: never;
             path: {
@@ -17841,11 +23596,99 @@ export interface operations {
             };
         };
     };
+    clients_reports_gstr1_place_of_supply_update: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM */
+                month: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOfSupplyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PlaceOfSupplyRequest"];
+                "multipart/form-data": components["schemas"]["PlaceOfSupplyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gstr1"];
+                };
+            };
+        };
+    };
+    clients_reports_gstr1_supply_types_retrieve: {
+        parameters: {
+            query: {
+                /** @description YYYY-MM */
+                month: string;
+                q?: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
+                show?: "all" | "special" | "untold";
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyTypeRows"];
+                };
+            };
+        };
+    };
+    clients_reports_gstr1_supply_types_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplyTypeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SupplyTypeRequest"];
+                "multipart/form-data": components["schemas"]["SupplyTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     clients_reports_gstr3b_retrieve: {
         parameters: {
             query: {
                 /** @description YYYY-MM */
                 month: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
             };
             header?: never;
             path: {
@@ -17870,6 +23713,8 @@ export interface operations {
             query: {
                 /** @description YYYY-MM */
                 month: string;
+                /** @description Which GSTIN, when the client has several; the first registration otherwise. */
+                registration?: string;
             };
             header?: never;
             path: {

@@ -8,6 +8,7 @@ import { ClientGst } from './ClientGst'
 
 const remove = vi.fn()
 const can = vi.fn()
+vi.mock('./EInvoicing', () => ({ EInvoicing: () => null }))
 vi.mock('@/api/client', async (orig) => ({ ...(await orig<object>()), raw: { delete: (...a: unknown[]) => remove(...a), get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/session/session', () => ({ useSession: () => ({ can: (p: string) => can(p) }) }))
 vi.mock('@/lib/title', () => ({ usePageTitle: () => {} }))

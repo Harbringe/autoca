@@ -317,3 +317,266 @@ class GstinCheck(UUIDModel, FirmScopedModel, GstinMixin):
         import json
 
         self.details_enc = encrypt_for_firm(json.dumps(details), self.firm_id, CRYPTO_PURPOSE)
+
+
+class FilingStatus(models.TextChoices):
+    UPLOADED = "UPLOADED", "Uploaded to the portal"
+    PROCEEDED = "PROCEEDED", "Summary made, ready to file"
+    FILED = "FILED", "Filed"
+    CLEARED = "CLEARED", "Cleared on the portal, to upload afresh"
+
+
+class GstReturnFiling(UUIDModel, FirmScopedModel):
+    """How far one GSTIN's GSTR-1 for one month has got on the portal, and who took each step.
+
+    A quarterly filer's is kept under the quarter's last month, the period the portal files it for.
+
+    ``payload_hash`` is of what was uploaded: if the books have moved since, it no longer matches and the return is not filed on.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_return_filings")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="filings")
+    period_start = models.DateField()
+    status = models.CharField(max_length=12, choices=FilingStatus.choices)
+    payload_hash = models.CharField(max_length=64)
+    upload_reference = models.CharField(max_length=80, blank=True, default="")
+    proceed_reference = models.CharField(max_length=80, blank=True, default="")
+    #: A return with nothing to report: the portal is told so, and nothing is uploaded.
+    is_nil = models.BooleanField(default=False, db_default=False)
+    #: Blank when the return was filed somewhere else and only found filed.
+    uploaded_at = models.DateTimeField(null=True, blank=True)
+    uploaded_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    ack_num = models.CharField(max_length=40, blank=True, default="")
+    filed_at = models.DateTimeField(null=True, blank=True)
+    filed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    #: What was uploaded, encrypted: a later return needs it, to leave out what an IFF already sent and not to amend a sale twice.
+    sent_enc = models.BinaryField(null=True, blank=True)
+    #: What amendments and late additions in this return change in the GSTR-3B of its period: ``{row: {amount: paise}}``.
+    effect = models.JSONField(default=dict, db_default={}, blank=True)
+
+    class Meta:
+        db_table = "gst_return_filing"
+        ordering = ["-period_start"]
+        constraints = [models.UniqueConstraint(fields=["registration", "period_start"], name="uniq_gstr1_filing_per_month")]
+
+
+class GstReturnFile(UUIDModel, FirmScopedModel):
+    """A GSTR-1 made in Tally, to be sent for one GSTIN's period instead of the books' own. Removing it goes back to the books."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_return_files")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="return_files")
+    period_start = models.DateField()
+    filename = models.CharField(max_length=200)
+    #: The return as it will be sent, encrypted: it names every buyer.
+    payload_enc = models.BinaryField()
+    added_at = models.DateTimeField()
+    added_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "gst_return_file"
+        constraints = [models.UniqueConstraint(fields=["registration", "period_start"], name="uniq_gstr1_file_per_period")]
+
+
+class AdvanceKind(models.TextChoices):
+    RECEIVED = "RECEIVED", "Advance received"
+    ADJUSTED = "ADJUSTED", "Advance set against an invoice"
+
+
+class GstAdvance(UUIDModel, FirmScopedModel):
+    """Tax on an advance, for tables 11A and 11B of the GSTR-1: received before its invoice, or set against one now made.
+
+    A person enters it. The books hold the receipt, but not its rate, or whether it is for services (an advance for goods carries no tax:
+    notification 66/2017-Central Tax). With ``corrects`` it replaces what an earlier period's return said for that state and rate.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_advances")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="advances")
+    #: The first day of the month it belongs to.
+    month = models.DateField()
+    kind = models.CharField(max_length=8, choices=AdvanceKind.choices)
+    place_of_supply = models.CharField(max_length=2)
+    rate = models.DecimalField(max_digits=5, decimal_places=2)
+    #: Without the tax in it.
+    amount_paise = models.BigIntegerField()
+    cess_paise = models.BigIntegerField(default=0)
+    corrects = models.DateField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True, default="")
+    entered_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "gst_advance"
+        ordering = ["month", "created_at"]
+
+
+class ReturnForm(models.TextChoices):
+    GSTR3B = "GSTR3B", "GSTR-3B"
+    GSTR9 = "GSTR9", "GSTR-9"
+    GSTR9C = "GSTR9C", "GSTR-9C"
+    #: A quarterly filer's payment for one of the first two months of a quarter. A challan, not a return.
+    MONTHLY = "PMT06", "Monthly tax payment"
+
+
+class ReturnStatus(models.TextChoices):
+    SAVED = "SAVED", "Saved on the portal"
+    #: A GSTR-3B whose tax is paid. The portal lets nothing in it change after that.
+    PAID = "PAID", "Tax paid"
+    #: A GSTR-9 made ready to file.
+    PROCEEDED = "PROCEEDED", "Ready to file"
+    FILED = "FILED", "Filed"
+
+
+class GstPortalReturn(UUIDModel, FirmScopedModel):
+    """How far one GSTIN's GSTR-3B for a period, or GSTR-9 for a year, has got on the portal, and who took each step.
+
+    ``period_start`` is the period's last month for a GSTR-3B (as the portal names it) and April of the year for a GSTR-9.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_portal_returns")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="portal_returns")
+    form = models.CharField(max_length=8, choices=ReturnForm.choices)
+    period_start = models.DateField()
+    status = models.CharField(max_length=12, blank=True, default="", choices=ReturnStatus.choices)
+    #: What a person has changed from AutoCA's figures, and for a GSTR-9 the figures only a person can give. Encrypted.
+    figures_enc = models.BinaryField(null=True, blank=True)
+    payload_hash = models.CharField(max_length=64, blank=True, default="")
+    save_reference = models.CharField(max_length=80, blank=True, default="")
+    proceed_reference = models.CharField(max_length=80, blank=True, default="")
+    is_nil = models.BooleanField(default=False)
+    saved_at = models.DateTimeField(null=True, blank=True)
+    saved_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    #: The split of the tax between credit and cash that was approved and sent.
+    payment = models.JSONField(default=dict, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    ack_num = models.CharField(max_length=40, blank=True, default="")
+    filed_at = models.DateTimeField(null=True, blank=True)
+    filed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "gst_portal_return"
+        ordering = ["-period_start"]
+        constraints = [models.UniqueConstraint(fields=["registration", "form", "period_start"], name="uniq_gst_portal_return")]
+
+
+class NicService(models.TextChoices):
+    EINVOICE = "EINVOICE", "e-Invoice"
+    EWAYBILL = "EWAYBILL", "e-Way bill"
+
+
+class GstNicLogin(UUIDModel, FirmScopedModel):
+    """The API user a taxpayer made for itself on the e-invoice or e-way bill portal, and the session it last opened. All encrypted."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_nic_logins")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="nic_logins")
+    service = models.CharField(max_length=8, choices=NicService.choices)
+    username_enc = models.BinaryField()
+    password_enc = models.BinaryField()
+    token_enc = models.BinaryField(null=True, blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    added_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        db_table = "gst_nic_login"
+        constraints = [models.UniqueConstraint(fields=["registration", "service"], name="uniq_gst_nic_login")]
+
+
+class GstEDocument(UUIDModel, FirmScopedModel):
+    """The e-invoice (IRN) and the e-way bill made for one sale. The government's register keeps both; this is AutoCA's copy."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_e_documents")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="e_documents")
+    bill = models.OneToOneField("ledger.Bill", on_delete=models.CASCADE, related_name="e_document")
+    irn = models.CharField(max_length=64, blank=True, default="")
+    irn_ack_no = models.CharField(max_length=20, blank=True, default="")
+    irn_at = models.DateTimeField(null=True, blank=True)
+    irn_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    irn_cancelled_at = models.DateTimeField(null=True, blank=True)
+    #: The invoice and QR code as the register signed them, encrypted: they name the buyer.
+    signed_enc = models.BinaryField(null=True, blank=True)
+    ewb_no = models.CharField(max_length=12, blank=True, default="")
+    ewb_at = models.DateTimeField(null=True, blank=True)
+    ewb_valid_until = models.DateTimeField(null=True, blank=True)
+    ewb_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    ewb_cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "gst_e_document"
+        ordering = ["-created_at"]
+
+
+class GstTripSheet(UUIDModel, FirmScopedModel):
+    """A consolidated e-way bill: several e-way bills carried in one vehicle. NIC keeps it; this is AutoCA's note of what was made."""
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_trip_sheets")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="trip_sheets")
+    number = models.CharField(max_length=12)
+    made_at = models.DateTimeField()
+    made_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    #: The e-way bills on it, by number.
+    eways = models.JSONField(default=list)
+    #: The vehicle or other transport, and where it set out from, as sent.
+    moving = models.JSONField(default=dict)
+    #: The one this was made in place of, after a breakdown or transshipment.
+    replaces = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replaced_by")
+
+    class Meta:
+        db_table = "gst_trip_sheet"
+        ordering = ["-made_at"]
+        constraints = [models.UniqueConstraint(fields=["registration", "number"], name="uniq_gst_trip_sheet")]
+
+
+class GstSalesRecon(UUIDModel, FirmScopedModel):
+    """One GSTIN's sales for one return period: what the books hold against the GSTR-1 the portal holds, and the GSTR-3B after it.
+
+    The portal's side is a copy taken when a person fetched it. The books' side is read afresh each time until a senior signs the
+    period off; from then on both are kept as they were (``signed_enc``). A quarterly filer's is under the quarter's last month.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="gst_sales_recons")
+    registration = models.ForeignKey(GstRegistration, on_delete=models.CASCADE, related_name="sales_recons")
+    period_start = models.DateField()
+    status = models.CharField(max_length=16, choices=RunStatus.choices, default=RunStatus.DRAFT)
+    #: The returns as fetched, encrypted: they name every buyer.
+    portal_enc = models.BinaryField()
+    fetched_at = models.DateTimeField()
+    fetched_by = models.ForeignKey(User, null=True, on_delete=models.PROTECT, related_name="+")
+    #: Whether the portal listed each return as filed when it was fetched.
+    gstr1_filed = models.BooleanField(default=False)
+    gstr3b_filed = models.BooleanField(default=False)
+    signed_enc = models.BinaryField(null=True, blank=True)
+    signed_off_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    signed_off_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "gst_sales_recon"
+        ordering = ["-period_start"]
+        constraints = [models.UniqueConstraint(fields=["registration", "period_start"], name="uniq_gst_sales_recon_per_period")]
+
+
+class SalesDecisionKind(models.TextChoices):
+    ACCEPT = "accept", "Leave it as it is"
+    AMEND = "amend", "Amend it in a later GSTR-1"
+    ADD_LATER = "add_later", "Add it in a later GSTR-1"
+    CORRECT_3B = "correct_3b", "Put it right in a later GSTR-3B"
+    FIX_BOOKS = "fix_books", "Correct the books"
+    NOTE = "note", "Note"
+    SIGN_OFF = "sign_off", "Signed off the period"
+
+
+class GstSalesDecision(UUIDModel, FirmScopedModel):
+    """What a person decided about one difference. Append-only; the latest for a line wins.
+
+    ``line_key`` is a blind index of what the line is (an invoice's number, a state and rate) and ``figures_key`` of the figures that
+    were decided on: when either side changes, the decision no longer covers the line and a person looks again.
+    """
+
+    recon = models.ForeignKey(GstSalesRecon, on_delete=models.CASCADE, related_name="decisions")
+    line_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    figures_key = models.CharField(max_length=64, blank=True, default="")
+    kind = models.CharField(max_length=16, choices=SalesDecisionKind.choices)
+    note = models.TextField(blank=True, default="")
+    decided_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name="+")
+
+    class Meta:
+        db_table = "gst_sales_decision"
+        ordering = ["created_at"]

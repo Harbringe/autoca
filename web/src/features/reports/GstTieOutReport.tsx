@@ -3,10 +3,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { gstTieOut } from '@/api/queries/books'
+import { gstRegistrations } from '@/api/queries/gst'
 import { ErrorState } from '@/components/ca/Page'
 import { formatPaise } from '@/lib/format'
 import { Gstr1Working } from './Gstr1Working'
 import { Gstr3bWorking } from './Gstr3bWorking'
+import { Gstr9 } from './Gstr9'
 import { ReportSkeleton } from './ReportPicture'
 
 const money = (paise: number) => (paise === 0 ? '' : formatPaise(paise, { symbol: false }))
@@ -14,13 +16,28 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 export function GstTieOutReport({ clientId, fy }: { clientId: string; fy: number }) {
   const query = useQuery(gstTieOut(clientId, fy))
+  const registrations = useQuery(gstRegistrations(clientId))
   if (query.isPending) return <ReportSkeleton />
   if (query.error) return <ErrorState error={query.error} retry={() => void query.refetch()} />
   const data = query.data
   const num = (row: Record<string, string | number>, key: string) => Number(row[key] ?? 0)
 
+  const returns = (
+    <>
+      <Gstr3bWorking clientId={clientId} fy={fy} />
+      <Gstr1Working clientId={clientId} fy={fy} />
+      <Gstr9 clientId={clientId} fy={fy} />
+    </>
+  )
+
   if (data.heads.length === 0 && data.months.length === 0) {
-    return <p className="text-sm text-muted-foreground">No sales or purchase invoices with GST this year.</p>
+    // A registered taxpayer files a nil return for a month with nothing in it, so the returns stay.
+    return (
+      <div className="grid gap-4 text-sm">
+        <p className="text-muted-foreground">No sales or purchase invoices with GST this year.</p>
+        {!!registrations.data?.length && returns}
+      </div>
+    )
   }
 
   return (
@@ -87,8 +104,7 @@ export function GstTieOutReport({ clientId, fy }: { clientId: string; fy: number
           })}
         </tbody>
       </table>
-      <Gstr3bWorking clientId={clientId} fy={fy} />
-      <Gstr1Working clientId={clientId} fy={fy} />
+      {returns}
     </div>
   )
 }

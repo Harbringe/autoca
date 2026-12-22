@@ -1,7 +1,7 @@
-// A client's GST reconciliation: its GSTINs, its runs, and (with ?run=) one run.
+// A client's GST reconciliation: purchases (its GSTINs, its runs, and with ?run= one run) and sales (with ?sales= the year or a period).
 
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from '@/lib/toast'
@@ -18,10 +18,14 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { GridTable, type GridColumn } from '@/components/ca/GridTable'
 import { maskProblem } from '@/lib/masks'
+import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/lib/title'
 import { useSession } from '@/session/session'
+import { EInvoicing } from './EInvoicing'
 import { coverName, defaultPeriod, periodProblem, returnChoices } from './logic'
 import { RunPage } from './RunPage'
+import { SalesPeriod } from './SalesPeriod'
+import { SalesYear } from './SalesYear'
 
 const TYPE_LABEL: Record<GstRegistration['registration_type'], string> = {
   regular: 'Regular',
@@ -40,9 +44,27 @@ const FILING_OPTIONS = (Object.keys(FILING_LABEL) as GstRegistration['filing_fre
   </option>
 ))
 
-export function ClientGst({ clientId, runId }: { clientId: string; runId?: string }) {
+export function ClientGst({ clientId, runId, sales, registration }: { clientId: string; runId?: string; sales?: string; registration?: string }) {
   usePageTitle('GST reconciliation')
-  return runId ? <RunPage clientId={clientId} runId={runId} /> : <RunsAndRegistrations clientId={clientId} />
+  if (runId) return <RunPage clientId={clientId} runId={runId} />
+  if (sales && sales !== 'year' && registration) return <SalesPeriod key={`${registration}/${sales}`} clientId={clientId} registration={registration} month={sales} />
+  const tab = (name: string, search: object, on: boolean) => (
+    <Link
+      to={'/clients/$clientId/gst' as never} params={{ clientId } as never} search={search as never} aria-current={on ? 'page' : undefined}
+      className={cn('-mb-px inline-flex h-10 items-center border-b-2 px-3 text-sm font-medium', on ? 'border-primary text-heading' : 'border-transparent text-muted-foreground hover:text-foreground')}
+    >
+      {name}
+    </Link>
+  )
+  return (
+    <div className="grid gap-5 [&>*]:min-w-0">
+      <nav aria-label="Reconciliations" className="no-print flex flex-wrap gap-1 border-b">
+        {tab('Purchases (GSTR-2B)', {}, !sales)}
+        {tab('Sales (GSTR-1)', { sales: 'year' }, !!sales)}
+      </nav>
+      {sales ? <SalesYear clientId={clientId} registration={registration} /> : <RunsAndRegistrations clientId={clientId} />}
+    </div>
+  )
 }
 
 function RunsAndRegistrations({ clientId }: { clientId: string }) {
@@ -196,6 +218,8 @@ function RunsAndRegistrations({ clientId }: { clientId: string }) {
           />
         )}
       </section>
+
+      {regs.length > 0 && <EInvoicing clientId={clientId} registrations={regs} />}
 
       <Confirm
         open={!!removing}

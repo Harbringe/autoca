@@ -19,13 +19,17 @@ from api.permissions import CanApprove, HasFirmPermission
 from api.serializers.analysis import GroupSummarySerializer, LedgerMonthlySerializer
 from api.serializers.classify import ApproveSerializer
 from api.serializers.inventory import (
+    BillsGstinSerializer,
     Gstr1FileSerializer,
     Gstr1Serializer,
     Gstr3bEntriesSerializer,
     Gstr3bSerializer,
     GstTieOutSerializer,
     InventorySerializer,
+    PlaceOfSupplySerializer,
     StockReconciliationSerializer,
+    SupplyTypeRowsSerializer,
+    SupplyTypeSerializer,
     inventory_payload,
 )
 from api.serializers.ledger import (
@@ -64,6 +68,9 @@ from ledger.reconciliation import check_balance
 from ledger.reports import balance_sheet, profit_and_loss, trial_balance
 from ledger.settlement import party_line_of
 
+REGISTRATION_PARAM = OpenApiParameter(
+    "registration", OpenApiTypes.UUID, description="Which GSTIN, when the client has several; the first registration otherwise."
+)
 FY_PARAM = OpenApiParameter(
     "fy", int, description="Financial year by its starting year: 2025 means FY2025-26."
 )
@@ -540,7 +547,7 @@ class ReportView(viewsets.GenericViewSet):
             "(4(A)), credit reversed (4(B)), the tax payable (6.1) paid by credit and in cash, interest and late fee, and the credit "
             "carried forward. Credit carries from April of the year and is applied in the order section 49A sets."
         ),
-        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True)],
+        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM],
         responses=Gstr3bSerializer,
     )
     @action(detail=False, methods=["get"], url_path="gstr3b")
@@ -549,7 +556,7 @@ class ReportView(viewsets.GenericViewSet):
 
         client = get_visible_client(request, client_id)
         month = self._month(request)
-        return Response(Gstr3bSerializer(gstr3b.build(client, month)).data)
+        return Response(Gstr3bSerializer(gstr3b.build(client, month, self._registration(request, client))).data)
 
     @extend_schema(
         summary="Enter what the invoices do not hold for a GSTR-3B month",
@@ -557,7 +564,7 @@ class ReportView(viewsets.GenericViewSet):
             "Exempt, nil-rated, zero-rated and non-GST supplies, credit reversed, interest, late fee, and an opening credit that puts "
             "the carried-forward credit right. Replaces the month's entries; recorded in the audit trail. Requires `ledger.manage`."
         ),
-        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True)],
+        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM],
         request=Gstr3bEntriesSerializer,
         responses=Gstr3bSerializer,
     )
@@ -567,30 +574,33 @@ class ReportView(viewsets.GenericViewSet):
 
         from ledger import gstr3b
         from ledger.audit import record_master_change
+        from ledger.gst_scope import scope_for
 
         client = get_visible_client(request, client_id)
         month = self._month(request)
         body = Gstr3bEntriesSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        before = gstr3b.read_entries(client, month)
+        registration = self._registration(request, client)
+        scope = scope_for(client, registration)
+        before = gstr3b.read_entries(client, month, scope)
         stored = dict(client.gst_return_entries or {})
-        stored[month] = gstr3b.normalise_entries(body.validated_data)
+        stored[scope.entry_keys(month)[0]] = gstr3b.normalise_entries(body.validated_data)
         client.gst_return_entries = stored
         client.save(update_fields=["gst_return_entries"])
         record_master_change(
             client, "SETTING", uuid.uuid4(), "EDITED", label=f"GSTR-3B entries for {month}",
-            before=before, after=gstr3b.read_entries(client, month), actor=request.user,
+            before=before, after=gstr3b.read_entries(client, month, scope), actor=request.user,
         )
-        return Response(Gstr3bSerializer(gstr3b.build(client, month)).data)
+        return Response(Gstr3bSerializer(gstr3b.build(client, month, registration)).data)
 
     @extend_schema(
         summary="GSTR-1 working for a month",
         description=(
             "The tables a GSTR-1 return is filled from, from the booked sales invoices and credit notes: B2B (4), B2C large (5), B2C other "
-            "by rate and inter/intra-state (7), credit notes (9B), exempt, nil and non-GST from the month's GSTR-3B entries (8), the HSN "
-            "summary from invoices with item lines (12) and documents issued (13). Place of supply is not recorded, so B2C is not by state."
+            "by rate and state (7), exports (6A), credit and debit notes (9B), nil-rated, exempt and non-GST (8), the HSN summary from invoices "
+            "with item lines (12), documents issued (13) and sales through e-commerce operators (14, 15)."
         ),
-        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True)],
+        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM],
         responses=Gstr1Serializer,
     )
     @action(detail=False, methods=["get"], url_path="gstr1")
@@ -598,7 +608,163 @@ class ReportView(viewsets.GenericViewSet):
         from ledger import gstr1
 
         client = get_visible_client(request, client_id)
-        return Response(Gstr1Serializer(gstr1.build(client, self._month(request))).data)
+        return Response(Gstr1Serializer(gstr1.build(client, self._month(request), self._registration(request, client))).data)
+
+    @extend_schema(
+        summary="Say which of the client's GSTINs bills belong to",
+        description="For bills booked without one, when the client has several. The GST returns then count them; the books do not change. Requires `ledger.manage`.",
+        request=BillsGstinSerializer,
+        responses={204: None},
+    )
+    @action(detail=False, methods=["put"], url_path="bills-gstin")
+    def bills_gstin(self, request, client_id=None):
+        from gst.models import GstRegistration
+        from ledger.audit import record_master_change
+        from ledger.models import Bill, BillSupplyDetail
+
+        client = get_visible_client(request, client_id)
+        body = BillsGstinSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        active = {r.pk: r for r in GstRegistration.objects.filter(firm_id=client.firm_id, client=client, is_active=True)}
+        chosen = active.get(body.validated_data["registration"])
+        if chosen is None:
+            raise serializers.ValidationError({"registration": "No such GST registration for this client."})
+        wanted = set(body.validated_data["bills"])
+        bills = list(Bill.objects.filter(firm_id=client.firm_id, client=client, pk__in=wanted))
+        if len(bills) != len(wanted):
+            raise serializers.ValidationError({"bills": "Some of these bills are not this client's."})
+        gstins = {r.gstin_hash: r.gstin for r in active.values()}
+        if named := [b.reference for b in bills if b.own_gstin_hash in gstins]:
+            raise serializers.ValidationError({"bills": f"Already booked under one of the client's GSTINs: {', '.join(named[:5])}."})
+        for bill in bills:
+            before = BillSupplyDetail.objects.filter(bill=bill).values_list("own_gstin_hash", flat=True).first() or ""
+            detail, _ = BillSupplyDetail.objects.update_or_create(
+                bill=bill, defaults={"own_gstin_hash": chosen.gstin_hash},
+                create_defaults={"own_gstin_hash": chosen.gstin_hash, "client": client, "firm_id": client.firm_id},
+            )
+            record_master_change(
+                client, "SETTING", detail.pk, "EDITED", label=f"GSTIN of {bill.reference}",
+                before={"gstin": gstins.get(before, "")}, after={"gstin": chosen.gstin}, actor=request.user,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        summary="Set a sale's place of supply for the GSTR-1",
+        description="The state an invoice or credit note was supplied to, where nothing else records it. Changes no books. Requires `ledger.manage`.",
+        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM],
+        request=PlaceOfSupplySerializer,
+        responses=Gstr1Serializer,
+    )
+    @action(detail=False, methods=["put"], url_path="gstr1/place-of-supply")
+    def gstr1_place_of_supply(self, request, client_id=None):
+        from ledger import gstr1
+        from ledger.audit import record_master_change
+        from ledger.models import Bill, BillKind, BillSupplyDetail
+
+        client = get_visible_client(request, client_id)
+        month = self._month(request)
+        body = PlaceOfSupplySerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        bill = Bill.objects.filter(
+            firm_id=client.firm_id, client=client, pk=body.validated_data["bill"], kind__in=(BillKind.SALES, BillKind.CREDIT_NOTE),
+        ).first()
+        if bill is None:
+            raise serializers.ValidationError({"bill": "No such sale for this client."})
+        place = body.validated_data["place_of_supply"]
+        before = BillSupplyDetail.objects.filter(bill=bill).values_list("place_of_supply", flat=True).first() or ""
+        detail, _ = BillSupplyDetail.objects.update_or_create(
+            bill=bill, defaults={"place_of_supply": place}, create_defaults={"place_of_supply": place, "client": client, "firm_id": client.firm_id},
+        )
+        record_master_change(
+            client, "SETTING", detail.pk, "EDITED", label=f"Place of supply of {bill.reference}",
+            before={"place_of_supply": before}, after={"place_of_supply": place}, actor=request.user,
+        )
+        return Response(Gstr1Serializer(gstr1.build(client, month, self._registration(request, client))).data)
+
+    @extend_schema(
+        summary="The period's sales and what kind of supply each is",
+        description="`show=untold` (the default) is those without GST that nobody has said the kind of; `special` those marked; `all` every sale. `q` looks in the number and the buyer.",
+        parameters=[
+            OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM,
+            OpenApiParameter("show", OpenApiTypes.STR, enum=["untold", "special", "all"]), OpenApiParameter("q", OpenApiTypes.STR),
+        ],
+        responses=SupplyTypeRowsSerializer,
+    )
+    @action(detail=False, methods=["get"], url_path="gstr1/supply-types")
+    def gstr1_supply_types(self, request, client_id=None):
+        from ledger import gstr1
+
+        client = get_visible_client(request, client_id)
+        work = gstr1.build(client, self._month(request), self._registration(request, client))
+        show, q = request.query_params.get("show") or "untold", (request.query_params.get("q") or "").strip().lower()
+        keep = {
+            "untold": lambda r: not r["told"], "all": lambda r: True,
+            "special": lambda r: bool(r["supply_type"] or r["ecommerce"] or r["note"] == "D"),
+        }.get(show)
+        if keep is None:
+            raise serializers.ValidationError({"show": "One of untold, special or all."})
+        rows = [{k: v for k, v in r.items() if k != "parts"} for r in work["sales"] if keep(r) and (not q or q in f"{r['number']} {r['party']}".lower())]
+        return Response(SupplyTypeRowsSerializer({
+            "rows": rows[:200], "total": len(rows), "untold": sum(1 for r in work["sales"] if not r["told"]),
+            "supply_types": work["supply_types"], "ecommerce_roles": work["ecommerce_roles"],
+        }).data)
+
+    @extend_schema(
+        summary="Say what kind of supply bills are",
+        description=(
+            "Export, SEZ, deemed export, reverse charge, nil-rated, exempt, non-GST, a debit note to a customer, or a sale through an e-commerce "
+            "operator. The GST returns then put them in the right tables; the books do not change. Refused when the tax on a bill contradicts it. "
+            "Requires `ledger.manage`."
+        ),
+        request=SupplyTypeSerializer,
+        responses={204: None},
+    )
+    @gstr1_supply_types.mapping.put
+    def gstr1_set_supply_types(self, request, client_id=None):
+        from django.db import transaction
+
+        from ledger import gst_supply_types
+        from ledger.audit import record_master_change
+        from ledger.models import Bill, BillKind, BillSupplyDetail
+
+        client = get_visible_client(request, client_id)
+        body = SupplyTypeSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        said = dict(body.validated_data)
+        wanted = set(said.pop("bills"))
+        if not said:
+            raise serializers.ValidationError("Say what to change.")
+        if said.get("supply_type", "x") not in ("x", "REVERSE_CHARGE"):
+            said.setdefault("buyer_rate", None)
+        bills = list(
+            Bill.objects.filter(firm_id=client.firm_id, client=client, pk__in=wanted, kind__in=(BillKind.SALES, BillKind.CREDIT_NOTE)).select_related("party")
+        )
+        if len(bills) != len(wanted):
+            raise serializers.ValidationError({"bills": "Some of these are not this client's sales."})
+        held = gst_supply_types.details_for(client, bills)
+        changed, altered, wrong = [], [], []
+        for bill in bills:
+            detail = held.get(bill.pk) or BillSupplyDetail(bill=bill, client=client, firm_id=client.firm_id)
+            before = {key: str(getattr(detail, key) or "") for key in said}
+            for key, value in said.items():
+                setattr(detail, key, value)
+            if words := gst_supply_types.problem(bill, detail):
+                wrong.append(words)
+            if any(key in gst_supply_types.ON_THE_EINVOICE and str(getattr(detail, key) or "") != was for key, was in before.items()):
+                altered.append(bill)
+            changed.append((bill, detail, before))
+        if registered := gst_supply_types.registered_among(altered):
+            wrong.append(f"{', '.join(registered[:5])}: registered as an e-invoice, which says what kind of supply it is. Cancel the e-invoice first.")
+        if wrong:
+            raise serializers.ValidationError({"bills": " ".join(wrong[:5])})
+        with transaction.atomic():
+            for bill, detail, before in changed:
+                detail.save()
+                record_master_change(
+                    client, "SETTING", detail.pk, "EDITED", label=f"Supply type of {bill.reference}",
+                    before=before, after={key: str(getattr(detail, key) or "") for key in said}, actor=request.user,
+                )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         summary="Group summary",
@@ -642,15 +808,38 @@ class ReportView(viewsets.GenericViewSet):
             "supply of unregistered buyers, aggregate turnover, the split of nil and exempt supplies) listed as missing. Run it through the "
             "offline tool before filing. Nothing is sent to the portal."
         ),
-        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True)],
+        parameters=[OpenApiParameter("month", OpenApiTypes.STR, description="YYYY-MM", required=True), REGISTRATION_PARAM],
         responses=Gstr1FileSerializer,
     )
     @action(detail=False, methods=["get"], url_path="gstr1/file")
     def gstr1_file(self, request, client_id=None):
+        from gst import gstr1_return
         from ledger import gstr1_file
+        from ledger.gst_scope import scope_for
 
-        client = get_visible_client(request, client_id)
-        return Response(Gstr1FileSerializer(gstr1_file.build(client, self._month(request))).data)
+        client, month = get_visible_client(request, client_id), self._month(request)
+        registration = self._registration(request, client)
+        built = gstr1_file.build(client, month, registration)
+        if reg := scope_for(client, registration).registration:
+            # With the advances and amendments this return carries, and without what an IFF sent.
+            whole = gstr1_return.build(reg, month)
+            built = {"json": whole["payload"], "missing": [*built["missing"], *whole["problems"]]}
+        return Response(Gstr1FileSerializer(built).data)
+
+    @staticmethod
+    def _registration(request, client) -> str | None:
+        """The registration named in the query, checked to be the client's own."""
+        from django.core.exceptions import ValidationError
+
+        from ledger.gst_scope import scope_for
+
+        named = request.query_params.get("registration") or None
+        if named:
+            try:
+                scope_for(client, named)
+            except ValidationError as exc:
+                raise serializers.ValidationError({"registration": exc.messages[0]}) from exc
+        return named
 
     @staticmethod
     def _month(request) -> str:

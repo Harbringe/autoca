@@ -250,8 +250,8 @@ export function ExpensePage({ clientId, itemId, as, kind }: { clientId: string; 
                 {bill && (bill.kind === 'SALES' || bill.kind === 'PURCHASE') && (
                   <DropdownMenuItem onSelect={() => void navigate({ to: '/clients/$clientId/print', params: { clientId }, search: { bill: bill.id } })}>Print invoice</DropdownMenuItem>
                 )}
-                {bill && bill.kind === 'SALES' && (
-                  <DropdownMenuItem onSelect={() => setEDocuments(true)}>E-invoice and e-way bill</DropdownMenuItem>
+                {bill && bill.kind !== 'PURCHASE' && (
+                  <DropdownMenuItem onSelect={() => setEDocuments(true)}>{bill.kind === 'DEBIT_NOTE' ? 'E-way bill' : 'E-invoice and e-way bill'}</DropdownMenuItem>
                 )}
                 {reading?.status === 'OPEN' && mayPost && !bill && (
                   <DropdownMenuItem disabled={reread.isPending} onSelect={() => void readAgain()}>Read the file again</DropdownMenuItem>

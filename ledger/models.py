@@ -672,6 +672,61 @@ class BillDetail(UUIDModel, FirmScopedModel):
         return f"Details of {self.bill_id}"
 
 
+class SupplyType(models.TextChoices):
+    """What kind of supply a sale is, where it is not an ordinary taxed one. The tax on the bill does not say: a person does."""
+
+    REGULAR = "", "Ordinary sale"
+    EXPORT_PAID = "EXPORT_PAID", "Export, IGST paid"
+    EXPORT_UNPAID = "EXPORT_UNPAID", "Export without tax (bond or LUT)"
+    SEZ_PAID = "SEZ_PAID", "To an SEZ, IGST paid"
+    SEZ_UNPAID = "SEZ_UNPAID", "To an SEZ without tax (bond or LUT)"
+    DEEMED_EXPORT = "DEEMED_EXPORT", "Deemed export"
+    REVERSE_CHARGE = "REVERSE_CHARGE", "Tax paid by the buyer (reverse charge)"
+    NIL_RATED = "NIL_RATED", "Nil-rated"
+    EXEMPT = "EXEMPT", "Exempt"
+    NON_GST = "NON_GST", "Non-GST"
+
+
+class ECommerceRole(models.TextChoices):
+    NONE = "", "Not through an e-commerce operator"
+    #: The operator collects tax at source (section 52); the seller still reports and pays the tax on the sale.
+    TCS = "TCS", "Sold through an operator that collects TCS"
+    #: The operator pays the tax on the sale (section 9(5): cabs, restaurants, housekeeping and the like).
+    OPERATOR_PAYS = "OPERATOR_PAYS", "Sold through an operator that pays the tax, section 9(5)"
+    #: The client is the operator, and owes the tax on what another supplier sold through it.
+    AS_OPERATOR = "AS_OPERATOR", "The client is the operator and pays the tax, section 9(5)"
+
+
+class BillSupplyDetail(UUIDModel, FirmScopedModel):
+    """What a person said about a bill for the GST returns: the state it was supplied to, which of the client's GSTINs it is under, and
+    what kind of supply it is.
+
+    Kept beside the bill, not on it, because a posted bill is never edited and a return is prepared after it is posted.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.CASCADE, related_name="bill_supply_details")
+    bill = models.OneToOneField(Bill, on_delete=models.CASCADE, related_name="supply_detail")
+    #: The two-digit GST state code.
+    place_of_supply = models.CharField(max_length=2, blank=True, default="")
+    #: For a bill booked without naming one of the client's GSTINs: the one it belongs to, as ``Bill.own_gstin_hash`` keeps it.
+    own_gstin_hash = models.CharField(max_length=64, blank=True, default="")
+    supply_type = models.CharField(max_length=16, blank=True, default="", db_default="", choices=SupplyType.choices)
+    #: A debit note to a customer raises what they owe, so it is booked as a sale; here it is said to be one, for the return.
+    is_debit_note = models.BooleanField(default=False, db_default=False)
+    #: For reverse charge: the GST rate the buyer pays, in percent. The bill itself carries no tax.
+    buyer_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    #: For exports of goods. All three may come later: the return takes the invoice without them.
+    shipping_bill_no = models.CharField(max_length=15, blank=True, default="", db_default="")
+    shipping_bill_date = models.DateField(null=True, blank=True)
+    port_code = models.CharField(max_length=6, blank=True, default="", db_default="")
+    ecommerce = models.CharField(max_length=16, blank=True, default="", db_default="", choices=ECommerceRole.choices)
+    #: The operator's GSTIN; where the client is the operator, the supplier's (blank when it has none).
+    ecommerce_gstin = models.CharField(max_length=15, blank=True, default="", db_default="")
+
+    class Meta:
+        db_table = "ledger_bill_supply_detail"
+
+
 class AllocationKind(models.TextChoices):
     AGAINST_BILL = "AGAINST_BILL", "Against a bill"
     #: Paid or received without naming a bill. A party balance waiting to be applied to one.

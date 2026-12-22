@@ -55,11 +55,19 @@ from api.views.documents import (
 from api.views.duplicates import DuplicateViewSet
 from api.views.gst import (
     GstinCheckView,
+    Gstr1FileViewSet,
+    Gstr1SourceViewSet,
+    Gstr1UploadViewSet,
     PortalConnectViewSet,
     RegistrationViewSet,
     RunSignOffView,
     RunViewSet,
 )
+from api.views.gst_advances import AdvancesViewSet
+from api.views.gst_e_documents import BillEDocumentViewSet, NicViewSet, TripSheetViewSet
+from api.views.gst_returns import PortalReturnFileViewSet, PortalReturnViewSet
+from api.views.gst_sales import SalesReconSignOffView, SalesReconViewSet
+from api.views.gst_yearend import MonthlyTaxViewSet, NineCFiledView, NineCViewSet
 from api.views.invoices import InvoiceReadingViewSet
 from api.views.ledger import (
     ApprovalView,
@@ -286,6 +294,21 @@ urlpatterns = [
         name="report-gstr1-file",
     ),
     path(
+        "clients/<uuid:client_id>/reports/gstr1/place-of-supply/",
+        ReportView.as_view({"put": "gstr1_place_of_supply"}),
+        name="report-gstr1-place-of-supply",
+    ),
+    path(
+        "clients/<uuid:client_id>/reports/gstr1/supply-types/",
+        ReportView.as_view({"get": "gstr1_supply_types", "put": "gstr1_set_supply_types"}),
+        name="report-gstr1-supply-types",
+    ),
+    path(
+        "clients/<uuid:client_id>/reports/bills-gstin/",
+        ReportView.as_view({"put": "bills_gstin"}),
+        name="report-bills-gstin",
+    ),
+    path(
         "clients/<uuid:client_id>/reports/gstr1/",
         ReportView.as_view({"get": "gstr1"}),
         name="report-gstr1",
@@ -412,6 +435,138 @@ urlpatterns = [
         "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/portal/",
         PortalConnectViewSet.as_view({"delete": "destroy"}),
         name="gst-portal-disconnect",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/",
+        Gstr1UploadViewSet.as_view({"get": "retrieve"}),
+        name="gst-gstr1",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/upload/",
+        Gstr1UploadViewSet.as_view({"post": "upload"}),
+        name="gst-gstr1-upload",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/source/",
+        Gstr1SourceViewSet.as_view({"post": "attach", "delete": "remove"}),
+        name="gst-gstr1-source",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/check/",
+        Gstr1UploadViewSet.as_view({"post": "check"}),
+        name="gst-gstr1-check",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/proceed/",
+        Gstr1UploadViewSet.as_view({"post": "proceed"}),
+        name="gst-gstr1-proceed",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/nil/",
+        Gstr1UploadViewSet.as_view({"post": "nil"}),
+        name="gst-gstr1-nil",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/clear/",
+        Gstr1FileViewSet.as_view({"post": "clear"}),
+        name="gst-gstr1-clear",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/evc/",
+        Gstr1FileViewSet.as_view({"post": "evc"}),
+        name="gst-gstr1-evc",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr1/<str:month>/file/",
+        Gstr1FileViewSet.as_view({"post": "file"}),
+        name="gst-gstr1-send",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/advances/",
+        AdvancesViewSet.as_view({"get": "list", "post": "create"}),
+        name="gst-advances",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/advances/<uuid:advance_id>/",
+        AdvancesViewSet.as_view({"delete": "destroy"}),
+        name="gst-advance",
+    ),
+    *(
+        path(f"clients/<uuid:client_id>/bills/<uuid:pk>/e-document/{step}", BillEDocumentViewSet.as_view(actions), name=f"bill-e-document-{name}")
+        for step, name, actions in (
+            ("", "detail", {"get": "retrieve"}), ("irn/", "irn", {"post": "register"}), ("irn/cancel/", "irn-cancel", {"post": "cancel_irn"}),
+            ("eway/", "eway", {"post": "make_eway"}), ("eway/cancel/", "eway-cancel", {"post": "cancel_eway"}), ("eway/vehicle/", "eway-vehicle", {"post": "vehicle"}),
+            ("eway/transporter/", "eway-transporter", {"post": "transporter"}), ("eway/extend/", "eway-extend", {"post": "extend"}),
+            ("refresh/", "refresh", {"post": "refresh"}), ("pdf/", "pdf", {"post": "pdf"}),
+        )
+    ),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/nic-logins/", NicViewSet.as_view({"get": "list", "post": "create", "delete": "destroy"}), name="gst-nic-logins"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/monthly-tax/<str:month>/", MonthlyTaxViewSet.as_view({"get": "retrieve", "post": "choose"}), name="gst-monthly-tax"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/monthly-tax/<str:month>/fetch/", MonthlyTaxViewSet.as_view({"post": "fetch"}), name="gst-monthly-tax-fetch"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr9c/<str:period>/", NineCViewSet.as_view({"get": "retrieve", "put": "complete"}), name="gst-9c"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr9c/<str:period>/export/", NineCViewSet.as_view({"get": "export"}), name="gst-9c-export"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/gstr9c/<str:period>/filed/", NineCFiledView.as_view({"post": "create"}), name="gst-9c-filed"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/consolidated-eways/", TripSheetViewSet.as_view({"get": "list", "post": "create"}), name="gst-trips"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/consolidated-eways/look-up/", TripSheetViewSet.as_view({"post": "look_up"}), name="gst-trip-look-up"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/consolidated-eways/<uuid:trip_id>/vehicle/", TripSheetViewSet.as_view({"post": "vehicle"}), name="gst-trip-vehicle"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/e-invoicing-applies/", NicViewSet.as_view({"post": "applies"}), name="gst-e-invoicing-applies"),
+    path("clients/<uuid:client_id>/gst/registrations/<uuid:pk>/e-invoice/", NicViewSet.as_view({"post": "look_up"}), name="gst-e-invoice"),
+    *(
+        path(
+            f"clients/<uuid:client_id>/gst/registrations/<uuid:pk>/returns/<str:form>/<str:period>/{step}", view.as_view(actions), name=f"gst-return-{name}",
+        )
+        for step, name, view, actions in (
+            ("", "detail", PortalReturnViewSet, {"get": "retrieve", "put": "figures"}),
+            ("fetch/", "fetch", PortalReturnViewSet, {"post": "fetch"}),
+            ("save/", "save", PortalReturnViewSet, {"post": "save"}),
+            ("nil/", "nil", PortalReturnViewSet, {"post": "nil"}),
+            ("check/", "check", PortalReturnViewSet, {"post": "check"}),
+            ("proceed/", "proceed", PortalReturnViewSet, {"post": "proceed"}),
+            ("breakup/", "breakup", PortalReturnViewSet, {"post": "breakup"}),
+            ("pay/", "pay", PortalReturnFileViewSet, {"post": "pay"}),
+            ("evc/", "evc", PortalReturnFileViewSet, {"post": "evc"}),
+            ("file/", "file", PortalReturnFileViewSet, {"post": "file"}),
+        )
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/",
+        SalesReconViewSet.as_view({"get": "year"}),
+        name="gst-sales-year",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/export/",
+        SalesReconViewSet.as_view({"get": "year_export"}),
+        name="gst-sales-year-export",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/",
+        SalesReconViewSet.as_view({"get": "retrieve"}),
+        name="gst-sales",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/fetch/",
+        SalesReconViewSet.as_view({"post": "fetch"}),
+        name="gst-sales-fetch",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/gstr1a/",
+        SalesReconViewSet.as_view({"get": "gstr1a"}),
+        name="gst-sales-gstr1a",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/decisions/",
+        SalesReconViewSet.as_view({"post": "decide"}),
+        name="gst-sales-decide",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/export/",
+        SalesReconViewSet.as_view({"get": "export"}),
+        name="gst-sales-export",
+    ),
+    path(
+        "clients/<uuid:client_id>/gst/registrations/<uuid:pk>/sales-recon/<str:month>/sign-off/",
+        SalesReconSignOffView.as_view({"post": "create"}),
+        name="gst-sales-sign-off",
     ),
     path(
         "clients/<uuid:client_id>/gst/runs/<uuid:pk>/portal-fetch/",

@@ -1,16 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { ClientGst } from '@/features/gst/ClientGst'
 
+const id = (value: unknown) => (typeof value === 'string' && /^[0-9a-f-]{32,36}$/i.test(value) ? value : undefined)
+
 export const Route = createFileRoute('/_app/clients/$clientId/gst')({
-  // `?run=` is the run being looked at; anything that is not an id is dropped.
-  validateSearch: (search: Record<string, unknown>): { run?: string } => ({
-    run: typeof search.run === 'string' && /^[0-9a-f-]{32,36}$/i.test(search.run) ? search.run : undefined,
+  // `?run=` is the purchase run being looked at; `?sales=` the sales reconciliation, for the year or one return period, of the GSTIN
+  // whose id is in `?gstin=`. Anything else is dropped.
+  validateSearch: (search: Record<string, unknown>): { run?: string; sales?: string; gstin?: string } => ({
+    run: id(search.run),
+    sales: typeof search.sales === 'string' && /^(year|\d{4}-(0[1-9]|1[0-2]))$/.test(search.sales) ? search.sales : undefined,
+    gstin: id(search.gstin),
   }),
   component: Screen,
 })
 
 function Screen() {
   const { clientId } = Route.useParams()
-  const { run } = Route.useSearch()
-  return <ClientGst clientId={clientId} runId={run} />
+  const { run, sales, gstin } = Route.useSearch()
+  return <ClientGst clientId={clientId} runId={run} sales={sales} registration={gstin} />
 }

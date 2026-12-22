@@ -455,6 +455,14 @@ MAX_STATEMENT_UPLOAD_BYTES = 25 * 1024 * 1024
 
 # Live GSTIN lookups a firm may make in a calendar month (a cached answer costs nothing); see gst/verify.py.
 GSTIN_CHECKS_PER_MONTH = int(env("GSTIN_CHECKS_PER_MONTH", "500"))
+# Writing a return to the GST portal (uploading a GSTR-1 and filing it). Off unless a server is deliberately set up for it.
+GST_FILING_ENABLED = env("GST_FILING_ENABLED", "false").lower() == "true"
+# The same for the GSTR-3B (which also pays its tax), the GSTR-9, and e-invoices and e-way bills. Each is its own decision.
+GST_3B_FILING_ENABLED = env("GST_3B_FILING_ENABLED", "false").lower() == "true"
+GST_9_FILING_ENABLED = env("GST_9_FILING_ENABLED", "false").lower() == "true"
+GST_EINVOICE_ENABLED = env("GST_EINVOICE_ENABLED", "false").lower() == "true"
+# The stand-in portal acknowledges anything, so it may "file" only where a test says so. Not read from the environment.
+GST_FILING_ALLOW_STUB = False
 # A Tally masters file is names and numbers: ten megabytes is far past a real company's chart.
 MAX_TALLY_IMPORT_BYTES = 10 * 1024 * 1024
 # A firm's years of vouchers come as one large export. XML is read as a stream, JSON whole, so JSON has the lower limit.
@@ -685,7 +693,7 @@ REST_FRAMEWORK = {
     "COERCE_DECIMAL_TO_STRING": True,
     "DATETIME_FORMAT": "iso-8601",
     # Per signed-in person; see api/throttles.py. Backstops, well above real use.
-    "DEFAULT_THROTTLE_RATES": {"upload": "120/hour", "model": "1500/hour", "preview": "3000/hour", "gstverify": "300/hour", "gstportal": "60/hour"},
+    "DEFAULT_THROTTLE_RATES": {"upload": "120/hour", "model": "1500/hour", "preview": "3000/hour", "gstverify": "300/hour", "gstportal": "60/hour", "einvoice": "600/hour"},
 }
 
 SPECTACULAR_SETTINGS = {

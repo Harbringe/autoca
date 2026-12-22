@@ -28195,7 +28195,7 @@ components:
         id:
           type: string
         status:
-          $ref: '#/components/schemas/Status508Enum'
+          $ref: '#/components/schemas/StatusDbfEnum'
         open:
           type: boolean
         supplier:
@@ -28338,7 +28338,7 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/Status508Enum'
+          $ref: '#/components/schemas/StatusDbfEnum'
         label:
           type: string
         open:
@@ -31376,7 +31376,17 @@ components:
       description: |-
         * `draft` - Draft
         * `signed_off` - Signed off
-    Status508Enum:
+    Status58cEnum:
+      enum:
+      - RECEIVED
+      - PARSED
+      - FAILED
+      type: string
+      description: |-
+        * `RECEIVED` - Received
+        * `PARSED` - Parsed
+        * `FAILED` - Could not be read
+    StatusDbfEnum:
       enum:
       - matched
       - other_month
@@ -31384,6 +31394,7 @@ components:
       - import
       - previous_year
       - no_gst
+      - waiting
       - decided
       - differs
       - to_confirm
@@ -31399,6 +31410,7 @@ components:
         * `import` - import
         * `previous_year` - previous_year
         * `no_gst` - no_gst
+        * `waiting` - waiting
         * `decided` - decided
         * `differs` - differs
         * `to_confirm` - to_confirm
@@ -31406,16 +31418,6 @@ components:
         * `not_in_books` - not_in_books
         * `duplicate` - duplicate
         * `no_gstin` - no_gstin
-    Status58cEnum:
-      enum:
-      - RECEIVED
-      - PARSED
-      - FAILED
-      type: string
-      description: |-
-        * `RECEIVED` - Received
-        * `PARSED` - Parsed
-        * `FAILED` - Could not be read
     StockCheck:
       type: object
       properties:

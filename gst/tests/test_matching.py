@@ -201,3 +201,8 @@ def test_a_credit_note_numbered_like_an_invoice_is_not_a_duplicate():
 def test_a_credit_note_is_never_suggested_as_a_near_match_for_an_invoice():
     r = reconcile([inv("A1")], [inv("A2", ref="p", section=Section.CDN)], period_start=PERIOD)
     assert kinds(r) == ["missing_in_2b", "missing_in_books"]
+
+
+def test_two_bills_with_no_number_are_not_one_bill_entered_twice():
+    result = reconcile([inv("", ref="a", cgst=100_00), inv("", ref="b", cgst=300_00)], [], period_start=PERIOD)
+    assert kinds(result) == ["missing_in_2b", "missing_in_2b"]

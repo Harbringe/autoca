@@ -44,7 +44,12 @@ class GstinMixin(models.Model):
     def gstin(self) -> str:
         if not self.gstin_enc:
             return ""
-        return decrypt_text_for_firm(bytes(self.gstin_enc), self.firm_id, CRYPTO_PURPOSE)
+        # Matching reads each row's GSTIN several times, over thousands of rows: decrypted once for as long as the bytes are the same.
+        kept = self.__dict__.get("_gstin_read")
+        if kept is None or kept[0] is not self.gstin_enc:
+            kept = (self.gstin_enc, decrypt_text_for_firm(bytes(self.gstin_enc), self.firm_id, CRYPTO_PURPOSE))
+            self.__dict__["_gstin_read"] = kept
+        return kept[1]
 
     def set_gstin(self, gstin: str) -> None:
         gstin = (gstin or "").strip().upper()

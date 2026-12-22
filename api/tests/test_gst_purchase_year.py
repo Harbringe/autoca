@@ -95,13 +95,15 @@ def test_a_march_bill_filed_in_may_is_found_in_another_month(api, base, buy):
     load(api, base, "2026-05", inv("INV-2", "2026-03-20", 500), inv("NEXT-1", "2026-05-02", 900))
     data = year(api, base)
 
-    assert found(data) == {("INV-2", "other_month"), ("INV-3", "not_in_2b")} and count(data, "matched") == 1
+    assert found(data) == {("INV-2", "other_month"), ("INV-3", "waiting")} and count(data, "matched") == 1
     late = next(x for x in data["lines"] if x["number"] == "INV-2")
     assert (late["books_month"], late["portal_month"], late["open"]) == ("2026-03", "2026-05", False)
     months = {p["month"]: p for p in data["periods"]}
     assert months["2026-03"]["timing"] == 90_00 and months["2026-05"]["timing"] == -90_00
     assert months["2026-05"]["portal"]["tax"] == 90_00, "next year's own bills are not this year's"
-    assert months["2025-07"]["open"] == 1 and list(months)[-1] == "2026-10"
+    assert months["2025-07"]["open"] == 0 and list(months)[-1] == "2026-10"
+    load(api, base, "2025-07")
+    assert ("INV-3", "not_in_2b") in found(year(api, base)), "missing only once its own month is here"
 
 
 def test_what_is_not_fetched_is_named_and_so_is_the_last_chance(api, base, buy):
@@ -119,7 +121,7 @@ def test_what_is_not_fetched_is_named_and_so_is_the_last_chance(api, base, buy):
 def test_last_years_bill_reported_late_is_not_taken_for_this_years_of_the_same_number(api, base, buy):
     buy("1", "2025-05-10", 1000)
     load(api, base, "2025-04", inv("1", "2025-03-28", 700), inv("88", "2025-03-30", 300))
-    assert found(year(api, base)) == {("1", "not_in_2b"), ("1", "previous_year"), ("88", "previous_year")}
+    assert found(year(api, base)) == {("1", "waiting"), ("1", "previous_year"), ("88", "previous_year")}
     load(api, base, "2025-05", inv("1", "2025-05-10", 1000))
     data = year(api, base)
     assert found(data) == {("1", "previous_year"), ("88", "previous_year")} and count(data, "matched") == 1
@@ -129,6 +131,30 @@ def test_a_bill_the_supplier_dated_in_march_and_the_books_in_april_is_one_bill(a
     buy("7", "2025-04-02", 1000)
     load(api, base, "2025-04", inv("7", "2025-03-31", 1000))
     assert count(year(api, base), "matched") == 1
+
+
+def test_a_bill_the_supplier_dated_in_april_and_the_books_in_march_is_one_bill(api, base, buy):
+    buy("9", "2026-03-31", 1000)
+    load(api, base, "2026-04", inv("9", "2026-04-01", 1000), inv("10", "2026-04-02", 1000))
+    data = year(api, base)
+    assert found(data) == {("9", "other_month")}, "and next year's own bill stays out"
+    assert next(p for p in data["periods"] if p["month"] == "2026-04")["portal"]["tax"] == 180_00
+
+
+def test_equal_bills_with_the_same_number_every_year_are_kept_apart(api, base, buy):
+    buy("12", "2026-03-01", 1000)
+    load(api, base, "2025-04", inv("12", "2025-03-01", 1000))
+    load(api, base, "2026-03", inv("12", "2026-03-01", 1000))
+    data = year(api, base)
+    assert found(data) == {("12", "previous_year")} and count(data, "matched") == 1
+
+
+def test_last_years_bill_amended_leaves_this_years_of_that_number_alone(api, base, buy):
+    buy("1", "2025-04-10", 1000)
+    load(api, base, "2025-04", inv("1", "2025-04-10", 1000))
+    load(api, base, "2025-06", amended=(inv("1A", "2025-02-10", 700, oinum="1"),))
+    data = year(api, base)
+    assert found(data) == {("1A", "previous_year")} and count(data, "matched") == 1
 
 
 def test_an_amendment_in_a_later_month_takes_the_originals_place(api, base, buy):
@@ -142,6 +168,7 @@ def test_an_amendment_in_a_later_month_takes_the_originals_place(api, base, buy)
 
 def test_equal_monthly_bills_are_not_offered_as_each_other(api, base, buy):
     buy("R-05", "2025-05-01", 1000)
+    load(api, base, "2025-05")
     load(api, base, "2025-06", inv("R-06", "2025-06-01", 1000))
     assert found(year(api, base)) == {("R-05", "not_in_2b"), ("R-06", "not_in_books")}
 
@@ -219,6 +246,8 @@ def test_fetching_a_month(api, base, buy, monkeypatch):
             raise error("no")
         monkeypatch.setattr(StubGstPortal, "fetch_gstr2b", fetch)
 
+    monkeypatch.setattr(StubGstPortal, "fetch_gstr2b", lambda self, token, y, m: b'{"a": 1}')
+    assert api.post(f"{url}/2025-07/fetch/").status_code == 422 and ReconRun.objects.count() == 1
     refuse(PortalError)
     got = api.post(f"{url}/2025-07/fetch/")
     assert got.status_code == 409 and got.json()["code"] == "gst_rule"
@@ -231,6 +260,8 @@ def test_the_excel_has_the_months_and_only_what_is_open(api, base, buy):
     root, reg = base
     buy("INV-1", "2025-06-10", 1000)
     buy("=HACK()", "2025-07-10", 1000)
+    load(api, base, "2025-06")
+    load(api, base, "2025-07")
     load(api, base, "2025-08", inv("INV-1", "2025-06-10", 1000))
     out = api.get(f"{root}/registrations/{reg}/purchase-year/export/?fy=2025")
     assert out.status_code == 200 and "FY2025" in out["Content-Disposition"]

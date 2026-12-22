@@ -100,7 +100,9 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
   const labels = Object.fromEntries((data?.totals ?? []).map((t) => [t.status, t.label]))
 
   const state = (p: PurchaseYearPeriod) => (p.signed_off ? 'Signed off' : p.fetched || arrived.includes(p.month) ? 'Fetched' : failed[p.month] ? 'Failed' : p.ready ? 'Not fetched' : 'Not made yet')
-  const sum = (rows: PurchaseYearPeriod[], of: (p: PurchaseYearPeriod) => number) => amount(rows.reduce((total, p) => total + of(p), 0))
+  // With a month missing the year has no difference yet: only the fetched months do.
+  const sum = (rows: PurchaseYearPeriod[], of: (p: PurchaseYearPeriod) => number | null) =>
+    amount(rows.reduce<number | null>((total, p) => (total === null || of(p) === null ? null : total + (of(p) ?? 0)), 0))
   // Until a month's GSTR-2B is here there is nothing to compare its books with, so it has no difference rather than all of it.
   const known = (p: PurchaseYearPeriod, value: number) => (p.fetched ? value : null)
   const difference = (p: PurchaseYearPeriod) => known(p, (p.books?.tax ?? 0) - (p.portal?.tax ?? 0))
@@ -131,8 +133,8 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
     },
     { key: 'books', header: 'Books GST ₹', align: 'right', value: (p) => p.books?.tax, cell: (p) => amount(p.books?.tax), total: (rows) => sum(rows, (p) => p.books?.tax ?? 0) },
     { key: 'portal', header: 'GSTR-2B GST ₹', align: 'right', value: (p) => p.portal?.tax, cell: (p) => amount(p.portal?.tax), total: (rows) => sum(rows, (p) => p.portal?.tax ?? 0) },
-    { key: 'gap', header: 'Difference ₹', align: 'right', priority: 2, value: difference, cell: (p) => amount(difference(p)), total: (rows) => sum(rows, (p) => difference(p) ?? 0) },
-    { key: 'timing', header: 'Of it, in another month ₹', align: 'right', priority: 3, value: (p) => known(p, p.timing), cell: (p) => amount(known(p, p.timing)), total: (rows) => sum(rows, (p) => known(p, p.timing) ?? 0) },
+    { key: 'gap', header: 'Difference ₹', align: 'right', priority: 2, value: difference, cell: (p) => amount(difference(p)), total: (rows) => sum(rows, difference) },
+    { key: 'timing', header: 'Of it, in another month ₹', align: 'right', priority: 3, value: (p) => known(p, p.timing), cell: (p) => amount(known(p, p.timing)), total: (rows) => sum(rows, (p) => known(p, p.timing)) },
     {
       key: 'open', header: 'Open', align: 'right', value: (p) => known(p, p.open), total: (rows) => rows.reduce((n, p) => n + (known(p, p.open) ?? 0), 0),
       cell: (p) => <span className={cn('num', known(p, p.open) ? 'font-semibold text-warning' : 'text-faint')}>{known(p, p.open) || '–'}</span>,
@@ -222,7 +224,7 @@ export function PurchaseYear({ clientId, registration: asked }: { clientId: stri
         {data && anyFetched && data.missing.length > 0 && !busy && (
           <p className="flex items-start gap-2 text-sm text-warning">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            {plural(data.missing.length, 'return period')} not fetched, so bills in {data.missing.length === 1 ? 'it' : 'them'} show as missing below.
+            {plural(data.missing.length, 'return period')} not fetched, so the year is not complete.
           </p>
         )}
         {data && data.unassigned > 0 && (

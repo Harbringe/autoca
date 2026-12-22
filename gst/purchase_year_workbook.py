@@ -35,10 +35,12 @@ def workbook(client_name: str, data: dict) -> bytes:
         state = "Not fetched" if not p["fetched"] else "Signed off" if p["signed_off"] else "Fetched"
         name = _months(p["covers"]) + (" (this year's bills only)" if p["after_year"] else " (uploaded register)" if p["source"] == "file" else "")
         figures = [_rupees(side and side[key]) for side in (p["books"], p["portal"]) for key in ("taxable", "tax")]
-        _put(sheet, row, [name, state, *figures, f"=N(D{row})-N(F{row})", _rupees(p["timing"]), f"=G{row}-H{row}", p["open"]], money=range(3, 10))
+        _put(sheet, row, [name, state, *figures, *([f"=N(D{row})-N(F{row})", _rupees(p["timing"]), f"=G{row}-H{row}"] if p["fetched"] else [None] * 3), p["open"]], money=range(3, 10))
         row += 1
     last = row - 1
-    _put(sheet, row, ["Total", None, *[f"=SUM({c}6:{c}{last})" if last >= 6 else 0 for c in "CDEFGHIJ"]], money=range(3, 10), bold=True)
+    # With a month missing the year has no difference yet, only the fetched months do.
+    summed = "CDEFJ" if data["missing"] else "CDEFGHIJ"
+    _put(sheet, row, ["Total", None, *[f"=SUM({c}6:{c}{last})" if c in summed and last >= 6 else None for c in "CDEFGHIJ"]], money=range(3, 10), bold=True)
     row += 3
     sheet.cell(row - 1, 1, "What the difference is made of").font = _BOLD
     _head(sheet, row, ["", "Documents", "", "GST, books", "", "GST, GSTR-2B", "GST, books less GSTR-2B"])
@@ -48,7 +50,7 @@ def workbook(client_name: str, data: dict) -> bytes:
     if data["totals"]:
         _put(sheet, row + 1, ["Total", *[f"=SUM({c}{top}:{c}{row})" if c else None for c in ("B", "", "D", "", "F", "G")]], money=(4, 6, 7), bold=True)
         row += 1
-    notes = [f"GSTR-2Bs up to {_month(data['last_month'])} are read, for bills of this year the suppliers reported late.", "Credit notes are negative. Amounts within Re 1 are taken as equal."]
+    notes = [f"GSTR-2Bs up to {_month(data['last_month'])} are read, for bills of this year the suppliers reported late. Its credit can be claimed until 30 November after the year, or until the annual return is filed if that is earlier.", "Credit notes are negative. Amounts within Re 1 are taken as equal."]
     if data["unassigned"]:
         notes.append(f"{data['unassigned']} purchase(s) name none of the client's GSTINs and are left out.")
     for i, text in enumerate(notes, start=row + 2):

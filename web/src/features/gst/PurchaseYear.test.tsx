@@ -92,6 +92,7 @@ describe('the differences', () => {
     lines: [line({ id: '0', status: 'other_month', open: false, number: 'INV-2', books_month: '2026-03', portal_month: '2026-05' }), line({})],
   })
 
+
   it('shows what is open, warns of months not fetched, and lists the rest on request', async () => {
     show(data)
     expect(await screen.findByText('1 difference still open')).toBeInTheDocument()

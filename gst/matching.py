@@ -394,7 +394,7 @@ def reconcile(
 
         key = _doc_key(b)
         number = key[:2]  # what the other months are keyed by: only invoices are carried between months
-        if key in seen_book:
+        if b.invoice_no.strip() and key in seen_book:  # two bills with no number are not the same bill
             matches.append(
                 Match(
                     kind=MatchKind.DUPLICATE,

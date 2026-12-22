@@ -12332,7 +12332,7 @@ export interface components {
         /** @description One document; amounts in paise, a credit note's negative. */
         PurchaseYearLine: {
             id: string;
-            status: components["schemas"]["Status508Enum"];
+            status: components["schemas"]["StatusDbfEnum"];
             open: boolean;
             supplier: string;
             gstin: string;
@@ -12389,7 +12389,7 @@ export interface components {
             gstin: string;
         };
         PurchaseYearTotal: {
-            status: components["schemas"]["Status508Enum"];
+            status: components["schemas"]["StatusDbfEnum"];
             label: string;
             open: boolean;
             count: number;
@@ -13979,12 +13979,20 @@ export interface components {
          */
         Status42dEnum: "draft" | "signed_off";
         /**
+         * @description * `RECEIVED` - Received
+         *     * `PARSED` - Parsed
+         *     * `FAILED` - Could not be read
+         * @enum {string}
+         */
+        Status58cEnum: "RECEIVED" | "PARSED" | "FAILED";
+        /**
          * @description * `matched` - matched
          *     * `other_month` - other_month
          *     * `reverse_charge` - reverse_charge
          *     * `import` - import
          *     * `previous_year` - previous_year
          *     * `no_gst` - no_gst
+         *     * `waiting` - waiting
          *     * `decided` - decided
          *     * `differs` - differs
          *     * `to_confirm` - to_confirm
@@ -13994,14 +14002,7 @@ export interface components {
          *     * `no_gstin` - no_gstin
          * @enum {string}
          */
-        Status508Enum: "matched" | "other_month" | "reverse_charge" | "import" | "previous_year" | "no_gst" | "decided" | "differs" | "to_confirm" | "not_in_2b" | "not_in_books" | "duplicate" | "no_gstin";
-        /**
-         * @description * `RECEIVED` - Received
-         *     * `PARSED` - Parsed
-         *     * `FAILED` - Could not be read
-         * @enum {string}
-         */
-        Status58cEnum: "RECEIVED" | "PARSED" | "FAILED";
+        StatusDbfEnum: "matched" | "other_month" | "reverse_charge" | "import" | "previous_year" | "no_gst" | "waiting" | "decided" | "differs" | "to_confirm" | "not_in_2b" | "not_in_books" | "duplicate" | "no_gstin";
         StockCheck: {
             key: string;
             title: string;

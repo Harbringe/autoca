@@ -8,9 +8,10 @@ Worked out each time it is asked for, and nothing is kept: the monthly reconcili
 person decided there holds here too. Fetching fills a month's GSTR-2B exactly as fetching it from that month's run does.
 
 Which GSTR-2Bs: the year's own, and those after it up to October's (September's quarter for a quarterly filer), because credit for
-a year can be claimed until 30 November after it ends (section 16(4)) and October's return is the last filed by then. From those
-later months only bills dated in the year count. The other way round, a bill dated before the year that a supplier reported late is
-named as the previous year's.
+a year can be claimed until 30 November after it ends, or until its annual return is filed if that is earlier (section 16(4)), and
+October's return is the last filed by then. From those
+later months only the year's bills count. The other way round, a bill dated before the year that a supplier reported late is named as
+the previous year's. A bill the two sides date a few days apart across 31 March goes with the books.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import datetime
 from collections import defaultdict
 from dataclasses import dataclass
 
+from django.db import transaction
 from django.utils import timezone
 
 from gst import filing, matching, services
@@ -44,6 +46,7 @@ REVERSE_CHARGE = "reverse_charge"
 IMPORT = "import"
 PREVIOUS_YEAR = "previous_year"
 NO_GST = "no_gst"
+WAITING = "waiting"
 DECIDED = "decided"
 DIFFERS = "differs"
 TO_CONFIRM = "to_confirm"
@@ -60,6 +63,7 @@ LABELS = {
     IMPORT: "Import or ISD credit, on the portal only",
     PREVIOUS_YEAR: "Previous year's bill",
     NO_GST: "No GST on the bill",
+    WAITING: "Its month's GSTR-2B is not fetched",
     DECIDED: "Differs, already decided",
     DIFFERS: "Amounts differ",
     TO_CONFIRM: "Number differs",
@@ -71,7 +75,8 @@ LABELS = {
 STATUSES = tuple(LABELS)
 OPEN = frozenset({DIFFERS, TO_CONFIRM, NOT_IN_2B, NOT_IN_BOOKS, DUPLICATE, NO_GSTIN})
 
-#: Two bills with similar numbers are offered as one only when dated this close: equal monthly bills are different bills.
+#: Two bills with similar numbers are offered as one only when dated this close: equal monthly bills are different bills. The same
+#: reach across 31 March joins one bill that the books and the supplier date in different years.
 NEAR_DAYS = 10
 #: The day of the following month GSTR-2B is made on.
 READY_DAY = 14
@@ -148,10 +153,12 @@ def _books(reg: GstRegistration, periods: list[_Period]) -> tuple[dict[str, list
     return rows, set(uploaded), unassigned
 
 
-def _portal(periods: list[_Period], first: datetime.date, after: datetime.date) -> tuple[dict[str, list[Gstr2bInvoice]], set[str]]:
-    """What the GSTR-2Bs say of the year's bills as it stands now, by return period, and the periods that have been fetched.
+def _reported(periods: list[_Period], first: datetime.date, after: datetime.date) -> tuple[list[tuple[_Period, int, Gstr2bInvoice]], set[str]]:
+    """What the GSTR-2Bs say as it stands now, and the periods that have been fetched. The number beside each row says whether it is
+    dated before the year (-1), in it (0) or after it (1).
 
-    An invoice amended in a later month is there twice: the later one stands and takes the original's place."""
+    An invoice amended in a later month is there twice: the later one stands and takes the original's place. Only within one year:
+    a supplier may start its numbers again each April, and last year's 1 amended is not this year's 1."""
     by_run = defaultdict(list)
     for row in Gstr2bInvoice.objects.filter(run__in=[p.run for p in periods if p.run]):
         by_run[row.run_id].append(row)
@@ -159,25 +166,44 @@ def _portal(periods: list[_Period], first: datetime.date, after: datetime.date) 
     standing: dict = {}
     for p in periods:
         for row in by_run[p.run.pk] if p.run else ():
-            if p.after_year and not (row.invoice_date and first <= row.invoice_date < after):
-                continue
+            if row.invoice_date is None:
+                side = 1 if p.after_year else 0
+            else:
+                side = -1 if row.invoice_date < first else 0 if row.invoice_date < after else 1
             if row.section in (Section.IMPG.value, Section.ISD.value):
-                standing[row.pk] = (p.month, row)
+                standing[row.pk] = (p, side, row)
                 continue
-            key = _key(row)
+            key = (_key(row), side)
             if row.original_no:
-                standing.pop((*_number(row, row.original_no), key[2]), None)
-            before = standing.get(key)
-            # A supplier may start its numbers again each April: last year's bill reported late is not this year's of that number.
-            if before and (before[1].invoice_date or first) >= first > (row.invoice_date or first):
-                key = row.pk
-            elif before and (before[1].invoice_date or first) < first <= (row.invoice_date or first):
-                standing[before[1].pk] = before
-            standing[key] = (p.month, row)
-    out = defaultdict(list)
-    for month, row in standing.values():
-        out[month].append(row)
-    return out, fetched
+                standing.pop(((*_number(row, row.original_no), key[0][2]), side), None)
+            standing[key] = (p, side, row)
+    return list(standing.values()), fetched
+
+
+def _the_years(rows, booked_rows) -> tuple[dict[str, list[Gstr2bInvoice]], set]:
+    """The rows that belong to the year, by return period, and which of them are the previous year's bills.
+
+    A row dated outside the year belongs only where the books hold that very bill: its number, its GST, and a date close by."""
+    by_key = defaultdict(list)
+    for row in booked_rows:
+        by_key[_key(row)].append(row)
+    inside = {_key(row) for _p, side, row in rows if side == 0}
+    out, previous = defaultdict(list), set()
+    for p, side, row in rows:
+        if side:
+            ours = row.invoice_date and _key(row) not in inside and any(
+                b.invoice_date
+                and abs((b.invoice_date - row.invoice_date).days) <= NEAR_DAYS
+                and abs(_tax(b) - _tax(row)) <= TOLERANCE_PAISE * len(TAX_HEADS)
+                for b in by_key.get(_key(row), ())
+            )
+            if not ours:
+                if side > 0 or p.after_year:
+                    continue
+                if row.section not in (Section.IMPG.value, Section.ISD.value):
+                    previous.add(row.pk)
+        out[p.month].append(row)
+    return out, previous
 
 
 def _names(months: list[str]) -> str:
@@ -191,7 +217,7 @@ def _decisions(periods: list[_Period]) -> dict[str, ReconDecision]:
     return {d.match_key: d for d in made.order_by("created_at", "id")}
 
 
-def _status(match: matching.Match, book, portal, decision, book_period: _Period | None, portal_month: str) -> str:
+def _status(match: matching.Match, book, portal, decision, book_period: _Period | None, portal_month: str, fetched: set[str]) -> str:
     kind = match.kind
     if kind in (MatchKind.IMPORT, MatchKind.ISD_CREDIT):
         return IMPORT
@@ -200,6 +226,8 @@ def _status(match: matching.Match, book, portal, decision, book_period: _Period 
     if portal is None and kind is not MatchKind.RCM:
         if _tax(book) == 0:
             return NO_GST
+        if book_period.month not in fetched:
+            return WAITING
         return NO_GSTIN if kind is MatchKind.INVALID_GSTIN else NOT_IN_2B
     if kind is MatchKind.MISSING_IN_BOOKS:
         return NOT_IN_BOOKS
@@ -251,24 +279,17 @@ def year_view(reg: GstRegistration, start: int) -> dict:
     first, after = datetime.date(start, 4, 1), datetime.date(start + 1, 4, 1)
     periods = _periods(reg, start)
     books, uploaded, unassigned = _books(reg, periods)
-    portal, fetched = _portal(periods, first, after)
-    services.fill_gstins([r for rows in books.values() for r in rows], [r for rows in portal.values() for r in rows])
+    reported_rows, fetched = _reported(periods, first, after)
+    all_booked = [r for rows in books.values() for r in rows]
+    services.fill_gstins(all_booked, [row for _p, _side, row in reported_rows])
+    portal, previous = _the_years(reported_rows, all_booked)
 
     booked = {f"reg:{row.pk}": (month, row) for month, rows in books.items() for row in rows}
     reported = {f"2b:{row.pk}": (month, row) for month, rows in portal.items() for row in rows}
-    # A bill dated before the year takes part only where the books plainly hold that very bill; the number alone may be this year's.
-    by_key = defaultdict(list)
-    for _month, row in booked.values():
-        by_key[_key(row)].append(row)
-    earlier = {
-        ref for ref, (_month, row) in reported.items()
-        if row.invoice_date and row.invoice_date < first and row.section not in (Section.IMPG.value, Section.ISD.value)
-        and not any(abs(_tax(b) - _tax(row)) <= TOLERANCE_PAISE * len(TAX_HEADS) for b in by_key.get(_key(row), ()))
-    }
     rcm_parties = services.reverse_charge_parties(reg.client)
     result = matching.reconcile(
         [services._as_invoice(row, "reg", rcm_parties) for _month, row in booked.values()],
-        [services._as_invoice(row, "2b", set()) for ref, (_month, row) in reported.items() if ref not in earlier],
+        [services._as_invoice(row, "2b", set()) for _month, row in reported.values() if row.pk not in previous],
         period_start=first,
         near_days=NEAR_DAYS,
     )
@@ -284,7 +305,7 @@ def year_view(reg: GstRegistration, start: int) -> dict:
         decision = decisions.get(services.row_key(row))
         month = book_month or portal_month
         period = periods[at[month]]
-        status = status or _status(match, book, theirs, decision, period if book else None, portal_month)
+        status = status or _status(match, book, theirs, decision, period if book else None, portal_month, fetched)
         sides = {}
         for name, side in (("books", book), ("portal", theirs)):
             sides |= {
@@ -311,8 +332,9 @@ def year_view(reg: GstRegistration, start: int) -> dict:
 
     for match in result.matches:
         add(match, match.book and match.book.ref, match.portal and match.portal.ref)
-    for ref in earlier:
-        add(None, None, ref, PREVIOUS_YEAR)
+    for ref, (_month, row) in reported.items():
+        if row.pk in previous:
+            add(None, None, ref, PREVIOUS_YEAR)
     lines.sort(key=lambda x: (STATUSES.index(x["status"]), x["supplier"].casefold(), x["month"], x["number"]))
 
     rows = []
@@ -360,7 +382,7 @@ def year_view(reg: GstRegistration, start: int) -> dict:
 def fetch(reg: GstRegistration, month: str, user) -> int:
     """Bring one return period's GSTR-2B from the portal into its monthly reconciliation, starting one if there is none.
 
-    Nothing is started unless the portal answered. A signed-off month is refused, as everywhere. A month that had been matched is
+    Nothing is started unless the portal answered with a GSTR-2B that can be read. A signed-off month is refused, as everywhere. A month that had been matched is
     matched again, since its old matches go with the GSTR-2B they were made from; decisions follow the invoice and stay."""
     period = filing._period(month)
     if add_months(period, 1) > timezone.localdate():
@@ -370,10 +392,11 @@ def fetch(reg: GstRegistration, month: str, user) -> int:
     run = ReconRun.objects.filter(registration=reg, period_start=period).first()
     if run is not None:
         services._require_open(run, lock=False)
-    data = services.download_gstr2b(reg, period)
-    run = run or services.get_or_create_run(reg, period, user)
-    had_matches = run.matches.exists()
-    count = services.load_portal(run, data, f"gstr2b-{month}-from-portal.json", user)
-    if had_matches:
-        services.reconcile_run(run)
+    data = services.download_gstr2b(reg, period)  # outside the transaction: a session found to have ended stays ended
+    with transaction.atomic():
+        run = run or services.get_or_create_run(reg, period, user)
+        had_matches = run.matches.exists()
+        count = services.load_portal(run, data, f"gstr2b-{month}-from-portal.json", user)
+        if had_matches:
+            services.reconcile_run(run)
     return count

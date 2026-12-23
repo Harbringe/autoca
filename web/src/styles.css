@@ -71,47 +71,50 @@
   --chart-seq-4: color-mix(in oklab, var(--primary) 24%, var(--card));
 }
 
-.dark {
-  --background: #0f1113;
-  --foreground: #e6eae8;
-  --heading: #e6eae8;
-  --card: #131618;
-  --card-foreground: #e6eae8;
-  --popover: #1a1f22;
-  --popover-foreground: #e6eae8;
-  --surface-2: #161a1c;
-  --table-head: #1f5f52;
-  --table-head-foreground: #ffffff;
-  --primary: #4fb3a0;
-  --primary-hover: #86d2c1;
-  --primary-foreground: #06201b;
-  --secondary: #1e2528;
-  --secondary-foreground: #e6eae8;
-  --muted: #1e2528;
-  --muted-foreground: #98a39e;
-  --faint: #8b959c;
-  --accent: #2a220d;
-  --accent-foreground: #e8bb55;
-  --accent-edge: #5c4a1c;
-  --hover: #1a2023;
-  --border: #1d2326;
-  --border-strong: #2b3236;
-  --input: #6e7a82;
-  --ring: #86d2c1;
-  --link: #86d2c1;
-  --destructive: #f08a80;
-  --destructive-bg: #2b1614;
-  --destructive-foreground: #0f0f11;
-  --success: #62cfa6;
-  --success-bg: #12302a;
-  --warning: #f0c24f;
-  --info: #8ab4e6;
-  --info-bg: #13202e;
-  --sidebar: #0b0d0f;
-  --sidebar-foreground: #c6cdd2;
-  --sidebar-muted: #98a2a9;
-  --sidebar-active: #14231f;
-  --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.04);
+/* On screen only: paper is always the light theme, or a report printed from the dark one is pale grey on white. */
+@media screen {
+  .dark {
+    --background: #0f1113;
+    --foreground: #e6eae8;
+    --heading: #e6eae8;
+    --card: #131618;
+    --card-foreground: #e6eae8;
+    --popover: #1a1f22;
+    --popover-foreground: #e6eae8;
+    --surface-2: #161a1c;
+    --table-head: #1f5f52;
+    --table-head-foreground: #ffffff;
+    --primary: #4fb3a0;
+    --primary-hover: #86d2c1;
+    --primary-foreground: #06201b;
+    --secondary: #1e2528;
+    --secondary-foreground: #e6eae8;
+    --muted: #1e2528;
+    --muted-foreground: #98a39e;
+    --faint: #8b959c;
+    --accent: #2a220d;
+    --accent-foreground: #e8bb55;
+    --accent-edge: #5c4a1c;
+    --hover: #1a2023;
+    --border: #1d2326;
+    --border-strong: #2b3236;
+    --input: #6e7a82;
+    --ring: #86d2c1;
+    --link: #86d2c1;
+    --destructive: #f08a80;
+    --destructive-bg: #2b1614;
+    --destructive-foreground: #0f0f11;
+    --success: #62cfa6;
+    --success-bg: #12302a;
+    --warning: #f0c24f;
+    --info: #8ab4e6;
+    --info-bg: #13202e;
+    --sidebar: #0b0d0f;
+    --sidebar-foreground: #c6cdd2;
+    --sidebar-muted: #98a2a9;
+    --sidebar-active: #14231f;
+    --shadow-float: 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
 }
 
 :root[data-density='compact'] {
@@ -570,8 +573,9 @@ html {
     background: #fff;
     color: #000;
   }
-  /* Only the sheet reaches the printer: everything else on the page is hidden and the sheet takes the whole paper. */
-  body * {
+  /* On a page with a sheet (an invoice, a cheque) only the sheet reaches the printer, on the whole paper. A page without one, such as a
+     report, prints as it is, less its .no-print parts: hiding everything there printed blank paper. */
+  body:has(.print-sheet) * {
     visibility: hidden;
   }
   .print-sheet,

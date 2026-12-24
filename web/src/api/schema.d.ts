@@ -4458,7 +4458,7 @@ export interface paths {
          *
          *     On success the job result carries `statement`, `rows_created`, `rows_already_present`, `needs_opening_confirmation` and the outcome of the first classification pass. Re-uploading the same file returns the original statement rather than a duplicate.
          *
-         *     Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`.
+         *     Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`, `statement_rows_repeated_or_missing` (the job's `result.problems` then lists each place, with `kind` and `message`).
          */
         post: operations["clients_statements_upload_create"];
         delete?: never;
@@ -6612,6 +6612,10 @@ export interface components {
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
             readonly opening_basis: components["schemas"]["OpeningBasisEnum"];
+            /** @description Periods between this account's statements that no statement covers. */
+            readonly missing_periods: components["schemas"]["StatementGap"][];
+            /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
+            readonly opening_to_confirm: components["schemas"]["OpeningToConfirm"] | null;
             readonly is_active: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -6641,6 +6645,10 @@ export interface components {
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
             readonly opening_basis: components["schemas"]["OpeningBasisEnum"];
+            /** @description Periods between this account's statements that no statement covers. */
+            readonly missing_periods: components["schemas"]["StatementGap"][];
+            /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
+            readonly opening_to_confirm: components["schemas"]["OpeningToConfirm"] | null;
             readonly is_active: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -9430,7 +9438,7 @@ export interface components {
             password?: string;
             /**
              * Format: binary
-             * @description The invoice: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).
+             * @description The invoice: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).
              */
             file: string;
             /**
@@ -10721,6 +10729,18 @@ export interface components {
             /** @description STATEMENT, TALLY, or blank when a person confirmed the opening. */
             basis: string;
             check: components["schemas"]["OpeningCheck"] | null;
+        };
+        /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
+        OpeningToConfirm: {
+            /** Format: date */
+            as_of: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            balance_paise: number;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly balance_display: string | null;
         };
         /**
          * @description * `found` - found
@@ -13968,6 +13988,8 @@ export interface components {
             readonly total_debit_paise: number;
             readonly total_credit_paise: number;
             readonly transaction_count: number;
+            /** @description How many of its rows are kept with this statement. Fewer than `transaction_count` when it shares days with a statement uploaded before it: those rows are on file once, with that one. Add these up, not `transaction_count`, for a total. */
+            readonly rows_held: number;
             readonly parser: string;
             readonly parser_version: number;
             /** Format: date-time */
@@ -13980,6 +14002,40 @@ export interface components {
             readonly total_debit_display: string | null;
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly total_credit_display: string | null;
+        };
+        /** @description A period of one account with no statement on file, and the bank's balance on each side of it. */
+        StatementGap: {
+            /**
+             * Format: date
+             * @description The last day on file before the gap.
+             */
+            after: string;
+            /**
+             * Format: date
+             * @description The first day on file after it.
+             */
+            before: string;
+            /**
+             * Format: int64
+             * @description The balance the account closed at on `after`.
+             */
+            from_paise: number;
+            /**
+             * Format: int64
+             * @description The balance it opened at on `before`.
+             */
+            to_paise: number;
+            /**
+             * Format: int64
+             * @description What the missing transactions must add up to.
+             */
+            movement_paise: number;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly from_display: string | null;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly to_display: string | null;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly movement_display: string | null;
         };
         StatementRow: {
             key: string;
@@ -14141,7 +14197,7 @@ export interface components {
             password?: string;
             /**
              * Format: binary
-             * @description The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.
+             * @description The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.
              */
             file: string;
             /**
@@ -14150,7 +14206,7 @@ export interface components {
              */
             layout: string;
             /**
-             * @description Accept a statement that does not continue from the last one on file. A gap means a missing period, so this defaults to refusing; set it only when the earlier period genuinely is not available.
+             * @description No longer needed and ignored: a statement that leaves a gap is loaded, and the missing period is shown on the account (`missing_periods`) until a statement that covers it is uploaded.
              * @default false
              */
             allow_gap: boolean;

@@ -4,6 +4,7 @@ import importlib
 import re
 from pathlib import Path
 
+import yaml
 from django.test import override_settings
 
 import config.urls
@@ -36,6 +37,16 @@ def test_only_development_and_tests_turn_it_on():
 
 
 def test_the_web_server_refuses_admin_addresses_and_forwards_none():
-    caddy = (Path(base.BASE_DIR) / "deploy/Caddyfile").read_text(encoding="utf-8")
+    caddy = (Path(base.BASE_DIR) / "deploy/Caddyfile").read_text(encoding="utf-8").split("{$ADMIN_HOST} {")[0]
+    assert "admin:8000" not in caddy and "/srv/admin" not in caddy
     assert "@admin path /admin /admin/* /admin-api /admin-api/*" in caddy
     assert "admin" not in re.search(r"@backend path (.*)", caddy)[1]
+
+
+def test_the_admin_has_its_own_host_process_and_settings():
+    root = Path(base.BASE_DIR)
+    own = (root / "deploy/Caddyfile").read_text(encoding="utf-8").split("{$ADMIN_HOST} {")[1]
+    assert "reverse_proxy admin:8000" in own and "web:8000" not in own and "/srv/app" not in own
+    admin = yaml.safe_load((root / "compose.prod.yaml").read_text(encoding="utf-8"))["services"]["admin"]
+    assert admin["environment"]["DJANGO_SETTINGS_MODULE"] == "config.settings.admin"
+    assert "ports" not in admin and ".env.owner" not in admin["env_file"] and admin["mem_limit"]

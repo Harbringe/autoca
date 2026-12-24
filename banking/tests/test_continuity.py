@@ -12,8 +12,8 @@ import datetime
 
 import pytest
 
+from banking.coverage import coverage
 from banking.ingest import (
-    StatementContinuityError,
     confirm_opening_balance,
     ingest_statement,
 )
@@ -57,47 +57,8 @@ def test_confirming_the_opening_balance_records_it_with_its_date(client):
         assert account.opening_as_of == datetime.date(2025, 4, 1)
 
 
-def test_a_missing_statement_period_is_a_blocking_error(client, monkeypatch):
-    """The second statement must open where the first one closed."""
-    from banking import ingest as ingest_module
-
-    with firm_context(client.firm_id):
-        ingest_fixture_statement(client, filename="first.pdf")
-
-        # A later statement whose opening figure does not continue from the
-        # closing figure of the one already on file.
-        original = ingest_module.detect_parser
-
-        def _shifted(document):
-            parser = original(document)
-            real_parse = parser.parse
-
-            def parse(doc):
-                import dataclasses
-
-                parsed = real_parse(doc)
-                return dataclasses.replace(
-                    parsed,
-                    period_start=datetime.date(2026, 8, 1),
-                    period_end=datetime.date(2026, 9, 30),
-                    transactions=(),
-                    opening_balance_paise=9_99_999_00,
-                    closing_balance_paise=9_99_999_00,
-                    stated_total_debit_paise=None,
-                    stated_total_credit_paise=None,
-                )
-
-            parser.parse = parse
-            return parser
-
-        monkeypatch.setattr(ingest_module, "detect_parser", _shifted)
-
-        with pytest.raises(StatementContinuityError, match="period is missing"):
-            ingest_statement(client=client, data=b"%PDF gap", filename="gap.pdf")
-
-
-def test_a_gap_can_be_recorded_deliberately(client, monkeypatch):
-    """Sometimes the earlier period genuinely is not available. Say so explicitly."""
+def test_a_missing_statement_period_is_loaded_and_shown(client, monkeypatch):
+    """What can be proved is kept; what is missing is named, with the balance on each side of it."""
     from banking import ingest as ingest_module
 
     with firm_context(client.firm_id):
@@ -130,9 +91,11 @@ def test_a_gap_can_be_recorded_deliberately(client, monkeypatch):
         monkeypatch.setattr(ingest_module, "detect_parser", _shifted)
 
         result = ingest_statement(
-            client=client, data=b"%PDF gap", filename="gap.pdf", allow_gap=True
+            client=client, data=b"%PDF gap", filename="gap.pdf"
         )
         assert result.is_new
+        (gap,) = coverage(result.bank_account).gaps
+        assert gap.before == datetime.date(2026, 8, 1) and gap.to_paise == 9_99_999_00
 
 
 def test_a_continuing_statement_passes(client):

@@ -150,6 +150,44 @@ jobs:
       - name: Known-vulnerability audit of web dependencies
         run: npm audit --audit-level=high --omit=dev
 
+  admin:
+    name: Admin application type-checks, tests and builds
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high --omit=dev
+
+  # One Caddy serves the firm app and the admin, so a mistake in its file takes both down: build the real image and load the real file.
+  proxy:
+    name: Web server image builds and its configuration loads
+    runs-on: ubuntu-latest
+    env:
+      APP_HOST: app.example.test
+      API_HOST: api.example.test
+      ADMIN_HOST: admin.example.test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Empty settings files, so compose can read its file
+        run: touch .env.prod .env.owner .env.db
+      - run: docker compose -f compose.prod.yaml config --quiet
+      - run: docker compose -f compose.prod.yaml build caddy
+      - name: Caddy accepts the file, and both apps are in the image
+        run: |
+          docker run --rm -e APP_HOST -e API_HOST -e ADMIN_HOST -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" autoca-caddy:prod \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm autoca-caddy:prod sh -c 'test -s /srv/app/index.html && test -s /srv/admin/index.html'
+
   image:
     name: Container image builds
     runs-on: ubuntu-latest

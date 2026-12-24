@@ -64,3 +64,47 @@
 		file_server
 	}
 }
+
+# The owner's admin: its own host, its own Django process (the `admin` service), its own cookie. Everything but the sign-in page
+# needs an owner's or a support agent's session with the second step done. None of the firm app is served here.
+{$ADMIN_HOST} {
+	encode zstd gzip
+
+	# The largest thing sent here is a support attachment (a screen recording, 45 MB at most).
+	request_body {
+		max_size 60MB
+	}
+
+	@backend path /admin-api/* /auth/* /healthz
+	handle @backend {
+		header X-Robots-Tag "noindex, nofollow"
+		reverse_proxy admin:8000
+	}
+
+	@maps path *.map
+	handle @maps {
+		respond 404
+	}
+
+	handle {
+		root * /srv/admin
+
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			X-Robots-Tag "noindex, nofollow"
+			Referrer-Policy "same-origin"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		}
+
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@entry path / /index.html
+		header @entry Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

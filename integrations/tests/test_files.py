@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import io
+import pathlib
 import zipfile
 
 import pytest
@@ -76,7 +77,8 @@ def test_what_a_file_is_comes_from_its_bytes_not_its_name():
 
 
 def test_an_old_office_file_or_a_heic_photo_says_what_to_do_instead():
-    assert "save it as .xlsx" in files.describe_refusal(b"\xd0\xcf\x11\xe0....", "old.xls")
+    assert "save it as .docx" in files.describe_refusal(b"\xd0\xcf\x11\xe0....", "old.doc")
+    assert "save it as .xlsx" in files.describe_refusal(b"<html><table>", "bank.xls")
     assert "JPG or PNG" in files.describe_refusal(b"....", "photo.heic")
 
 
@@ -157,3 +159,38 @@ def test_a_huge_document_is_previewed_as_its_first_pages_only():
     pages = preview._convert(files.load(big, "big.docx"))
 
     assert len(pages) == preview.MAX_CONVERTED_PAGES
+
+
+# --- the older .xls ---------------------------------------------------------------------------------------------------
+
+OLD_XLS = (pathlib.Path(__file__).parent / "fixtures" / "statement.xls").read_bytes()
+
+
+def test_an_old_excel_statement_is_read_and_proved_like_a_new_one():
+    loaded = files.load(OLD_XLS, "statement.xls")
+    assert (loaded.kind, loaded.extension, loaded.content_type) == (files.XLS, "xls", "application/vnd.ms-excel")
+    parsed = parse_statement(loaded.document)
+    assert [t.date.day for t in parsed.transactions] == [1, 2, 3, 4]  # text dates and a real Excel date alike
+    assert (parsed.opening_balance_paise, parsed.closing_balance_paise) == (2500000, 2000000)
+
+
+def test_an_old_excel_file_is_known_by_its_bytes_and_a_word_file_is_not_taken_for_one():
+    assert files.sniff(OLD_XLS, "anything.bin") == files.XLS
+    assert files.sniff(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "WordDocument".encode("utf-16-le"), "letter.xls") is None
+
+
+def test_text_under_an_excel_name_is_read_as_text_and_a_web_page_is_refused():
+    text = b"Date\tNarration\tDebit\tCredit\tBalance\n01/04/2025\tA\t\t10.00\t110.00\n"
+    assert files.sniff(text, "bank.xls") == files.CSV
+    assert files.sniff(b"\r\n<html><table></table></html>", "bank.xls") is None
+
+
+def test_a_locked_new_excel_file_says_it_is_locked_not_that_it_is_a_word_file():
+    locked = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "EncryptedPackage".encode("utf-16-le")
+    with pytest.raises(files.UnsupportedFileError, match="password-protected"):
+        files.load(locked, "statement.xlsx")
+
+
+def test_a_damaged_old_excel_file_is_refused_in_words():
+    with pytest.raises(PdfExtractionError, match="could not be opened"):
+        files.load(OLD_XLS[:700] + "Workbook".encode("utf-16-le"), "s.xls")

@@ -18,10 +18,10 @@ from dataclasses import dataclass
 
 from django.db.models import Min, Q, Sum
 
+from banking.coverage import coverage
 from banking.models import BankAccount, OpeningBasis, Statement
 from core.fy import financial_year, fy_bounds
 from core.money import format_inr
-from documents.models import DocumentKind
 
 
 def ledger_sign(account: BankAccount) -> int:
@@ -68,12 +68,9 @@ class Suggestion:
 
 
 def first_statement(account: BankAccount) -> Statement | None:
-    return (
-        Statement.objects.filter(firm_id=account.firm_id, bank_account=account)
-        .exclude(document__kind=DocumentKind.TALLY_EXPORT)
-        .order_by("period_start", "created_at")
-        .first()
-    )
+    """The statement that begins the earliest unbroken stretch on file."""
+    spans = coverage(account).spans
+    return Statement.objects.filter(firm_id=account.firm_id, pk=spans[0].statements[0]).first() if spans else None
 
 
 def suggest(account: BankAccount) -> Suggestion | None:
@@ -87,9 +84,9 @@ def suggest(account: BankAccount) -> Suggestion | None:
     )
     if imported is not None:
         return Suggestion(ledger_sign(account) * imported.signed_paise, fy_bounds(imported.financial_year)[0], OpeningBasis.TALLY)
-    statement = first_statement(account)
-    if statement is not None:
-        return Suggestion(statement.opening_balance_paise, statement.period_start, OpeningBasis.STATEMENT)
+    spans = coverage(account).spans
+    if spans:
+        return Suggestion(spans[0].opening_paise, spans[0].start, OpeningBasis.STATEMENT)
     return None
 
 

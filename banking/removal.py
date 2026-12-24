@@ -19,6 +19,7 @@ from django.db import transaction
 from django.db.models import ProtectedError
 
 from banking import openings
+from banking.models import Statement, StatementTransaction
 from documents.models import DocumentKind
 from ledger import editing
 from ledger.models import JournalEntry
@@ -26,6 +27,51 @@ from ledger.models import JournalEntry
 
 class StatementRemovalError(RuntimeError):
     """The statement cannot be removed as things stand."""
+
+
+def _hand_over_shared_rows(statement) -> int:
+    """Give the rows another statement also prints to that statement, entries and all. Returns how many stay.
+
+    Two statements that share days keep each row once, with whichever was uploaded first. Removing that one must not take the rows out
+    from under the other. Every day strictly inside the other statement is shared; its first and last day may be part of a day, so those
+    rows go with it only when its own balances need them.
+    """
+    kept = 0
+    sign = -1 if statement.bank_account.is_liability else 1
+    others = Statement.objects.filter(
+        firm_id=statement.firm_id, bank_account_id=statement.bank_account_id,
+        period_start__lte=statement.period_end, period_end__gte=statement.period_start,
+    ).exclude(pk=statement.pk).exclude(document__kind=DocumentKind.TALLY_EXPORT)
+    for other in others:
+        rows = list(
+            StatementTransaction.objects.filter(
+                firm_id=statement.firm_id, bank_account_id=statement.bank_account_id,
+                value_date__range=(other.period_start, other.period_end),
+            ).order_by("value_date", "row_number")
+        )
+        edges = {other.period_start, other.period_end}
+        held = [r for r in rows if r.value_date not in edges or r.statement_id == other.pk]
+        first = [r for r in rows if r.value_date == other.period_start and r.statement_id != other.pk]
+        last = [r for r in rows if r.value_date == other.period_end and r.statement_id != other.pk and other.period_end != other.period_start]
+        need = sign * (other.closing_balance_paise - other.opening_balance_paise)
+        chosen = held
+        for extra in ([], first, last, [*first, *last]):
+            if sum(r.credit_paise - r.debit_paise for r in [*held, *extra]) == need:
+                chosen = [*held, *extra]
+                break
+        moving = [r for r in chosen if r.statement_id == statement.pk]
+        if not moving:
+            continue
+        number = max(
+            [other.transaction_count, *StatementTransaction.objects.filter(firm_id=other.firm_id, statement=other).values_list("row_number", flat=True)]
+        )
+        for row in moving:
+            number += 1
+            row.statement = other
+            row.row_number = number
+        StatementTransaction.objects.bulk_update(moving, ["statement", "row_number"])
+        kept += len(moving)
+    return kept
 
 
 def entries_from(statement) -> list[JournalEntry]:
@@ -41,6 +87,7 @@ def remove_statement(statement, *, actor, note: str = "") -> dict:
     """Remove ``statement`` and everything derived from it, or nothing at all."""
     if statement.document.kind == DocumentKind.TALLY_EXPORT:
         raise StatementRemovalError("This statement came from a Tally import, so it is taken back with that import. Undo the import instead.")
+    kept = _hand_over_shared_rows(statement)
     entries = entries_from(statement)
 
     locked = [e for e in entries if editing.is_locked(e)]
@@ -71,11 +118,16 @@ def remove_statement(statement, *, actor, note: str = "") -> dict:
         removed = {
             "statement": str(statement.pk),
             "filename": document.original_filename,
-            "rows": statement.transaction_count,
+            "rows": statement.transactions.count(),
+            #: Rows another statement on file prints as well: they stay in the books, with that statement.
+            "rows_kept": kept,
             "entries": len(entries),
         }
         statement.delete()  # rows and their classifications cascade
-        document.delete()
+        if document.statements.exists():
+            storage_key = ""  # the file gave other statements too, which still stand on it
+        else:
+            document.delete()
     except ProtectedError as exc:
         raise StatementRemovalError(
             "Something else still depends on an entry from this statement (a correction "

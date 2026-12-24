@@ -32,6 +32,7 @@ const MEANS: Record<string, string> = {
   scan_service_unavailable: 'Our scan reader was not available. This one is ours.',
   unsupported_bank: 'We could not tell which bank it is from.',
   balance_chain_broken: 'The running balance does not add up: a row was missed or misread.',
+  statement_rows_repeated_or_missing: 'The file prints some transactions twice or leaves some out, usually because several statements were joined into one.',
   columns_not_inferred: 'We could not tell which column is which.',
   statement_unreadable: 'We could not read the table in it.',
   statement_period_missing: 'There is a gap before this statement. An earlier one is missing.',

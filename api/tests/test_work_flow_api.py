@@ -23,7 +23,7 @@ WINDOW = {"from": "2026-09-07", "to": "2026-09-27"}  # three weeks, Monday to Su
 
 def _upload_time(client_record, statement, when):
     with firm_context(client_record.firm_id):
-        Document.objects.filter(statement=statement).update(created_at=when)
+        Document.objects.filter(statements=statement).update(created_at=when)
         return StatementTransaction.objects.filter(statement=statement).count()
 
 

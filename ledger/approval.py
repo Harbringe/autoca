@@ -58,6 +58,12 @@ class ApprovalResult:
 MIRROR_WINDOW_DAYS = 5
 
 
+def _before_the_opening(transaction_row) -> bool:
+    """Dated before the account's opening balance, which already holds the money: posting it would count it twice."""
+    opened = transaction_row.bank_account.opening_as_of
+    return opened is not None and transaction_row.value_date < opened
+
+
 def voucher_type_for(classification) -> str:
     """Payment, Receipt, or Contra.
 
@@ -173,6 +179,14 @@ def approve(classification, *, membership, narration: str | None = None, settlem
             f"Transaction on {transaction_row.value_date:%d-%m-%Y} falls inside books signed "
             f"off through {through:%d-%m-%Y}, so it can no longer be posted. Ask a senior to "
             f"reopen the books."
+        )
+
+    if _before_the_opening(transaction_row):
+        opened = transaction_row.bank_account.opening_as_of
+        raise NotApprovableError(
+            f"Transaction on {transaction_row.value_date:%d-%m-%Y} is from before {opened:%d-%m-%Y}, the date of "
+            f"{transaction_row.bank_account}'s opening balance, which already includes it. Confirm the earlier opening balance "
+            f"on the Statements screen first; then it can be posted."
         )
 
     from ledger import settlement as settling
@@ -438,6 +452,7 @@ def auto_post(classification) -> JournalEntry | None:
             and ledger.name.strip().lower() in BANK_OWN_LEDGERS
             and not bank_said_so(txn.narration, classification.channel)
         )
+        or _before_the_opening(txn)
         or _live_entry_for(txn) is not None
     ):
         return None
@@ -480,6 +495,7 @@ def auto_post_settlement(classification, bill, tds_paise: int = 0) -> JournalEnt
         or classification.mirrored_entry_id
         or txn.bank_account.is_liability
         or classification.is_self_transfer
+        or _before_the_opening(txn)
         or _live_entry_for(txn) is not None
     ):
         return None

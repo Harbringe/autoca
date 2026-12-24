@@ -15,7 +15,7 @@ import pathlib
 
 from django.core.management.base import BaseCommand, CommandError
 
-from banking.ingest import StatementContinuityError, ingest_statement
+from banking.ingest import StatementConflictError, ingest_statement
 from banking.parsers import StatementParseError
 from classify.engine import classify_statement, review_summary
 from classify.seeds import seed_client
@@ -52,7 +52,7 @@ class Command(BaseCommand):
                 result = ingest_statement(
                     client=client, data=path.read_bytes(), filename=path.name
                 )
-            except (StatementParseError, StatementContinuityError) as exc:
+            except (StatementParseError, StatementConflictError) as exc:
                 raise CommandError(str(exc)) from exc
 
             statement = result.statement
@@ -73,11 +73,12 @@ class Command(BaseCommand):
             if not options["no_seed"]:
                 seed_client(client)
 
-            classified = classify_statement(statement)
-            self.stdout.write(
-                f"classified: {classified.placed} placed, {classified.queued} queued "
-                f"for review ({classified.hit_rate:.0%} automatic)"
-            )
+            for stretch in result.statements or (statement,):
+                classified = classify_statement(stretch)
+                self.stdout.write(
+                    f"classified: {classified.placed} placed, {classified.queued} queued "
+                    f"for review ({classified.hit_rate:.0%} automatic)"
+                )
 
             summary = review_summary(client)
             if summary.total:

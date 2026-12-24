@@ -30,6 +30,7 @@ import { Select } from '@/components/ui/controls'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDate, formatPaise, plural } from '@/lib/format'
 import { useSession } from '@/session/session'
+import { MissingPeriods } from './MissingPeriods'
 import { PartiesFound } from './PartiesFound'
 import { groupByAccount, rowsHeadline } from './statementGroups'
 import { usePageSize } from '@/lib/pageSizes'
@@ -57,7 +58,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
   const readyQueue = useQuery({ ...reviewQueue(clientId, 'pending_approval'), enabled: can('transaction.view') })
   const waitingBy = useMemo(() => waitingByStatement(needsQueue.data ?? [], readyQueue.data ?? []), [needsQueue.data, readyQueue.data])
   const waitingKnown = !!needsQueue.data && !!readyQueue.data
-  const rowsOnFile = (stmts.data?.results ?? []).reduce((n, s) => n + s.transaction_count, 0)
+  const rowsOnFile = (stmts.data?.results ?? []).reduce((n, s) => n + (s.rows_held ?? s.transaction_count), 0)
   // Rows waiting are the review queue; whatever else is on file has been posted.
   const waiting = summary.data ? summary.data.unresolved + summary.data.pending_approval : 0
   const standing = summary.data ? { posted: Math.max(0, rowsOnFile - waiting), ready: summary.data.pending_approval, needs: summary.data.unresolved } : null
@@ -82,7 +83,18 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
         </>
       ),
     },
-    { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (s) => s.transaction_count },
+    { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (s) => s.transaction_count,
+      cell: (s) => (
+        <>
+          {s.transaction_count}
+          {s.rows_held != null && s.rows_held < s.transaction_count && (
+            <div className="text-xs text-muted-foreground" title="The other rows are on a statement uploaded before this one, and are counted once">
+              {s.rows_held} new
+            </div>
+          )}
+        </>
+      ),
+    },
     {
       key: 'waiting',
       header: 'To review',
@@ -217,6 +229,27 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
                   )}
                 </div>
               </div>
+              {a.has_opening_balance && a.opening_to_confirm && (
+                <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent-edge bg-accent px-4 py-3 text-sm">
+                  <p className="min-w-0 flex-1">
+                    <b className="font-semibold">Earlier statements are on file and lead up to the opening balance.</b> The books can now start from{' '}
+                    {formatDate(a.opening_to_confirm.as_of)} at {a.opening_to_confirm.balance_display}. Rows from before{' '}
+                    {formatDate(a.opening_as_of)} cannot be posted until you confirm this.
+                  </p>
+                  {can('ledger.manage') && (
+                    <Button size="sm" onClick={() => setOpening(a)}>
+                      Move the opening balance
+                    </Button>
+                  )}
+                </div>
+              )}
+              <MissingPeriods gaps={a.missing_periods ?? []}>
+                {can('document.upload') && (
+                  <Button size="sm" variant="outline" onClick={upload.open}>
+                    <FileUp /> Upload the missing statement
+                  </Button>
+                )}
+              </MissingPeriods>
               {list.length === 0 ? (
                 <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">No statement is on file for this account yet.</p>
               ) : (
@@ -298,7 +331,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
           {removing && (
             <>
               {removing.bank_account_label}, {formatDate(removing.period_start)} to {formatDate(removing.period_end)}:{' '}
-              {plural(removing.transaction_count, 'row')}.
+              {plural(removing.rows_held ?? removing.transaction_count, 'row')}.
             </>
           )}
         </p>

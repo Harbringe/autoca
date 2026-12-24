@@ -20,7 +20,7 @@ const found = (over: Partial<Discovery> = {}): Discovery => ({
     { name: 'Acme Traders', group: 'DEBTOR', reason: 'The customer on a sale', uses: 12, unsure: false },
     { name: 'Rent Paid', group: 'INDIRECT_EXPENSE', reason: 'An expense paid from the bank', uses: 3, unsure: true },
   ],
-  accounts: [{ ledger: 'SBI SB A/C 62139251173', kind: 'BANK', bank_code: 'SBI', account_number: '62139251173' }],
+  accounts: [{ ledger: 'SBI SB A/C 10000000001', kind: 'BANK', bank_code: 'SBI', account_number: '10000000001' }],
   ...over,
 })
 
@@ -50,6 +50,22 @@ describe('SetupStep', () => {
     expect(screen.getByRole('button', { name: /Create 2 ledgers and 1 bank account/ })).toBeEnabled()
   })
 
+  it('says plainly that nothing is imported yet, and warns when the ledger list is missing', async () => {
+    post.mockResolvedValueOnce(found({ files: [{ file: 'v.xml', kind: 'vouchers' }] } as never))
+    renderStep()
+    choose()
+    expect(await screen.findByTestId('not-imported-yet')).toHaveTextContent('Nothing is imported yet.')
+    expect(screen.getByTestId('no-ledger-list')).toHaveTextContent('no opening balances come in')
+  })
+
+  it('does not warn when the ledger list is there', async () => {
+    post.mockResolvedValueOnce(found({ master_files: 1, files: [{ file: 'v.xml', kind: 'vouchers' }] } as never))
+    renderStep()
+    choose()
+    await screen.findByTestId('not-imported-yet')
+    expect(screen.queryByTestId('no-ledger-list')).toBeNull()
+  })
+
   it('lists the files that could not be used and why, and still shows what the others imply', async () => {
     post.mockResolvedValueOnce(found({ ignored: [{ file: 'Books 2B.xml', reason: 'No vouchers were found in this file.' }] }))
     renderStep()
@@ -73,7 +89,7 @@ describe('SetupStep', () => {
     expect(await screen.findByText(/1 ledger created, 1 bank account opened/)).toBeInTheDocument()
     expect(post).toHaveBeenLastCalledWith('/api/v1/clients/c1/tally-imports/setup/', {
       ledgers: [{ name: 'Acme Traders', group: 'CREDITOR' }],
-      accounts: [{ ledger: 'SBI SB A/C 62139251173', kind: 'BANK', bank_code: 'SBI', account_number: '62139251173' }],
+      accounts: [{ ledger: 'SBI SB A/C 10000000001', kind: 'BANK', bank_code: 'SBI', account_number: '10000000001' }],
     })
   })
 

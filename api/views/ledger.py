@@ -66,7 +66,7 @@ from ledger.editing import remove_entry, require_bank_entry
 from ledger.models import EntryChange, JournalEntry
 from ledger.reconciliation import check_balance
 from ledger.reports import balance_sheet, profit_and_loss, trial_balance
-from ledger.settlement import party_line_of
+from ledger.settlement import as_matched, party_line_of
 
 REGISTRATION_PARAM = OpenApiParameter(
     "registration", OpenApiTypes.UUID, description="Which GSTIN, when the client has several; the first registration otherwise."
@@ -264,7 +264,9 @@ class JournalEntryViewSet(
         line, left = party_line_of(entry)
         if left <= 0:
             raise billing.BillingError("This entry is already fully allocated.")
-        return Response(build_context(line.party, line.direction, left, already=line.amount_paise - left))
+        return Response(
+            build_context(line.party, line.direction, left, already=line.amount_paise - left, over_auto=True, current=as_matched(line))
+        )
 
     @extend_schema(
         summary="Settle the unallocated part of a posted payment",

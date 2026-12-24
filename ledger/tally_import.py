@@ -33,6 +33,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from banking.ingest import confirm_opening_balance
+from banking.openings import ledger_sign
 from classify.models import LedgerAccount, LedgerGroup, LedgerStatus
 from classify.seeds import SEED_LEDGERS, rename_account_ledger
 from core.access import require_chart_import
@@ -179,7 +180,7 @@ def chart_stamp(client, financial_year: int) -> str:
         ).values_list("pk", "name", "group", "status")
     )
     banks = sorted(
-        (a.ledger_name, a.opening_balance_paise, str(a.opening_as_of))
+        (a.ledger_name, a.opening_balance_paise, str(a.opening_as_of), a.opening_basis)
         for a in client.bank_accounts.all()
     )
     openings = sorted(
@@ -382,11 +383,12 @@ def _bank_panel(row: dict, banks) -> dict | None:
     account = banks.get(key) or banks.get(normal_name(row["name"]))
     if account is None:
         return None
-    ours, theirs = account.opening_balance_paise, row["opening_paise"]
-    if ours is None and not theirs:
+    # Tally's figure is debit-positive; an account's opening is as its statement prints it, which on a loan is what is owed.
+    ours, theirs = account.opening_balance_paise, ledger_sign(account) * row["opening_paise"]
+    if (ours is None or account.opening_basis) and not theirs:
         # A file that gives no opening for it is not evidence that the books began at zero.
         status, choices, default = "nothing", [], None
-    elif ours is None:
+    elif ours is None or account.opening_basis:  # one filled in by the system gives way to Tally's own
         status, choices, default = "propose", [USE_TALLY_BANK, SKIP], USE_TALLY_BANK
     elif ours == theirs:
         status, choices, default = "agree", [], None
@@ -619,7 +621,7 @@ def _apply_bank(client, panel: dict, item: dict, tally_paise: int, start: dateti
     if choice != USE_TALLY_BANK:
         return False
     account = BankAccount.objects.get(pk=panel["account_id"], firm_id=client.firm_id, client=client)
-    confirm_opening_balance(account, balance_paise=tally_paise, as_of=start)
+    confirm_opening_balance(account, balance_paise=ledger_sign(account) * tally_paise, as_of=start)
     return True
 
 

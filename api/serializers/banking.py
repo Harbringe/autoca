@@ -58,6 +58,7 @@ class BankAccountSerializer(MoneySerializerMixin, serializers.ModelSerializer):
             "opening_balance_paise",
             "opening_as_of",
             "has_opening_balance",
+            "opening_basis",
             "is_active",
             "created_at",
         ]
@@ -98,6 +99,29 @@ class OpeningBalanceSerializer(serializers.Serializer):
             "Without it a difference (and above all a flipped sign on an overdraft) is refused with `409 opening_differs`."
         ),
     )
+
+
+class OpeningCheckSerializer(serializers.Serializer):
+    """A statement's opening beside what the books held at the close of the day before."""
+
+    status = serializers.ChoiceField(choices=["MATCHES", "DIFFERS", "CALCULATED", "WAITING", "UNKNOWN"])
+    message = serializers.CharField()
+    closing_on = serializers.DateField()
+    books_paise = serializers.IntegerField(allow_null=True)
+    books_display = serializers.CharField(allow_null=True)
+    statement_paise = serializers.IntegerField()
+    statement_display = serializers.CharField()
+    worked_back_paise = serializers.IntegerField(allow_null=True)
+    worked_back_display = serializers.CharField(allow_null=True)
+    worked_back_as_of = serializers.DateField(allow_null=True)
+
+
+class OpeningSuggestionSerializer(serializers.Serializer):
+    opening_balance_paise = serializers.IntegerField(allow_null=True)
+    opening_balance_display = serializers.CharField(allow_null=True)
+    opening_as_of = serializers.DateField(allow_null=True)
+    basis = serializers.CharField(allow_blank=True, help_text="STATEMENT, TALLY, or blank when a person confirmed the opening.")
+    check = OpeningCheckSerializer(allow_null=True)
 
 
 class StatementSerializer(MoneySerializerMixin, serializers.ModelSerializer):

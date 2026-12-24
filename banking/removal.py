@@ -18,6 +18,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.db.models import ProtectedError
 
+from banking import openings
 from documents.models import DocumentKind
 from ledger import editing
 from ledger.models import JournalEntry
@@ -83,6 +84,7 @@ def remove_statement(statement, *, actor, note: str = "") -> dict:
 
     if storage_key:
         transaction.on_commit(lambda: _forget_file(storage_key))
+    openings.refresh(bank_account)  # one filled in from this statement goes with it, or is taken from the next
     removed["account_now_empty"] = not bank_account.statements.exists()
     return removed
 

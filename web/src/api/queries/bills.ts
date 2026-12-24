@@ -7,7 +7,7 @@
 
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { raw } from '@/api/client'
-import type { Asset, AssetSchedule, BookCost, TdsSummary, Bill, CloseReport, FoundParties, InvoiceReading, BillCreateRequest, BillDetail, OpenItems, OpeningStanding, Outstanding, PartyStatement, SettlementContext } from '@/api/types'
+import type { Asset, AssetSchedule, BookCost, TdsSummary, Bill, CloseReport, FoundParties, InvoiceReading, BillCreateRequest, BillDetail, OpenItems, OpeningStanding, Outstanding, PartyStatement, SettlementContext, UnbilledVoucher } from '@/api/types'
 import { allPages } from './books'
 import { clientKeys, useInvalidateClient, V1 } from './clients'
 
@@ -23,6 +23,13 @@ export const bills = (clientId: string, filters: BillFilters = {}) =>
   queryOptions({
     queryKey: clientKeys.part(clientId, 'bills', filters),
     queryFn: () => allPages<Bill>(`${V1}/clients/${clientId}/bills/`, { ...filters }),
+  })
+
+/** The year's sales, purchases and notes that are in the books with no bill: cash sales, mostly. */
+export const unbilledVouchers = (clientId: string, fy: number) =>
+  queryOptions({
+    queryKey: clientKeys.part(clientId, 'bills', 'unbilled', fy),
+    queryFn: () => raw.get<UnbilledVoucher[]>(`${V1}/clients/${clientId}/bills/unbilled/`, { fy }),
   })
 
 export const bill = (clientId: string, billId: string) =>

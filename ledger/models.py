@@ -747,6 +747,8 @@ class BillAllocation(UUIDModel, FirmScopedModel):
     bill = models.ForeignKey(Bill, null=True, blank=True, on_delete=models.PROTECT, related_name="allocations")
     kind = models.CharField(max_length=12, choices=AllocationKind.choices)
     amount_paise = models.BigIntegerField()
+    #: The system's own oldest-bill-first match (``ledger.oldest_first``), not Tally's word or a person's. Worked out again freely.
+    auto = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         db_table = "ledger_bill_allocation"

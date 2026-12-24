@@ -89,8 +89,14 @@ export function monthCoverage(fy: number, statements: { period_start: string; pe
   })
 }
 
+/** The day range of the whole month that starts on `start`. */
+export function wholeMonth(start: string): { period_start: string; period_end: string } {
+  const [y, m] = start.split('-').map(Number)
+  return { period_start: start, period_end: new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10) }
+}
+
 /** "Months with a statement: Apr to Jun. Partly covered: Jul. Missing: Aug to Mar." Runs are joined with "to". */
-export function coverageText(months: MonthCover[]): string {
+export function coverageText(months: MonthCover[], what = 'a statement'): string {
   const describe = (want: Coverage): string => {
     const out: string[] = []
     let run: string[] = []
@@ -110,7 +116,7 @@ export function coverageText(months: MonthCover[]): string {
   const full = describe('full')
   const partial = describe('partial')
   const none = describe('none')
-  const parts = [`Months with a statement: ${full || 'none'}.`]
+  const parts = [`Months with ${what}: ${full || 'none'}.`]
   if (partial) parts.push(`Partly covered: ${partial}.`)
   if (none) parts.push(`Missing: ${none}.`)
   return parts.join(' ')

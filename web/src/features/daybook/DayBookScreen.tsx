@@ -62,7 +62,8 @@ interface DayRow {
 const amountOf = (r: DayRow) => formatPaise(r.line.amount_paise, { symbol: false })
 const sumOf = (rows: DayRow[], dr: boolean) => rows.reduce((sum, r) => sum + (r.isDr === dr ? r.line.amount_paise : 0), 0)
 
-export function DayBookScreen({ clientId }: { clientId: string }) {
+/** `only` shows one voucher, opened, as when another screen links to it. */
+export function DayBookScreen({ clientId, only }: { clientId: string; only?: string }) {
   const { fy } = useFy()
   const { can } = useSession()
   const client = useQuery(clientDetail(clientId))
@@ -74,7 +75,7 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
   const [type, setType] = useState<string>('')
   const [text, setText] = useState('')
   const [onlyAi, setOnlyAi] = useState(false)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(only ?? null)
   const closingId = useClosing(openId)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [marking, setMarking] = useState(false)
@@ -87,11 +88,12 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
   const inYear = useMemo(() => (entries.data ?? []).filter((e) => e.financial_year === fy), [entries.data, fy])
   const shown = useMemo(() => {
     return inYear
+      .filter((e) => !only || e.id === only)
       .filter((e) => !type || e.voucher_type === type)
       .filter((e) => !onlyAi || !!e.marker)
       .filter((e) => entryMatches(e, text))
       .sort((a, b) => a.entry_date.localeCompare(b.entry_date) || a.voucher_type.localeCompare(b.voucher_type) || a.entry_no - b.entry_no)
-  }, [inYear, type, text, onlyAi])
+  }, [inYear, type, text, onlyAi, only])
 
   const rows = useMemo<DayRow[]>(
     () =>
@@ -261,6 +263,15 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
           </EmptyState>
         )
       ) : (
+        <>
+        {only && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Showing one voucher.{' '}
+            <Link to="/clients/$clientId/daybook" params={{ clientId }} search={{}} className="font-medium text-link underline underline-offset-2">
+              Show the whole Day Book
+            </Link>
+          </p>
+        )}
         <GridTable
           id="daybook"
           section="daybook"
@@ -286,6 +297,7 @@ export function DayBookScreen({ clientId }: { clientId: string }) {
             ) : undefined
           }
         />
+        </>
       )}
 
       <Confirm

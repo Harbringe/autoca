@@ -68,6 +68,7 @@ describe('basisNote', () => {
     expect(basisNote('exact_one', ['INV-1'])).toBe('This is exactly INV-1.')
     expect(basisNote('exact_set', ['A', 'B'])).toBe('These 2 bills add up to exactly this payment.')
     expect(basisNote('oldest_first', [])).toContain('oldest bills first')
+    expect(basisNote('current', [])).toContain('matched now')
     expect(basisNote('none', [])).toContain('nothing open')
   })
 })

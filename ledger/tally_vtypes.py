@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 
 from ledger.tally_parse import (
     TallyParseError,
@@ -26,6 +27,31 @@ from ledger.tally_plan import NO_ACCOUNTING_TYPES, STANDARD_TYPES
 from ledger.tally_vouchers import _json_node
 
 MAX_TYPES = 2000
+
+#: A name with one of these is most likely an order, a challan or an estimate, which leaves nothing in the books whatever else it says.
+_NOT_BOOKED = re.compile(r"\b(orders?|quotations?|quotes?|estimates?|proforma|pro forma|challans?|delivery|memo(randum)?)\b")
+
+
+def guess_voucher_type(name: str) -> str:
+    """What a firm's own voucher type plainly is, from its name ("GST SALE" is sales, "Sales Return" a credit note).
+
+    Empty when the name does not say: a person is asked then, because a wrong answer puts money on the wrong side of the books.
+    """
+    n = " ".join(re.sub(r"[^a-z0-9/ ]+", " ", name.lower()).split())
+    if _NOT_BOOKED.search(n):
+        return ""
+    if "return" in n:
+        return "credit note" if "sale" in n else "debit note" if "purc" in n else ""
+    if re.search(r"credit note|c/note|cr note", n):
+        return "credit note"
+    if re.search(r"debit note|d/note|dr note", n):
+        return "debit note"
+    for pattern, counts_as in (
+        ("sale", "sales"), ("purc", "purchase"), ("journal|jrnl", "journal"), ("payment|pymt", "payment"), ("receipt|rcpt", "receipt"), ("contra", "contra"),
+    ):
+        if re.search(pattern, n):
+            return counts_as
+    return ""
 
 
 def read_voucher_types(data: bytes, filename: str, *, max_bytes: int) -> dict[str, str]:

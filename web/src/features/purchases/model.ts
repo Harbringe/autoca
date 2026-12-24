@@ -4,7 +4,7 @@
 // was read), and a bill keyed in by hand with no file is one row. Nothing here changes any data; it only lines the two lists
 // up so a person sees one list and the alerts that matter on each row.
 
-import type { Bill, InvoiceReading, LedgerAccount } from '@/api/types'
+import type { Bill, InvoiceReading, LedgerAccount, UnbilledVoucher } from '@/api/types'
 import { formatPaise } from '@/lib/format'
 import { normaliseName } from '@/lib/names'
 import { failedChecks, readTotal } from './prefill'
@@ -14,8 +14,10 @@ export type Tone = 'attention' | 'done' | 'neutral'
 export interface ListItem {
   /** The id in the address of the page that opens it. */
   id: string
-  /** Whether the page loads an uploaded invoice (``reading``) or a bill with no file (``bill``). */
-  as: 'reading' | 'bill'
+  /** An uploaded invoice (``reading``), a bill with no file (``bill``), or a voucher that is no bill at all (``entry``), such as a cash sale. */
+  as: 'reading' | 'bill' | 'entry'
+  /** Settled on the spot, in cash or through the bank. Only ever true of an ``entry``. */
+  paid?: boolean
   kind: string
   date: string | null
   party: string
@@ -57,7 +59,7 @@ function partyRead(r: InvoiceReading): string {
   return r.read?.supplier_name || r.read?.buyer_name || ''
 }
 
-export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[] {
+export function buildItems(readings: InvoiceReading[], bills: Bill[], unbilled: UnbilledVoucher[] = []): ListItem[] {
   const byBill = new Map(bills.map((b) => [b.id, b]))
   const claimed = new Set<string>()
   const items: ListItem[] = []
@@ -143,6 +145,29 @@ export function buildItems(readings: InvoiceReading[], bills: Bill[]): ListItem[
       readingId: null,
       setAside: false,
       createdAt: b.created_at,
+    })
+  }
+
+  for (const v of unbilled) {
+    items.push({
+      id: v.entry,
+      as: 'entry',
+      paid: v.paid,
+      kind: v.kind,
+      date: v.date,
+      party: v.account,
+      detail: v.voucher_type,
+      reference: v.reference || String(v.entry_no),
+      paise: v.amount_paise,
+      documentId: null,
+      status: v.paid ? 'Paid' : 'No bill made',
+      tone: v.paid ? 'neutral' : 'attention',
+      alerts: v.paid ? [] : ['This is in the books, but no bill was made from it, so it is not in what is owed. Check the group of its party’s ledger.'],
+      filename: '',
+      billId: null,
+      readingId: null,
+      setAside: false,
+      createdAt: v.date,
     })
   }
 

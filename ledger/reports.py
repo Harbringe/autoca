@@ -342,6 +342,8 @@ def _balances(client, financial_year: int) -> tuple[tuple[LedgerBalance, ...], R
     zero, so the trial balance still balances; if the imported openings do not
     balance themselves, the difference line is exactly what is left over.
     """
+    from banking.openings import carried_openings
+
     start, end = fy_bounds(financial_year)
     in_year = Q(entry__entry_date__gte=start)
 
@@ -382,13 +384,15 @@ def _balances(client, financial_year: int) -> tuple[tuple[LedgerBalance, ...], R
     # What the openings add to the books, less the history they replace. Its negative
     # is the one balancing line; see the docstring.
     confirmed_openings = -sum(superseded.values())
+    carried = carried_openings(client, bank_accounts)
     for account in bank_accounts:
-        if account.opening_as_of and account.opening_as_of > end:
+        # An opening dated after this year says what the year began with only by working back through its entries.
+        if account.opening_as_of > end and not (account.opening_reaches_back and account.ledger_name in balances):
             continue
         name = account.ledger_name
         entry = balances.setdefault(name, {"group": LedgerGroup.BANK, "debit": 0, "credit": 0, "opening": 0})
-        entry["opening"] += account.opening_balance_paise
-        confirmed_openings += account.opening_balance_paise
+        entry["opening"] += carried[account.pk]
+        confirmed_openings += carried[account.pk]
 
     for name, group, paise, _year in imported:
         confirmed_openings += paise

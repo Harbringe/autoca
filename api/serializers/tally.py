@@ -505,6 +505,12 @@ class TallyIgnoredFileSerializer(serializers.Serializer):
 class TallyFileKindSerializer(serializers.Serializer):
     file = serializers.CharField()
     kind = serializers.ChoiceField(choices=["vouchers", "ledgers", "bank_report", "ignored"], help_text="What the file turned out to be.")
+    date_from = serializers.DateField(required=False, allow_null=True, help_text="For vouchers: the date of the earliest one.")
+    voucher_types = serializers.DictField(
+        child=serializers.CharField(allow_blank=True),
+        required=False,
+        help_text="For vouchers: the firm's own voucher types in the file, each with the standard type its name plainly says; blank when a person must say.",
+    )
 
 
 class TallyDiscoveryResponseSerializer(serializers.Serializer):

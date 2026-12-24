@@ -21,12 +21,13 @@ happily comply, whereas one that inherits the ambient context cannot.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from django.db import transaction
 
-from banking import scan
-from banking.models import BankAccount, Statement, StatementTransaction
+from banking import openings, scan
+from banking.models import AccountKind, BankAccount, Statement, StatementTransaction
 from banking.parsers import ParsedStatement, detect_parser
 from banking.parsers.base import StatementParseError
 from core.models import Client
@@ -59,8 +60,8 @@ class IngestResult:
     #: original statement back rather than a duplicate or an exception, because
     #: re-uploading the same file is a user action, not a user error.
     is_new: bool
-    #: True when this is the first statement for the account and its opening
-    #: balance still needs a person to confirm it. A client onboarding mid-year
+    #: True when the account's opening was filled in from this very statement, or
+    #: could not be, so a person should look at it. A client onboarding mid-year
     #: has history this system never saw.
     needs_opening_confirmation: bool = False
     #: True when the statement printed an opening balance of nothing that its rows contradict, so the opening shown was worked
@@ -69,6 +70,8 @@ class IngestResult:
     #: What the books said this account held the day before the statement starts, when that differs from the statement's own
     #: opening and everything before it is posted (typically history imported from Tally). None when they agree or cannot be told.
     books_balance_before_paise: int | None = None
+    #: The statement's opening beside the books' closing the day before. None for a file already on record.
+    opening: openings.OpeningCheck | None = None
 
     @property
     def bank_account(self) -> BankAccount:
@@ -235,7 +238,9 @@ def ingest_statement(
             parser_version=parser.version,
         )
         created, skipped = _persist_rows(statement, account, parsed)
+        openings.refresh(account)
 
+    opening = openings.check(account, statement)
     return IngestResult(
         statement=statement,
         document=record,
@@ -243,9 +248,10 @@ def ingest_statement(
         rows_created=created,
         rows_already_present=skipped,
         is_new=True,
-        needs_opening_confirmation=not account.has_opening_balance,
+        needs_opening_confirmation=opening.status in ("UNKNOWN", "CALCULATED"),
         opening_inferred=parsed.opening_inferred,
         books_balance_before_paise=_books_disagree(account, parsed),
+        opening=opening,
     )
 
 
@@ -335,7 +341,9 @@ def confirm_opening_balance(
         check_against_statement(account, balance_paise=balance_paise, as_of=as_of)
     account.opening_balance_paise = int(balance_paise)
     account.opening_as_of = as_of
-    account.save(update_fields=["opening_balance_paise", "opening_as_of"])
+    account.opening_basis = ""
+    account.opening_reaches_back = openings.reaches_back(account)
+    account.save(update_fields=["opening_balance_paise", "opening_as_of", "opening_basis", "opening_reaches_back"])
     return account
 
 
@@ -515,6 +523,31 @@ def _account_by_opening(accounts, parsed: ParsedStatement) -> BankAccount | None
     return matching[0] if len(matching) == 1 else None
 
 
+_CASH_CREDIT = re.compile(r"\b(cc|od|overdraft|cash credit)\b", re.IGNORECASE)
+
+
+def _cash_credit_as_a_bank_account(client: Client, parsed: ParsedStatement, account: BankAccount | None, lookup: str) -> BankAccount | None:
+    """A cash credit or overdraft set up from Tally is saved as a loan, because that is its group there, but the bank prints its
+    statement like any current account's, overdrawn balances and all. The first such statement settles it: the account becomes a bank
+    account on the same ledger, so the statement and the imported vouchers stay one. Only while no statement has been read as a loan's.
+    """
+    if parsed.kind != AccountKind.BANK or (account is not None and account.kind != AccountKind.LOAN) or not (parsed.account_number or "").strip():
+        return account
+    if account is None:
+        loans = BankAccount.objects.filter(firm_id=client.firm_id, client=client, kind=AccountKind.LOAN)
+        same = [a for a in loans if a.account_number_hash == lookup or numbers_name_one_account(a.account_number, parsed.account_number)]
+        if len(same) != 1:
+            return None
+        account = same[0]
+    if account.statements.exists() or not _CASH_CREDIT.search(account.ledger_name):
+        return account
+    account.kind = AccountKind.BANK
+    if account.has_opening_balance:  # a loan's opening is what is owed; a bank account's is what is held
+        account.opening_balance_paise = -account.opening_balance_paise
+    account.save(update_fields=["kind", "opening_balance_paise"])
+    return account
+
+
 def _account_for(client: Client, parsed: ParsedStatement) -> BankAccount:
     """Find or open the account this statement belongs to.
 
@@ -537,6 +570,7 @@ def _account_for(client: Client, parsed: ParsedStatement) -> BankAccount:
         # No number printed: an empty number identifies nothing, so the account whose books meet this statement's opening comes first.
         account = _same_account_otherwise(client, parsed, lookup) or exact
 
+    account = _cash_credit_as_a_bank_account(client, parsed, account, lookup)
     if account is not None and account.kind != parsed.kind:
         raise StatementParseError(
             f"This account was first saved as a {account.get_kind_display().lower()}, but this statement reads "

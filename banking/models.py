@@ -47,6 +47,13 @@ class AccountKind(models.TextChoices):
     CARD = "CARD", "Credit card"
 
 
+class OpeningBasis(models.TextChoices):
+    """How an opening balance nobody typed was arrived at."""
+
+    STATEMENT = "STATEMENT", "Filled in from the first statement"
+    TALLY = "TALLY", "Filled in from Tally's opening balance"
+
+
 class BankAccount(UUIDModel, FirmScopedModel):
     """A client's bank account (or loan account), and the Tally ledger it posts to."""
 
@@ -86,6 +93,11 @@ class BankAccount(UUIDModel, FirmScopedModel):
     #: starting their books at zero misstates every balance from then on.
     opening_balance_paise = models.BigIntegerField(null=True, blank=True)
     opening_as_of = models.DateField(null=True, blank=True)
+    #: Blank when a person or Tally's ledger list gave the opening. Otherwise it was filled in (see ``banking.openings``).
+    opening_basis = models.CharField(max_length=12, blank=True, default="", db_default="", choices=OpeningBasis.choices)
+    #: Whether years before ``opening_as_of`` may show the balance worked back from it. False for openings set before this existed and
+    #: for accounts with entries in a signed-off period, so no year a person has already seen changes by itself.
+    opening_reaches_back = models.BooleanField(default=False, db_default=False)
 
     is_active = models.BooleanField(default=True)
 

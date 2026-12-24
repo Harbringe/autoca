@@ -114,8 +114,11 @@ def ledger_balance(bank_account, as_of: datetime.date) -> int:
 
     The opening balance is included because it is real money the client had
     before this system saw anything. A client onboarding mid-year whose opening
-    balance was never confirmed will not reconcile, and should not.
+    balance was never confirmed will not reconcile, and should not. Entries dated
+    before the opening are already inside it, so they are not added on top.
     """
+    from banking.openings import carried_openings
+
     ledger_account = contra_ledger_for(bank_account)
     posted = JournalLine.objects.filter(
         firm_id=bank_account.firm_id,
@@ -126,11 +129,10 @@ def ledger_balance(bank_account, as_of: datetime.date) -> int:
         # corrected position, which is the whole point of correcting that way.
     ).aggregate(total=Sum("signed_paise"))["total"] or 0
 
-    if bank_account.is_liability:
-        # A loan's ledger is a liability: what is owed shows as a credit, which is negative here, while the
-        # statement prints it as a positive balance. Compare owed with owed.
-        return (bank_account.opening_balance_paise or 0) - posted
-    return (bank_account.opening_balance_paise or 0) + posted
+    balance = carried_openings(bank_account.client, [bank_account]).get(bank_account.pk, 0) + posted
+    # A loan's ledger is a liability: what is owed shows as a credit, which is negative here, while the
+    # statement prints it as a positive balance. Compare owed with owed.
+    return -balance if bank_account.is_liability else balance
 
 
 class NoStatementError(RuntimeError):

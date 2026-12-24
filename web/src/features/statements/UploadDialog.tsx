@@ -14,8 +14,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { raw } from '@/api/client'
 import { isApiError, messageOf } from '@/api/errors'
 import { UPLOAD_PROBLEMS, waitForJob, waitingNote } from '@/api/jobs'
-import { clientDetail, useInvalidateClient, V1 } from '@/api/queries/clients'
-import type { BankAccount, IngestResult, Job, Statement } from '@/api/types'
+import { clientDetail, clientKeys, useInvalidateClient, V1 } from '@/api/queries/clients'
+import type { BankAccount, IngestResult, Job, OpeningSuggestion, Statement } from '@/api/types'
 import { isLockedCode, PasswordForm } from '@/components/ca/PasswordPrompt'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
@@ -572,6 +572,12 @@ function Done({
         </p>
       )}
 
+      {result.opening_check && ['MATCHES', 'WAITING'].includes(result.opening_check.status) && (
+        <p role="status" className="rounded-md bg-muted/60 px-3 py-2 text-sm">
+          {result.opening_check.message}
+        </p>
+      )}
+
       {booksDisagree && (
         <p role="alert" className="rounded-md border border-warning/40 bg-warning-bg px-3 py-2 text-sm">
           The books do not agree with where this statement starts. The day before it, the books show <b>{result.books_balance_before_display}</b> for
@@ -658,6 +664,19 @@ export function OpeningBalance({
         : '',
   )
   const [asOf, setAsOf] = useState(formatDate(account.opening_as_of ?? statement?.period_start ?? ''))
+  // What the server would fill in, and how this account's first statement compares with the books.
+  const hint = useQuery({
+    queryKey: clientKeys.part(clientId, 'bank-accounts', account.id, 'opening'),
+    queryFn: () => raw.get<OpeningSuggestion>(`${V1}/clients/${clientId}/bank-accounts/${account.id}/opening-balance/`),
+    enabled: can('ledger.manage'),
+  })
+  const suggested = hint.data?.basis ? hint.data : null
+  const [touched, setTouched] = useState(false)
+  if (suggested && !touched && account.opening_balance_paise == null && suggested.opening_balance_paise != null) {
+    setTouched(true)
+    setAmount(String(suggested.opening_balance_paise / 100))
+    setAsOf(formatDate(suggested.opening_as_of))
+  }
   const [error, setError] = useState<string | null>(null)
   // The server refuses a figure that contradicts the statement beginning on that date; the person may keep it on purpose.
   const [differs, setDiffers] = useState(false)
@@ -697,18 +716,28 @@ export function OpeningBalance({
         <div className="text-sm">
           <div className="font-semibold">Confirm the opening balance of {account.label}</div>
           <p className="text-muted-foreground">
-            The balance on the first day, before any row on this statement. It is filled in from the statement; check it against the
-            client’s previous books.
+            {account.has_opening_balance ? 'Already filled in and used in the books. ' : ''}The balance on the first day, before any row on this
+            statement. Check it against the client’s previous books, then confirm it.
           </p>
         </div>
       )}
       <div className="grid grid-cols-[3fr_2fr] gap-4 max-sm:grid-cols-1">
         <Field label="Opening balance (₹)">
-          {(p) => <Input {...p} inputMode="decimal" className="h-12 rounded-lg text-right font-mono text-lg" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+          {(p) => <Input {...p} inputMode="decimal" className="h-12 rounded-lg text-right font-mono text-lg" value={amount} onChange={(e) => { setTouched(true); setAmount(e.target.value) }} />}
         </Field>
-        <Field label="As at">{(p) => <DateInput {...p} className="h-12 rounded-lg text-base" value={asOf} onChange={(e) => setAsOf(e.target.value)} />}</Field>
+        <Field label="As at">{(p) => <DateInput {...p} className="h-12 rounded-lg text-base" value={asOf} onChange={(e) => { setTouched(true); setAsOf(e.target.value) }} />}</Field>
       </div>
-      {statement?.opening_balance_paise != null && (
+      {hint.data?.check && (
+        <p role="note" className="text-sm text-foreground">
+          {hint.data.check.message}
+        </p>
+      )}
+      {hint.data && hint.data.opening_balance_paise == null && (
+        <p className="text-sm text-muted-foreground">
+          Nothing to go on yet. It fills itself in when you upload this account’s first statement, or import Tally’s list of ledgers with opening balances.
+        </p>
+      )}
+      {!hint.data?.check && statement?.opening_balance_paise != null && (
         <p className="text-sm text-muted-foreground">
           The statement opens at <span className="font-mono text-heading">{formatPaise(statement.opening_balance_paise)}</span>
           {statement.opening_balance_paise < 0 ? ' (negative: an overdrawn account)' : ''}. A negative figure here means overdrawn too.

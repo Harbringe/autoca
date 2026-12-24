@@ -14,6 +14,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.db.models import ProtectedError
 
+from banking import openings
 from banking.models import BankAccount, Statement, StatementTransaction
 from classify.models import LedgerAccount
 from ledger.audit import record_master_change
@@ -111,7 +112,8 @@ def merge_account(source: BankAccount, target: BankAccount, *, actor) -> dict:
             f"{posted} entr{'y is' if posted == 1 else 'ies are'} posted to {source.ledger_name}. Posted entries are never moved: "
             f"remove {source}'s statements (which takes their entries back) and upload them to {target} instead."
         )
-    if source.has_opening_balance and target.has_opening_balance and (
+    confirmed = [a for a in (source, target) if a.has_opening_balance and not a.opening_basis]
+    if len(confirmed) == 2 and (
         source.opening_balance_paise != target.opening_balance_paise or source.opening_as_of != target.opening_as_of
     ):
         raise AccountChangeError(
@@ -163,9 +165,12 @@ def merge_account(source: BankAccount, target: BankAccount, *, actor) -> dict:
         statement.bank_account = target
         statement.save(update_fields=["bank_account"])
 
-    if source.has_opening_balance and not target.has_opening_balance:
-        target.opening_balance_paise, target.opening_as_of = source.opening_balance_paise, source.opening_as_of
-        target.save(update_fields=["opening_balance_paise", "opening_as_of"])
+    if confirmed == [source]:
+        target.opening_balance_paise, target.opening_as_of, target.opening_basis = source.opening_balance_paise, source.opening_as_of, ""
+        target.opening_reaches_back = openings.reaches_back(target)
+        target.save(update_fields=["opening_balance_paise", "opening_as_of", "opening_basis", "opening_reaches_back"])
+    else:
+        openings.refresh(target)  # filled in from whichever statement is now the first
 
     before = _describe(source)
     label = str(source)

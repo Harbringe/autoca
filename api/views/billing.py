@@ -22,6 +22,7 @@ from api.serializers.billing import (
     ItemLedgerRequestSerializer,
     ItemLedgerResponseSerializer,
     RemoveBillSerializer,
+    UnbilledVoucherSerializer,
 )
 from api.serializers.einvoice import EDocumentDetailsSerializer, EDocumentsSerializer
 from api.views.base import ClientScopedMixin
@@ -34,10 +35,12 @@ from ledger import (
     editing,
     invoice_intake,
     item_ledgers,
+    oldest_first,
     pay_now,
 )
 from ledger.billing import BillInput
 from ledger.models import Bill, BillKind, InvoiceReading
+from ledger.unbilled import unbilled_vouchers
 
 POSTERS = {
     BillKind.PURCHASE: billing.post_purchase,
@@ -107,6 +110,25 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Sales and purchases in the books with no bill of their own",
+        description=(
+            "A cash sale owes nobody anything, so it is a voucher and never a bill; these are listed apart so that every sale and "
+            "purchase can be found. `paid` is true when the money side is cash or one of the client's bank accounts. When it is false "
+            "the voucher has a party but no bill was made from it, which is worth a look."
+        ),
+        parameters=[OpenApiParameter("fy", int, description="Financial year by its starting year: 2025 means FY2025-26.")],
+        responses={200: UnbilledVoucherSerializer(many=True)},
+        filters=False,
+    )
+    @action(detail=False, methods=["get"], pagination_class=None)
+    def unbilled(self, request, client_id=None):
+        try:
+            year = int(request.query_params["fy"]) if request.query_params.get("fy") else None
+        except ValueError as exc:
+            raise serializers.ValidationError({"fy": "A starting year, like 2025."}) from exc
+        return Response(UnbilledVoucherSerializer(unbilled_vouchers(self.client, year), many=True).data)
 
     @extend_schema(
         summary="Book a purchase, sales, debit-note or credit-note voucher",
@@ -229,6 +251,7 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
         if data.get("details") is None:
             data["details"] = bill_records.details_of(bill)
         with transaction.atomic():
+            oldest_first.release(self.client, bills=[bill])  # the system's own matches are worked out again below
             settled = [(a.line, a.amount_paise) for a in bill.allocations.select_related("line__entry")]
             # A payment inside signed-off books is not re-linked from here, whatever it settled.
             for line, _ in settled:
@@ -237,7 +260,7 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
                 allocation.delete()
             # What was said about it for the GST return (its state, its kind of supply, whose GSTIN), and a cancelled e-invoice, go with it.
             beside = [x for x in (getattr(bill, "supply_detail", None), getattr(bill, "e_document", None)) if x is not None and data["kind"] == bill.kind]
-            billing.remove_bill(bill, membership=request.membership, note="Changed by a person.")
+            billing.remove_bill(bill, membership=request.membership, note="Changed by a person.", rematch=False)
             fresh = self._book(request, data)
             for record in beside:
                 record.bill = fresh
@@ -250,6 +273,7 @@ class BillViewSet(ClientScopedMixin, mixins.ListModelMixin, mixins.RetrieveModel
                     billing.allocate(line, amount_paise=amount)
         # The revised amount may now be exactly a payment that was waiting.
         invoice_intake.settle_payment(fresh)
+        oldest_first.rebuild(self.client, {bill.party_id, fresh.party_id})
         return Response(BillDetailSerializer(self.get_queryset().get(pk=fresh.pk)).data)
 
     @extend_schema(

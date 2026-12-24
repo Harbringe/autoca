@@ -189,13 +189,16 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
                       Opening balance{a.has_opening_balance ? ` as at ${formatDate(a.opening_as_of)}` : ''}
                     </p>
                     <p className="font-mono text-3xl font-semibold text-heading">
-                      {a.has_opening_balance ? <Money display={a.opening_balance_display} /> : <Badge tone="attention">Not confirmed</Badge>}
+                      {a.has_opening_balance ? <Money display={a.opening_balance_display} /> : <Badge tone="attention">Not known yet</Badge>}
                     </p>
                   </div>
+                  {a.opening_basis && (
+                    <p className="text-xs text-muted-foreground">{a.opening_basis === 'TALLY' ? 'Filled in from Tally' : 'Filled in from the first statement'}. Not yet confirmed.</p>
+                  )}
                   {can('ledger.manage') && (
                     <span className="flex gap-1">
                       <Button size="sm" variant={a.has_opening_balance ? 'link' : 'primary'} className={a.has_opening_balance ? 'h-auto px-0 font-semibold underline' : undefined} onClick={() => setOpening(a)}>
-                        {a.has_opening_balance ? 'Change opening' : 'Confirm opening'}
+                        {a.opening_basis ? 'Check and confirm' : a.has_opening_balance ? 'Change opening' : 'Confirm opening'}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setRenaming(a)} aria-label={`Rename ledger for ${a.label}`}>
                         <Pencil />

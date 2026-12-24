@@ -25,6 +25,7 @@ from api.serializers.banking import (
     LayoutPreviewSerializer,
     MergeAccountSerializer,
     OpeningBalanceSerializer,
+    OpeningSuggestionSerializer,
     StatementSerializer,
     StatementTransactionSerializer,
     StatementUploadSerializer,
@@ -32,6 +33,7 @@ from api.serializers.banking import (
 from api.serializers.core import JobSerializer
 from api.throttles import enforce
 from api.views.base import ClientScopedMixin, FirmScopedViewSet
+from banking import openings
 from banking.accounts import merge_account, remove_account
 from banking.ingest import confirm_opening_balance, ingest_statement
 from banking.models import BankAccount, Statement, StatementTransaction
@@ -262,6 +264,7 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
         # The books disagree with where this statement starts (see banking.ingest._books_disagree); None when they agree.
         "books_balance_before_paise": result.books_balance_before_paise,
         "books_balance_before_display": format_inr(result.books_balance_before_paise) if result.books_balance_before_paise is not None else None,
+        "opening_check": opening_check_body(result.opening),
         "suggested": classified.placed,
         "queued_for_review": classified.queued,
         "waiting_for_assistant": waiting,
@@ -394,6 +397,50 @@ class BankAccountViewSet(ClientScopedMixin, FirmScopedViewSet):
             check_difference=not payload.validated_data["acknowledge_difference"],
         )
         return Response(BankAccountDetailSerializer(account).data)
+
+    @extend_schema(
+        summary="What the opening balance should be, as far as anyone can tell",
+        description=(
+            "The opening already set, or the best evidence for one: Tally's own opening for the account's ledger, else what its first "
+            "statement opens at. With it, that statement's opening beside what the books held at the close of the day before. "
+            "Nothing is changed. The figures are null when there is nothing to go on yet."
+        ),
+        responses={200: OpeningSuggestionSerializer},
+    )
+    @opening_balance.mapping.get
+    def opening_suggestion(self, request, client_id=None, pk=None):
+        account = self.get_object()
+        found = openings.suggest(account) if account.opening_basis or not account.has_opening_balance else None
+        statement = openings.first_statement(account)
+        paise = found.balance_paise if found else account.opening_balance_paise
+        return Response(
+            {
+                "opening_balance_paise": paise,
+                "opening_balance_display": format_inr(paise) if paise is not None else None,
+                "opening_as_of": found.as_of if found else account.opening_as_of,
+                "basis": found.basis if found else "",
+                "check": opening_check_body(openings.check(account, statement)) if statement else None,
+            }
+        )
+
+
+def opening_check_body(check) -> dict | None:
+    """A statement's opening beside the books' closing the day before, with each figure written out."""
+    if check is None:
+        return None
+    shown = lambda paise: format_inr(paise) if paise is not None else None  # noqa: E731
+    return {
+        "status": check.status,
+        "message": check.message,
+        "closing_on": check.closing_on.isoformat(),  # kept with the upload job, as JSON
+        "books_paise": check.books_paise,
+        "books_display": shown(check.books_paise),
+        "statement_paise": check.statement_paise,
+        "statement_display": shown(check.statement_paise),
+        "worked_back_paise": check.worked_back_paise,
+        "worked_back_display": shown(check.worked_back_paise),
+        "worked_back_as_of": check.worked_back_as_of.isoformat() if check.worked_back_as_of else None,
+    }
 
 
 @extend_schema(tags=["statements"])

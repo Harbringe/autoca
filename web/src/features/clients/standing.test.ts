@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { booksProgress, coverageText, latestEnd, monthCoverage, nextStep } from './standing'
+import { booksProgress, coverageText, latestEnd, monthCoverage, nextStep, wholeMonth } from './standing'
 
 const summary = (unresolved: number, pending_approval: number) => ({ unresolved, pending_approval })
 const books = (review_pending: boolean, signed_off_through: string | null) => ({ review_pending, signed_off_through })
@@ -70,5 +70,13 @@ describe('booksProgress', () => {
     const months = monthCoverage(2026, [])
     expect(booksProgress(months, '2026-04-20').due).toBe(0)
     expect(booksProgress(months, '2027-04-01').due).toBe(12)
+  })
+})
+
+describe('months Tally filled', () => {
+  it('count as covered, each to its last day, and a month it skipped does not', () => {
+    expect(wholeMonth('2026-02-01')).toEqual({ period_start: '2026-02-01', period_end: '2026-02-28' })
+    const months = monthCoverage(2025, ['2025-04-01', '2025-05-01', '2025-07-01'].map(wholeMonth))
+    expect(coverageText(months.slice(0, 4), 'a statement or Tally')).toBe('Months with a statement or Tally: Apr and May, Jul. Missing: Jun.')
   })
 })

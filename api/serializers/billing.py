@@ -31,14 +31,29 @@ class AllocationSerializer(MoneySerializerMixin, serializers.ModelSerializer):
     money = ("amount_paise",)
 
     kind_display = serializers.CharField(source="get_kind_display", read_only=True)
+    entry = serializers.UUIDField(source="line.entry_id", read_only=True)
     entry_no = serializers.IntegerField(source="line.entry.entry_no", read_only=True)
     voucher_type = serializers.CharField(source="line.entry.voucher_type", read_only=True)
     entry_date = serializers.DateField(source="line.entry.entry_date", read_only=True)
 
     class Meta:
         model = BillAllocation
-        fields = ["id", "kind", "kind_display", "amount_paise", "line", "entry_no", "voucher_type", "entry_date"]
+        fields = ["id", "kind", "kind_display", "amount_paise", "auto", "line", "entry", "entry_no", "voucher_type", "entry_date"]
         read_only_fields = fields
+
+
+class UnbilledVoucherSerializer(serializers.Serializer):
+    """A sale, purchase or note that is in the books with no bill: one row of the Purchases & Sales list."""
+
+    entry = serializers.UUIDField()
+    kind = serializers.ChoiceField(choices=BillKind.choices)
+    date = serializers.DateField()
+    voucher_type = serializers.CharField(help_text="The firm's own voucher type when it has one, else the standard type.")
+    entry_no = serializers.IntegerField()
+    reference = serializers.CharField(allow_blank=True, help_text="The number it had in Tally, when it came from there.")
+    account = serializers.CharField(help_text="The ledger on the money side: Cash, a bank account, or the party.")
+    paid = serializers.BooleanField(help_text="The money side is cash or a bank account, so nothing is owed.")
+    amount_paise = PaiseField()
 
 
 class BillSerializer(MoneySerializerMixin, serializers.ModelSerializer):

@@ -12,6 +12,7 @@ import datetime
 import pytest
 
 from banking.ingest import confirm_opening_balance
+from banking.models import BankAccount
 from banking.tests.support import ingest_fixture_statement
 from classify.engine import classify_statement, review, review_queue
 from classify.models import LedgerAccount, LedgerGroup
@@ -290,6 +291,7 @@ def test_without_a_confirmed_opening_there_is_no_difference_line(client, senior)
         classify_statement(result.statement)
         row = review_queue(client).filter(ledger__isnull=False).first()
         approve(row, membership=senior)
+        BankAccount.objects.update(opening_balance_paise=None, opening_as_of=None, opening_basis="")
 
         names = {r.name for r in trial_balance(client, FY).rows}
         assert "Difference in opening balances" not in names

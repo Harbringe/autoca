@@ -275,7 +275,7 @@ def test_discover_says_what_each_chosen_file_is_in_the_order_given(api, client_r
     )
     body = api.post(url(client_record, "discover"), {"files": files}, format="multipart").json()
     assert body["files"] == [
-        {"file": "vouchers.xml", "kind": "vouchers"},
+        {"file": "vouchers.xml", "kind": "vouchers", "date_from": "2025-04-01", "voucher_types": {}},
         {"file": "bank.xml", "kind": "bank_report"},
         {"file": "gst.xml", "kind": "ignored"},
     ]

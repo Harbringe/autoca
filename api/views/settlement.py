@@ -15,9 +15,10 @@ from ledger.models import Bill
 from ledger.settlement import Settlement
 
 
-def build_context(party, direction: str, amount_paise: int, *, already: int = 0) -> dict:
+def build_context(party, direction: str, amount_paise: int, *, already: int = 0, over_auto: bool = False, current=None) -> dict:
     """The party's open bills for this payment, and what the matcher would settle. A suggestion, not a decision."""
-    bills, proposal = settling.propose_for(party, direction, amount_paise)
+    bills, proposal = settling.propose_for(party, direction, amount_paise, over_auto=over_auto)
+    proposal = current or proposal
     return {
         "party": {"id": party.pk, "name": party.canonical_name},
         "amount_paise": amount_paise,

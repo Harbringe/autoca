@@ -9,6 +9,8 @@ from __future__ import annotations
 import datetime
 
 from django.db import transaction
+from django.db.models import Count, Max, Min
+from django.db.models.functions import TruncMonth
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status, viewsets
 from rest_framework.response import Response
@@ -19,7 +21,7 @@ from core.access import can_post, can_sign_off, get_visible_client
 from core.rbac import has_permission
 from ledger import books
 from ledger.editing import locked_through
-from ledger.models import BooksEvent, EntryMarker, JournalEntry
+from ledger.models import BooksEvent, EntryMarker, JournalEntry, TallyVoucher
 
 
 class NoteSerializer(serializers.Serializer):
@@ -82,6 +84,13 @@ class BooksEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class TallyVouchersInBooksSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    date_from = serializers.DateField(allow_null=True)
+    date_to = serializers.DateField(allow_null=True)
+    months = serializers.ListField(child=serializers.DateField(), help_text="The first day of each month that has any of them.")
+
+
 class BooksStatusSerializer(serializers.Serializer):
     signed_off_through = serializers.DateField(allow_null=True)
     review_pending = serializers.BooleanField()
@@ -104,6 +113,7 @@ class BooksStatusSerializer(serializers.Serializer):
     waiting = serializers.IntegerField(help_text="Rows still needing a decision or a posting.")
     ai_posted = serializers.IntegerField(help_text="Entries the AI posted that nobody has yet looked at.")
     ai_revised = serializers.IntegerField(help_text="Entries the AI changed after a correction, unlooked-at.")
+    tally_vouchers = TallyVouchersInBooksSerializer(help_text="The vouchers in the books that were imported from Tally, and the dates they run between.")
     can_request = serializers.BooleanField()
     can_sign_off = serializers.BooleanField()
     history = BooksEventSerializer(many=True)
@@ -131,6 +141,7 @@ class BooksView(viewsets.GenericViewSet):
         if through is not None:
             unsigned = unsigned.filter(entry_date__gt=through)
         waiting = review_queue(client).count()
+        imported = TallyVoucher.objects.filter(firm_id=client.firm_id, client=client)
         return {
             "signed_off_through": current.signed_off_through,
             "review_pending": current.review_pending,
@@ -160,6 +171,10 @@ class BooksView(viewsets.GenericViewSet):
             "waiting": waiting,
             "ai_posted": unsigned.filter(marker=EntryMarker.AI_POSTED).count(),
             "ai_revised": unsigned.filter(marker=EntryMarker.AI_REVISED).count(),
+            "tally_vouchers": {
+                **imported.aggregate(count=Count("pk"), date_from=Min("entry__entry_date"), date_to=Max("entry__entry_date")),
+                "months": imported.annotate(month=TruncMonth("entry__entry_date")).order_by("month").values_list("month", flat=True).distinct(),
+            },
             "can_request": (
                 has_permission(request.membership, "books.request")
                 and can_post(request.membership, client)

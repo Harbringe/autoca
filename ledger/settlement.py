@@ -8,6 +8,8 @@ on account or as an advance for a bill that has not arrived.
 balances every total, and only shows up months later as the wrong party owing the wrong amount, so nothing is ever
 allocated, or posted, to a party's account without a person having said what it settles. That is deliberately stricter
 than the automatic posting bank rows otherwise get, and it can be relaxed later once the matcher has a track record.
+The one exception is history imported from Tally with no bill references, which ``ledger.oldest_first`` matches, marks as its own, and
+gives up as soon as a person settles one of those payments here.
 
 Two halves, like ``ledger.billing``: ``propose`` is pure arithmetic with no database, and the rest writes allocations.
 """
@@ -21,14 +23,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from django.db import transaction
-from django.db.models import BigIntegerField, F, Sum, Value
+from django.db.models import BigIntegerField, F, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from classify.models import LedgerGroup, PartyRole
 from classify.treatment import Treatment
 from core.access import require_posting_rights
 from core.rbac import require_permission
-from ledger import billing, editing
+from ledger import billing, editing, oldest_first
 from ledger.models import AllocationKind, Bill, Direction, JournalEntry, JournalLine
 
 #: How many of the oldest open bills are searched for a set that adds up to the payment exactly, and how big a set.
@@ -63,7 +65,7 @@ class Proposal:
     allocations: tuple[tuple[object, int], ...]
     #: What is left after the bills, to be held on account or as an advance.
     remainder_paise: int
-    #: ``exact_one``, ``exact_set``, ``oldest_first`` or ``none``. Says how sure to be.
+    #: ``exact_one``, ``exact_set``, ``oldest_first``, ``current`` (as already matched) or ``none``. Says how sure to be.
     basis: str
 
 
@@ -115,29 +117,41 @@ class Settlement:
     remainder: str | None = None
 
 
-def open_bills_for(party, line_direction: str) -> list[Bill]:
+def open_bills_for(party, line_direction: str, *, over_auto: bool = False) -> list[Bill]:
     """The party's bills a line on the given side can settle, with what is still open on each, oldest first.
 
     A bill is settled from the opposite side of the party's account, so a payment (a debit on the account) can settle
     purchases and credit notes, and a receipt can settle sales and debit notes. Each bill carries ``open_paise``.
+    ``over_auto`` counts what only the system's own oldest-first matching has settled as still open: a person may decide otherwise.
     """
+    counted = Q(allocations__auto=False) if over_auto else None
     return list(
         Bill.objects.filter(firm_id=party.firm_id, party=party)
         .exclude(direction=line_direction)
-        .annotate(settled=Coalesce(Sum("allocations__amount_paise"), Value(0), output_field=BigIntegerField()))
+        .annotate(settled=Coalesce(Sum("allocations__amount_paise", filter=counted), Value(0), output_field=BigIntegerField()))
         .annotate(open_paise=F("total_paise") - F("settled"))
         .filter(open_paise__gt=0)
         .order_by("bill_date", "reference")
     )
 
 
-def propose_for(party, line_direction: str, amount_paise: int) -> tuple[list[Bill], Proposal]:
+def propose_for(party, line_direction: str, amount_paise: int, *, over_auto: bool = False) -> tuple[list[Bill], Proposal]:
     """The party's open bills for this payment, and what the matcher would settle. A suggestion, not a decision."""
-    bills = open_bills_for(party, line_direction)
+    bills = open_bills_for(party, line_direction, over_auto=over_auto)
     proposal = propose(
         amount_paise, [OpenBill(id=b.pk, reference=b.reference, bill_date=b.bill_date, open_paise=b.open_paise) for b in bills]
     )
     return bills, proposal
+
+
+def as_matched(line) -> Proposal | None:
+    """How the system's own oldest-first matching has this line now, for a person to change from; None if it matched nothing."""
+    taken = tuple(
+        line.allocations.filter(auto=True, bill__isnull=False)
+        .order_by("bill__bill_date", "bill__reference").values_list("bill_id", "amount_paise")
+    )
+    others = line.allocations.filter(auto=False).aggregate(s=Sum("amount_paise"))["s"] or 0
+    return Proposal(taken, line.amount_paise - others - sum(paise for _, paise in taken), "current") if taken else None
 
 
 def party_for_ledger(ledger):
@@ -260,8 +274,12 @@ def settle_entry(entry, settlement: Settlement, *, membership) -> int:
     line, left = party_line_of(entry)
     if left <= 0:
         raise billing.BillingError("This entry is already fully allocated.")
+    # The person's decision is weighed against the bills as if the system had matched nothing for this party, and the system's
+    # matches are then made again around it.
+    oldest_first.release(entry.client, parties=[line.party])
     validate(line.party, line.direction, left, settlement)
     apply(line, settlement, left)
+    oldest_first.rebuild(entry.client, [line.party])
     return left
 
 
@@ -322,14 +340,16 @@ def move_to_party_account(entry, settlement: Settlement, *, membership) -> int:
 
 
 def party_line_of(entry) -> tuple[JournalLine, int]:
-    """The line of a posted bank payment that sits on a party's own account, and how much of it is unallocated.
+    """The line of a posted payment that sits on a party's own account, and how much of it nobody has decided on.
 
-    Only a bank entry that still stands can be settled. A purchase or sales voucher also has a line on the party's
+    What only the system matched (oldest bill first) counts as undecided. A payment or receipt imported from Tally is settled like a
+    bank entry. Otherwise only a bank entry that still stands can be settled. A purchase or sales voucher also has a line on the party's
     account, but that line is the bill itself being booked, not money that moved; and an entry that has been corrected,
     or that is itself a correction, carries reversing lines that are not payments either. Settling one of those would
     pay a bill with something that was never paid.
     """
-    editing.require_bank_entry(entry)
+    if entry.voucher_type not in oldest_first.MONEY_VOUCHERS or not hasattr(entry, "tally_voucher"):
+        editing.require_bank_entry(entry)
     if entry.supersedes_id or entry.is_superseded:
         raise billing.BillingError(
             "This entry has been corrected, or is a correction, so it cannot be settled. Settle the entry that stands."
@@ -344,7 +364,8 @@ def party_line_of(entry) -> tuple[JournalLine, int]:
     )
     if line is None:
         raise billing.BillingError("This entry is not on a party's account, so there is nothing to settle.")
-    return line, billing.line_unallocated(line)
+    decided = line.allocations.filter(auto=False).aggregate(total=Sum("amount_paise"))["total"] or 0
+    return line, line.amount_paise - decided
 
 
 def line_direction_for(transaction_row) -> str:

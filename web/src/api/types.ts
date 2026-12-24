@@ -90,6 +90,9 @@ export interface FileProblem {
   message: string
 }
 
+/** A period of one account that no statement on file covers, with the bank's balance on each side. */
+export type MissingPeriod = Schemas['StatementGap']
+
 /** What a statement upload's job reports when it finishes. */
 export interface IngestResult {
   statement: string
@@ -104,6 +107,23 @@ export interface IngestResult {
   books_balance_before_paise?: number | null
   books_balance_before_display?: string | null
   /** Periods the bank says it stopped printing at its entry limit: the last transactions of each may not be in the file. */
+  /** Every statement the file gave: more than one when several were joined into it with a gap, or two accounts, between them. */
+  statements?: {
+    id: string
+    bank_account: string
+    bank_account_label: string
+    period_start: string
+    period_end: string
+    rows: number
+    opening_balance_display: string
+    closing_balance_display: string
+  }[]
+  /** Parts of a joined file that could not be read. The rest was loaded. */
+  unread_parts?: { pages: [number, number]; period: [string, string] | null; message: string }[]
+  /** Rows the file printed more than once, counted once. */
+  repeated_in_file?: number
+  /** What is still missing from the accounts in this file, now that it is in. */
+  missing_periods?: MissingPeriod[]
   cut_short?: { limit: number; from: string | null; to: string | null }[]
   suggested: number
   queued_for_review: number

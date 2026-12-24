@@ -27,6 +27,8 @@ import { doneLine, isGapFailure, readingOrder, summariseBatch, type BatchItem, t
 import { formatDate, formatPaise, parseDate, parseRupees, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
+import { MissingPeriods } from './MissingPeriods'
+import { missingDays } from './gapWords'
 import { ACCEPT, ACCEPTED_NAME } from '@/lib/fileTypes'
 
 const MAX_BYTES = 25 * 1024 * 1024
@@ -277,9 +279,9 @@ function Chooser({
         <div className="mb-1 font-medium text-foreground">What to upload</div>
         <ul className="list-disc space-y-0.5 pl-5">
           <li>The client’s <strong>bank account statement</strong>, as downloaded from net banking: a PDF, an Excel sheet (.xlsx or .xls), a CSV or a Word file. Any bank.</li>
-          <li>One file for each statement. If you join several into one PDF, their dates must not overlap or leave a gap.</li>
+          <li>Several statements joined into one file are fine. Days printed twice are counted once, and a missing period is shown so you can upload it later.</li>
           <li>A photo or scan (JPG, PNG, TIFF) is read by the assistant when that is switched on. A downloaded file is always more reliable than a photo.</li>
-          <li>Up to 25 MB each. Choose several at once and they are read one after another; a statement with a gap before it is tried again once the rest are in, and one that needs you (a password, say) is left for you to open.</li>
+          <li>Up to 25 MB each. Choose several at once and they are read one after another, in any order. One that needs you (a password, say) is left for you to open.</li>
           <li>The account is recognised from the statement, so a new account is set up for you.</li>
         </ul>
       </div>
@@ -314,7 +316,7 @@ function BatchRow({ clientId, item, onOpenAlone }: { clientId: string; item: Bat
   } else if (o?.kind === 'done') {
     icon = <CheckCircle2 className="size-4 text-success" aria-hidden />
     const period = o.statement ? `${formatDate(o.statement.period_start)} to ${formatDate(o.statement.period_end)}` : ''
-    line = [o.account?.label, period, doneLine(o), o.result.cut_short?.length ? 'the bank stopped it at its entry limit, so check the last transactions are there' : ''].filter(Boolean).join(' · ')
+    line = [o.account?.label, period, doneLine(o), o.result.missing_periods?.length ? `still missing ${o.result.missing_periods.map(missingDays).join(' and ')}` : '', o.result.unread_parts?.length ? `${plural(o.result.unread_parts.length, 'part')} of the file not read` : '', o.result.cut_short?.length ? 'the bank stopped it at its entry limit, so check the last transactions are there' : ''].filter(Boolean).join(' · ')
     tone = ''
   } else if (o?.kind === 'password') {
     icon = <CircleAlert className="size-4 text-warning" aria-hidden />
@@ -543,13 +545,18 @@ function Done({
   const openingWorkedBack = !!result.opening_inferred && !!statement
   const booksDisagree = result.books_balance_before_paise != null && !!statement
 
-  const facts: [string, string | number][] = [
+  const stretches = result.statements ?? []
+  const joined = stretches.length > 1
+  const unread = result.unread_parts ?? []
+
+  const facts: [string, string | number][] = joined ? [['Rows read', result.rows_created]] : [
     ['Bank account', account?.label ?? '—'],
     ['Period', statement ? `${formatDate(statement.period_start)} to ${formatDate(statement.period_end)}` : '—'],
     ['Rows read', result.rows_created],
   ]
   if (result.rows_already_present) facts.push(['Already on file (skipped)', result.rows_already_present])
-  if (statement) {
+  if (result.repeated_in_file) facts.push(['Printed twice in the file (counted once)', result.repeated_in_file])
+  if (statement && !joined) {
     facts.push(['Opening balance', statement.opening_balance_display ?? '—'])
     facts.push(['Closing balance', statement.closing_balance_display ?? '—'])
   }
@@ -578,6 +585,47 @@ function Done({
           </div>
         ))}
       </dl>
+
+      {joined && (
+        <div className="grid gap-2 text-sm">
+          <p>This file holds several statements. They are on file as:</p>
+          <ul className="divide-y rounded-lg border">
+            {stretches.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-4 px-3 py-2">
+                <span>
+                  <span className="num font-medium">
+                    {formatDate(s.period_start)} to {formatDate(s.period_end)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {' '}
+                    · {s.bank_account_label} · {plural(s.rows, 'row')}
+                  </span>
+                </span>
+                <span className="num text-muted-foreground">
+                  {s.opening_balance_display} to {s.closing_balance_display}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {unread.length > 0 && (
+        <div role="alert" className="rounded-md border border-destructive/40 bg-destructive-bg px-3 py-2 text-sm">
+          <p className="font-semibold">{unread.length === 1 ? 'One part of this file was not read' : `${unread.length} parts of this file were not read`}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {unread.map((part) => (
+              <li key={part.pages[0]}>
+                {part.pages[0] === part.pages[1] ? `Page ${part.pages[0]}` : `Pages ${part.pages[0]} to ${part.pages[1]}`}
+                {part.period ? ` (${formatDate(part.period[0])} to ${formatDate(part.period[1])})` : ''}: {part.message}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1">Everything else was loaded. Download that period from the bank again and upload it on its own.</p>
+        </div>
+      )}
+
+      <MissingPeriods gaps={result.missing_periods ?? []} />
 
       {openingWorkedBack && (
         <p role="status" className="rounded-md border border-accent-edge bg-accent px-3 py-2 text-sm text-accent-foreground">
@@ -677,14 +725,16 @@ export function OpeningBalance({
 }) {
   const { can } = useSession()
   const invalidate = useInvalidateClient(clientId)
+  // What the statements on file call for comes first: an earlier year that has since arrived starts the books earlier.
+  const called = account.opening_to_confirm
   const [amount, setAmount] = useState(
-    account.opening_balance_paise != null
+    called ? String(called.balance_paise / 100) : account.opening_balance_paise != null
       ? String(account.opening_balance_paise / 100)
       : statement?.opening_balance_paise != null
         ? String(statement.opening_balance_paise / 100)
         : '',
   )
-  const [asOf, setAsOf] = useState(formatDate(account.opening_as_of ?? statement?.period_start ?? ''))
+  const [asOf, setAsOf] = useState(formatDate(called?.as_of ?? account.opening_as_of ?? statement?.period_start ?? ''))
   const [error, setError] = useState<string | null>(null)
   // The server refuses a figure that contradicts the statement beginning on that date; the person may keep it on purpose.
   const [differs, setDiffers] = useState(false)

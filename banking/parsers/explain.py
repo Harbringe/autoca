@@ -99,6 +99,19 @@ def _run(keys, earlier: int, at: int) -> int:
     return count
 
 
+def printed_period(text: str):
+    """The first "from ... to ..." printed in ``text``, as two dates, or ``None``."""
+    for match in _PRINTED_PERIOD.finditer(" ".join((text or "").split())):
+        start, end = as_date(match.group(1)), as_date(match.group(2))
+        if start and end and start <= end:
+            return start, end
+    return None
+
+
+def is_cut_short(text: str) -> bool:
+    return _CUT_SHORT.search(" ".join((text or "").split())) is not None
+
+
 def cut_short(text: str) -> list[dict]:
     """The periods the bank stopped printing before their end, going by its own note, as ``{"limit", "from", "to"}`` (ISO dates).
 

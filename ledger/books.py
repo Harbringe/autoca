@@ -275,6 +275,10 @@ def return_for_changes(client, membership, note: str) -> BooksEvent:
     return _event(client, BooksAction.RETURNED, actor=membership.user, note=note)
 
 
+class StatementMissingError(BooksError):
+    """A bank account has a period with no statement inside the dates being closed."""
+
+
 def _require_ready(client, through: datetime.date, previous: datetime.date | None) -> None:
     """What must hold before books are approved or sealed through ``through``: nothing waiting, nothing unchecked."""
     waiting = _waiting(client, through=through)
@@ -291,6 +295,18 @@ def _require_ready(client, through: datetime.date, previous: datetime.date | Non
         unchecked = unchecked.filter(entry_date__gt=previous)
     if unchecked.exists():
         raise AiEntriesUncheckedError(unchecked.count())
+
+    # A bank account with a period missing is not finished, whatever else is: those transactions are in nobody's books.
+    from banking.models import BankAccount
+    from ledger.reconciliation import gap_words, open_gaps
+
+    for account in BankAccount.objects.filter(firm_id=client.firm_id, client=client):
+        gaps = open_gaps(account, through)
+        if gaps:
+            raise StatementMissingError(
+                f"{account} has no statement on file {gap_words(gaps[0])}, so the books cannot be closed through {through:%d-%m-%Y}. "
+                f"Upload a statement that covers it, or close through {gaps[0].after:%d-%m-%Y}."
+            )
 
     # Where the books and a document or the bank disagree, someone has fixed it or said why it can stand.
     from ledger import close

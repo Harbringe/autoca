@@ -44,6 +44,7 @@ ERROR_CODES = {
     "ColumnInferenceError": "columns_not_inferred",
     "StatementParseError": "statement_unreadable",
     "StatementContinuityError": "statement_period_missing",
+    "StatementConflictError": "statement_conflicts_with_another",
     "StatementElsewhereError": "statement_elsewhere",
     "StatementOverlapsTallyError": "statement_overlaps_tally_import",
     "AlreadyPostedError": "already_posted",
@@ -235,6 +236,7 @@ def expected_exceptions() -> tuple[type[Exception], ...]:
     from django.core.exceptions import PermissionDenied
 
     from banking.ingest import (
+        StatementConflictError,
         StatementContinuityError,
         StatementElsewhereError,
         StatementOverlapsTallyError,
@@ -263,6 +265,7 @@ def expected_exceptions() -> tuple[type[Exception], ...]:
         # A corrupt or non-PDF upload is an outcome, not a bug. PdfTruncationError
         # subclasses this one.
         PdfExtractionError,
+        StatementConflictError,
         StatementContinuityError,
         StatementElsewhereError,
         StatementOverlapsTallyError,

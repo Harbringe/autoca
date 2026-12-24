@@ -6584,6 +6584,10 @@ export interface components {
             /** Format: date */
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
+            /** @description Periods between this account's statements that no statement covers. */
+            readonly missing_periods: components["schemas"]["StatementGap"][];
+            /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
+            readonly opening_to_confirm: components["schemas"]["OpeningToConfirm"] | null;
             readonly is_active: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -6612,6 +6616,10 @@ export interface components {
             /** Format: date */
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
+            /** @description Periods between this account's statements that no statement covers. */
+            readonly missing_periods: components["schemas"]["StatementGap"][];
+            /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
+            readonly opening_to_confirm: components["schemas"]["OpeningToConfirm"] | null;
             readonly is_active: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -10649,6 +10657,18 @@ export interface components {
             remaining_paise: number;
             remaining_display: string;
         };
+        /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
+        OpeningToConfirm: {
+            /** Format: date */
+            as_of: string;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            balance_paise: number;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly balance_display: string | null;
+        };
         /**
          * @description * `found` - found
          *     * `not_found` - not_found
@@ -13907,6 +13927,40 @@ export interface components {
             /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
             readonly total_credit_display: string | null;
         };
+        /** @description A period of one account with no statement on file, and the bank's balance on each side of it. */
+        StatementGap: {
+            /**
+             * Format: date
+             * @description The last day on file before the gap.
+             */
+            after: string;
+            /**
+             * Format: date
+             * @description The first day on file after it.
+             */
+            before: string;
+            /**
+             * Format: int64
+             * @description The balance the account closed at on `after`.
+             */
+            from_paise: number;
+            /**
+             * Format: int64
+             * @description The balance it opened at on `before`.
+             */
+            to_paise: number;
+            /**
+             * Format: int64
+             * @description What the missing transactions must add up to.
+             */
+            movement_paise: number;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly from_display: string | null;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly to_display: string | null;
+            /** @description The amount with Indian digit grouping, e.g. ₹6,03,490.57. */
+            readonly movement_display: string | null;
+        };
         StatementRow: {
             key: string;
             label: string;
@@ -14076,7 +14130,7 @@ export interface components {
              */
             layout: string;
             /**
-             * @description Accept a statement that does not continue from the last one on file. A gap means a missing period, so this defaults to refusing; set it only when the earlier period genuinely is not available.
+             * @description No longer needed and ignored: a statement that leaves a gap is loaded, and the missing period is shown on the account (`missing_periods`) until a statement that covers it is uploaded.
              * @default false
              */
             allow_gap: boolean;

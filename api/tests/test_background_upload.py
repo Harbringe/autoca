@@ -103,7 +103,9 @@ def only_job(firm):
 
 
 def strip_ids(result: dict) -> dict:
-    return {k: v for k, v in result.items() if k not in {"statement", "bank_account"}}
+    kept = {k: v for k, v in result.items() if k not in {"statement", "bank_account"}}
+    kept["statements"] = [{k: v for k, v in s.items() if k not in {"id", "bank_account"}} for s in result["statements"]]
+    return kept
 
 
 # ---------------------------------------------------------------------------

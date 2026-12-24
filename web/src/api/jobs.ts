@@ -70,6 +70,10 @@ export const UPLOAD_PROBLEMS: Record<string, { title: string; help: string }> = 
     title: 'Some transactions are in this file twice, or missing from it',
     help: 'This usually happens when several statements are joined into one file. Download them from the bank again as separate files, with no dates in common and none left out, then choose them all here together.',
   },
+  statement_conflicts_with_another: {
+    title: 'This disagrees with a statement already on file',
+    help: 'Both cover the same days but print different transactions, so loading it could count money twice.',
+  },
   statement_period_missing: {
     title: 'A period is missing before this statement',
     help: 'The last statement on file for this account ends before this one starts. Upload the missing months first, or import this one anyway if the gap is intended.',

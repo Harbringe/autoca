@@ -30,6 +30,7 @@ import { Select } from '@/components/ui/controls'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDate, formatPaise, plural } from '@/lib/format'
 import { useSession } from '@/session/session'
+import { MissingPeriods } from './MissingPeriods'
 import { PartiesFound } from './PartiesFound'
 import { groupByAccount, rowsHeadline } from './statementGroups'
 import { usePageSize } from '@/lib/pageSizes'
@@ -214,6 +215,27 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
                   )}
                 </div>
               </div>
+              {a.has_opening_balance && a.opening_to_confirm && (
+                <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent-edge bg-accent px-4 py-3 text-sm">
+                  <p className="min-w-0 flex-1">
+                    <b className="font-semibold">Earlier statements are on file and lead up to the opening balance.</b> The books can now start from{' '}
+                    {formatDate(a.opening_to_confirm.as_of)} at {a.opening_to_confirm.balance_display}. Rows from before{' '}
+                    {formatDate(a.opening_as_of)} cannot be posted until you confirm this.
+                  </p>
+                  {can('ledger.manage') && (
+                    <Button size="sm" onClick={() => setOpening(a)}>
+                      Move the opening balance
+                    </Button>
+                  )}
+                </div>
+              )}
+              <MissingPeriods gaps={a.missing_periods ?? []}>
+                {can('document.upload') && (
+                  <Button size="sm" variant="outline" onClick={upload.open}>
+                    <FileUp /> Upload the missing statement
+                  </Button>
+                )}
+              </MissingPeriods>
               {list.length === 0 ? (
                 <p className="rounded-md border border-dashed px-3 py-4 text-sm text-muted-foreground">No statement is on file for this account yet.</p>
               ) : (

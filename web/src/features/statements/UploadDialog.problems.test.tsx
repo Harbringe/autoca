@@ -58,3 +58,21 @@ it('warns when a statement that was read had been cut short by the bank', async 
   await choose('june.pdf')
   expect(await screen.findByText(/stopped this statement for 01-06-2025 to 30-06-2025 at 150 entries/)).toBeInTheDocument()
 })
+
+it('lists every statement a joined file held, the period still missing and any part not read', async () => {
+  const stretch = (id: string, a: string, b: string, rows: number) => ({ id, bank_account: 'b1', bank_account_label: 'Test Bank A/c 0001', period_start: a, period_end: b, rows, opening_balance_display: '₹1.00', closing_balance_display: '₹2.00' })
+  post.mockResolvedValue({
+    ...cut,
+    result: {
+      ...cut.result, cut_short: [], repeated_in_file: 14,
+      statements: [stretch('s1', '2025-04-01', '2025-05-31', 100), stretch('s2', '2025-07-01', '2025-07-31', 48)],
+      unread_parts: [{ pages: [19, 24], period: ['2025-08-01', '2025-08-31'], message: 'Row 3 does not add up.' }],
+      missing_periods: [{ after: '2025-05-31', before: '2025-07-01', from_display: '₹2.00', to_display: '₹1.00', movement_display: '-₹1.00' }],
+    },
+  })
+  await choose('joined.pdf')
+  expect(await screen.findByText(/This file holds several statements/)).toBeInTheDocument()
+  expect(screen.getByText('01-07-2025 to 31-07-2025')).toBeInTheDocument()
+  expect(screen.getByText(/Missing: 01-06-2025 to 30-06-2025/)).toBeInTheDocument()
+  expect(screen.getByText(/Pages 19 to 24 \(01-08-2025 to 31-08-2025\): Row 3 does not add up\./)).toBeInTheDocument()
+})

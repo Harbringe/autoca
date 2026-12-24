@@ -25,6 +25,7 @@ from api.serializers.banking import (
     LayoutPreviewSerializer,
     MergeAccountSerializer,
     OpeningBalanceSerializer,
+    StatementGapSerializer,
     StatementSerializer,
     StatementTransactionSerializer,
     StatementUploadSerializer,
@@ -33,6 +34,7 @@ from api.serializers.core import JobSerializer
 from api.throttles import enforce
 from api.views.base import ClientScopedMixin, FirmScopedViewSet
 from banking.accounts import merge_account, remove_account
+from banking.coverage import coverage
 from banking.ingest import confirm_opening_balance, ingest_statement
 from banking.models import BankAccount, Statement, StatementTransaction
 from banking.preview import preview as layout_preview
@@ -162,8 +164,9 @@ def _drop_job_for_removed_statement(firm_id, key: str) -> None:
     job = Job.objects.filter(firm_id=firm_id, idempotency_key=key, status=JobStatus.SUCCEEDED).first()
     if job is None:
         return
-    statement_id = (job.result or {}).get("statement")
-    if not statement_id or not Statement.objects.filter(firm_id=firm_id, pk=statement_id).exists():
+    result = job.result or {}
+    ids = {s["id"] for s in result.get("statements") or []} or {result.get("statement")} - {None, ""}
+    if not ids or Statement.objects.filter(firm_id=firm_id, pk__in=ids).count() < len(ids):
         job.delete()
 
 
@@ -197,7 +200,12 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
     lap("read_and_save")
     stage("Sorting the rows into ledgers")
     seed_client(client, created_by=user)
-    classified = classify_statement(result.statement)
+    statements = result.statements or (result.statement,)
+    placed = queued = 0
+    for statement in statements:
+        classified = classify_statement(statement)
+        placed += classified.placed
+        queued += classified.queued
     lap("classify")
 
     # Money moved between the client's own accounts shows as a withdrawal in one statement and a deposit in the other. Pairing the two
@@ -236,7 +244,7 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
     # time through the next-batch endpoint. The model is never asked from here: a
     # rate limit part-way through used to abandon the rest, and the wait sat inside
     # this request.
-    waiting = mark_waiting(_unresolved_in(result.statement).filter(model_state__isnull=True))
+    waiting = mark_waiting(_unresolved_in(statements).filter(model_state__isnull=True))
 
     # What a rule is very sure of goes straight into the books, as a working
     # draft: nothing is permanent until a senior signs off, and each of these is
@@ -249,7 +257,7 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
     lap("auto_post")
     # Where an upload's time went, so a slow one can be explained from the log (rows, then seconds per stage).
     logging.getLogger("autoca.upload").info(
-        "statement upload: %d rows, %.1fs in all: %s", len(result.parsed) if result.parsed is not None else 0, time.monotonic() - started, timings
+        "statement upload: %d rows, %.1fs in all: %s", sum(s.transaction_count for s in statements), time.monotonic() - started, timings
     )
 
     return {
@@ -262,24 +270,47 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
         "opening_inferred": result.opening_inferred,
         # The books disagree with where this statement starts (see banking.ingest._books_disagree); None when they agree.
         "cut_short": list(result.cut_short),
+        # One file can hold several statements: each stretch of it that proves out, any part that could not be read, and how many rows
+        # it printed twice.
+        "statements": [
+            {
+                "id": str(s.pk),
+                "bank_account": str(s.bank_account_id),
+                "bank_account_label": str(s.bank_account),
+                "period_start": s.period_start.isoformat(),
+                "period_end": s.period_end.isoformat(),
+                "rows": s.transaction_count,
+                "opening_balance_display": format_inr(s.opening_balance_paise),
+                "closing_balance_display": format_inr(s.closing_balance_paise),
+            }
+            for s in statements
+        ],
+        "unread_parts": list(result.unread),
+        "repeated_in_file": result.repeated_in_file,
+        # What is still missing from the accounts this file belongs to, now that it is in.
+        "missing_periods": [
+            {"bank_account_label": str(account), **StatementGapSerializer(gap).data}
+            for account in {s.bank_account_id: s.bank_account for s in statements}.values()
+            for gap in coverage(account).gaps
+        ],
         "books_balance_before_paise": result.books_balance_before_paise,
         "books_balance_before_display": format_inr(result.books_balance_before_paise) if result.books_balance_before_paise is not None else None,
-        "suggested": classified.placed,
-        "queued_for_review": classified.queued,
+        "suggested": placed,
+        "queued_for_review": queued,
         "waiting_for_assistant": waiting,
         "auto_posted": auto_posted,
         "matched_to_invoices": matched,
         # Where this statement's own rows stand now, after rules and auto-posting.
         # The three always add up to the rows in the statement; the counters above are the
         # steps' own tallies, which overlap and are not for showing a person.
-        **_where_rows_stand(result.statement),
+        **_where_rows_stand(statements),
     }
 
 
-def _where_rows_stand(statement) -> dict:
+def _where_rows_stand(statements) -> dict:
     from classify.models import TransactionClassification
 
-    rows = TransactionClassification.objects.filter(transaction__statement=statement).prefetch_related(
+    rows = TransactionClassification.objects.filter(transaction__statement__in=[s.pk for s in statements]).prefetch_related(
         "transaction__journal_entries"
     )
     posted = ready = unplaced = 0
@@ -294,12 +325,12 @@ def _where_rows_stand(statement) -> dict:
     return {"rows_posted": posted, "rows_ready_to_post": ready, "rows_need_ledger": unplaced}
 
 
-def _unresolved_in(statement):
-    """The statement's own unresolved rows, for the model tier."""
+def _unresolved_in(statements):
+    """The statements' own unresolved rows, for the model tier."""
     from classify.models import TransactionClassification
 
     return TransactionClassification.objects.filter(
-        firm_id=statement.firm_id, transaction__statement=statement, ledger__isnull=True
+        firm_id=statements[0].firm_id, transaction__statement__in=[s.pk for s in statements], ledger__isnull=True
     )
 
 
@@ -389,12 +420,18 @@ class BankAccountViewSet(ClientScopedMixin, FirmScopedViewSet):
         account = self.get_object()
         payload = OpeningBalanceSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
+        opened = account.opening_as_of
         confirm_opening_balance(
             account,
             balance_paise=payload.validated_data["opening_balance_paise"],
             as_of=payload.validated_data["opening_as_of"],
             check_difference=not payload.validated_data["acknowledge_difference"],
         )
+        if opened is not None and account.opening_as_of < opened:
+            # Rows from before the old date were held back; those a rule is sure of go in now, as they would have at the upload.
+            from ledger.approval import auto_post_client
+
+            auto_post_client(account.client)
         return Response(BankAccountDetailSerializer(account).data)
 
 

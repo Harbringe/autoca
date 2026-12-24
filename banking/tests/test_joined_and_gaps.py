@@ -21,7 +21,7 @@ from banking.parsers.sections import read_joined, split, stitch
 from banking.removal import remove_statement
 from classify.engine import classify_statement, review
 from classify.models import LedgerAccount, TransactionClassification
-from classify.seeds import seed_client
+from classify.seeds import contra_ledger_for, seed_client
 from core.db.session import firm_context
 from core.models import Role
 from core.provisioning import add_member, create_client, create_firm, create_user
@@ -31,6 +31,7 @@ from ledger.approval import NotApprovableError, approve
 from ledger.books import StatementMissingError, _require_ready
 from ledger.close import close_report
 from ledger.reconciliation import check_balance
+from ledger.reports import trial_balance
 
 
 def d(day, month, year=2026):
@@ -269,3 +270,25 @@ def test_the_books_follow_the_bank_across_a_fill_and_an_earlier_year(client, sen
     account.refresh_from_db()
     for day, paise in ((d(5, 5, 2025), 1100), (d(31, 3), 1000), (d(31, 7), 1950)):
         assert check_balance(account, day).matches and check_balance(account, day).statement_balance_paise == paise
+
+
+def test_a_transfer_from_before_the_other_accounts_opening_is_not_counted_on_top_of_it(client, senior):
+    """Last year arrives for one account only. A transfer in it to the client's other account is already inside that one's opening."""
+    second = made(d(1, 4), d(30, 4), 7000, [(d(4, 4), 10), (d(5, 4), 10), (d(6, 4), 10)], number="900000000000002")
+    first, other = load(client, APRIL).bank_account, load(client, second, name="b.pdf").bank_account
+    confirm_opening_balance(first, balance_paise=1000, as_of=d(1, 4))
+    confirm_opening_balance(other, balance_paise=7000, as_of=d(1, 4))
+    result = load(client, LAST_YEAR, name="last-year.pdf")
+    first.refresh_from_db()
+    confirm_opening_balance(first, balance_paise=100, as_of=d(1, 4, 2025))
+    classify_statement(result.statement)
+    transfer = TransactionClassification.objects.get(transaction__statement=result.statement, transaction__debit_paise=100)
+    approve(review(transfer, contra_ledger_for(other), learn=False)[0], membership=senior)
+
+    check = check_balance(other, d(3, 4))
+    assert (check.ledger_balance_paise, check.statement_balance_paise) == (7000, 7000)
+    books = trial_balance(client, 2026)
+    shown = {row.name: row.opening_paise + row.debit_paise - row.credit_paise for row in books.rows}
+    assert shown[other.ledger_name] == 7000 and books.balances
+    # The year the transfer was made in still shows it.
+    assert {row.name: row.debit_paise for row in trial_balance(client, 2025).rows}[other.ledger_name] == 100

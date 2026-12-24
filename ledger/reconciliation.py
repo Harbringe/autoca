@@ -148,8 +148,11 @@ def ledger_balance(bank_account, as_of: datetime.date) -> int:
 
     The opening balance is included because it is real money the client had
     before this system saw anything. A client onboarding mid-year whose opening
-    balance was never confirmed will not reconcile, and should not. Entries dated
-    before the opening are already inside it, so they are not added on top.
+    balance was never confirmed will not reconcile, and should not.
+
+    Entries from before the opening date are not added on top: the opening is the whole of the account's history up to that day. They
+    arise from an earlier year imported from Tally, or when another account of the client's has one on file and a transfer in it was to
+    this one.
     """
     from banking.openings import carried_openings
 

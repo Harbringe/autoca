@@ -36,6 +36,7 @@ class Command(BaseCommand):
         parser.add_argument("--concurrency", type=int, default=1, help="Jobs read at once.")
 
     def handle(self, *args, once=False, check=False, idle=2.0, concurrency=1, **options):
+        import banking.held_rows  # noqa: F401 -- registers the posting of rows an opening held back
         import banking.upload_jobs  # noqa: F401 -- registers the statement reader
         import ledger.tally_jobs  # noqa: F401 -- registers the Tally import poster
         import ledger.tally_read  # noqa: F401 -- registers the Tally file reader

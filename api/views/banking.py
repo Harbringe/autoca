@@ -38,6 +38,7 @@ from api.views.base import ClientScopedMixin, FirmScopedViewSet
 from banking import openings
 from banking.accounts import merge_account, remove_account
 from banking.coverage import coverage
+from banking.held_rows import post_held_rows
 from banking.ingest import confirm_opening_balance, ingest_statement
 from banking.models import BankAccount, Statement, StatementTransaction
 from banking.preview import preview as layout_preview
@@ -433,9 +434,7 @@ class BankAccountViewSet(ClientScopedMixin, FirmScopedViewSet):
         )
         if opened is not None and account.opening_as_of < opened:
             # Rows from before the old date were held back; those a rule is sure of go in now, as they would have at the upload.
-            from ledger.approval import auto_post_client
-
-            auto_post_client(account.client)
+            post_held_rows(account.client, request.user)
         return Response(BankAccountDetailSerializer(account).data)
 
     @extend_schema(

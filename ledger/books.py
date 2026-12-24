@@ -305,7 +305,9 @@ def _require_ready(client, through: datetime.date, previous: datetime.date | Non
         if gaps:
             raise StatementMissingError(
                 f"{account} has no statement on file {gap_words(gaps[0])}, so the books cannot be closed through {through:%d-%m-%Y}. "
-                f"Upload a statement that covers it, or close through {gaps[0].after:%d-%m-%Y}."
+                f"Upload a statement that covers it, or close through {gaps[0].after:%d-%m-%Y}. If the bank cannot give you that statement, "
+                "enter those transactions by hand in the day book: once they add up to the balance the next statement opens with, the "
+                "books can be closed."
             )
 
     # Where the books and a document or the bank disagree, someone has fixed it or said why it can stand.

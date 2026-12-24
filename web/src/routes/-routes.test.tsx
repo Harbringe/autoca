@@ -18,6 +18,19 @@ vi.mock('@/features/shell/Shell', () => ({
   ),
 }))
 
+type AnyRouter = { state: { status: string } }
+const opened: AnyRouter[] = []
+
+// Loads every screen of the app: slow on a busy machine, and not what any one test is timing.
+beforeAll(async () => {
+  await import('@/routeTree.gen')
+}, 90_000)
+
+// A page still loading when its test ends would be drawn after the test window is gone, which fails the whole run.
+afterEach(async () => {
+  for (const router of opened.splice(0)) await vi.waitFor(() => expect(router.state.status).toBe('idle'), { timeout: 15_000 })
+})
+
 async function renderAt(url: string) {
   const { routeTree } = await import('@/routeTree.gen')
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }) })
@@ -26,6 +39,7 @@ async function renderAt(url: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  opened.push(router)
   return router
 }
 

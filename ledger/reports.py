@@ -362,6 +362,9 @@ def _balances(client, financial_year: int) -> tuple[tuple[LedgerBalance, ...], R
     bank_accounts = list(client.bank_accounts.filter(opening_balance_paise__isnull=False))
     imported = _imported_openings(client, financial_year, {normal_name(a.ledger_name) for a in bank_accounts})
     superseded = _history_before_openings(client, imported)
+    for account in bank_accounts:
+        if account.opening_as_of <= end:
+            superseded[account.ledger_name] = _balance_before(client, account.ledger_name, account.opening_as_of)
 
     balances: dict[str, dict] = {}
     earlier_results = 0
@@ -470,6 +473,14 @@ def _history_before_openings(client, imported) -> dict[str, int]:
         for row in rows:
             out[row["ledger_account__name"]] = row["total"] or 0
     return out
+
+
+def _balance_before(client, name: str, day) -> int:
+    """What the journal holds on one ledger from before ``day``, which that ledger's opening balance already includes."""
+    lines = JournalLine.objects.filter(
+        firm_id=client.firm_id, entry__client=client, entry__entry_date__lt=day, ledger_account__name=name
+    )
+    return lines.aggregate(total=Sum("signed_paise"))["total"] or 0
 
 
 def _footer(client, financial_year: int, start, end) -> ReportFooter:

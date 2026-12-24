@@ -17,7 +17,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 import banking.upload_jobs  # noqa: F401 -- registers the statement reader with the queue
+from banking import held_rows
+from banking.ingest import confirm_opening_balance
 from banking.models import Statement, StatementTransaction
+from banking.tests.test_joined_and_gaps import APRIL, load
 from core import jobqueue
 from core.db.session import firm_context
 from core.jobs import enqueue_job
@@ -86,6 +89,21 @@ def upload(api, client, data: bytes = PDF, name: str = "axis.pdf", **extra):
 
 def work():
     return jobqueue.run_once("test-reader", heartbeat_factory=QuietBeat)
+
+
+def test_moving_an_opening_earlier_leaves_the_posting_to_the_reader(api, firm, client_record, monkeypatch):
+    posted_for = []
+    monkeypatch.setattr("ledger.approval.auto_post_client", lambda client: posted_for.append(client.pk) or 3)
+    with firm_context(firm.pk):
+        account = load(client_record, APRIL).bank_account
+        confirm_opening_balance(account, balance_paise=1000, as_of=datetime.date(2026, 4, 1))
+    body = {"opening_balance_paise": 100, "opening_as_of": "2025-04-01"}
+    moved = api.post(f"{V1}/clients/{client_record.pk}/bank-accounts/{account.pk}/opening-balance/", body, format="json")
+    assert moved.status_code == 200 and posted_for == []
+    work()
+    job = only_job(firm)
+    assert posted_for == [client_record.pk]
+    assert (job.kind, job.status, job.message) == (held_rows.KIND, "SUCCEEDED", "Posted 3 earlier rows")
 
 
 def counts(firm):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+from collections import Counter
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -26,7 +27,13 @@ from integrations.registry import get_storage
 from ledger.models import ImportStatus, LedgerImportRun
 from ledger.tally_import import TallyImportError, _require_rights
 from ledger.tally_split import split_by_month
-from ledger.tally_voucher_import import _keep_file, normalise_type_map, stage_month
+from ledger.tally_voucher_import import (
+    _keep_file,
+    month_seed,
+    normalise_type_map,
+    replace_month,
+    stage_month,
+)
 from ledger.tally_vouchers import parse_vouchers, voucher_file_limit
 
 logger = logging.getLogger(__name__)
@@ -84,8 +91,9 @@ def run(ctx: jobqueue.JobContext) -> None:
         raise TallyImportError("There are no vouchers to import in this file.")
 
     types = meta.get("voucher_types") or {}
-    seed = f"{document.sha256}|{json.dumps(sorted(types.items()))}"
+    seed = month_seed(document, types)
     made: list[str] = []
+    left_out, unknown = 0, Counter()
     failed: list[dict[str, str]] = []
     for number, (month, vouchers) in enumerate(months, start=1):
         ctx.say(f"Reading month {number} of {len(months)}")
@@ -94,6 +102,9 @@ def run(ctx: jobqueue.JobContext) -> None:
         try:
             with firm_context(claim.firm_id), transaction.atomic():
                 staged, _reused = stage_month(client, user, vouchers, skipped, month, seed, types, document)
+                replace_month(client, document, month, staged)
+            left_out += staged.counts["skipped"]
+            unknown.update(staged.counts["unknown_types"])
             made.append(str(staged.pk))
         except Exception as exc:  # one month that cannot be staged (signed off, say) must not stop the others
             if not exc.__class__.__name__.startswith(("Tally", "EntryLocked")):
@@ -102,7 +113,8 @@ def run(ctx: jobqueue.JobContext) -> None:
     # The worker has no ambient firm, and the job row is the firm's: its last write is made inside the firm's context.
     with firm_context(claim.firm_id):
         ctx.hold()
-        ctx.complete({"runs": made, "months": len(months), "failed": failed}, message=f"Read {len(months)} months")
+        result = {"runs": made, "months": len(months), "failed": failed, "left_out": left_out, "unknown_types": dict(unknown)}
+        ctx.complete(result, message=f"Read {len(months)} months")
 
 
 jobqueue.register(KIND, run)

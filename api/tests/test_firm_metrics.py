@@ -8,6 +8,7 @@ import pytest
 from django.utils import timezone
 
 from api.tests.conftest import member, sign_in
+from banking.models import BankAccount
 from classify.treatment import ReviewBand
 from core.db.session import firm_context
 from core.models import Client, ClientAssignment, Role
@@ -131,6 +132,8 @@ def test_accuracy_counts_changed_placements_against(api, client_record, statemen
 
 
 def test_needs_attention_gives_a_code_and_a_sentence(api, client_record, statement):
+    with firm_context(client_record.firm_id):
+        BankAccount.objects.update(opening_balance_paise=None, opening_as_of=None, opening_basis="")
     body = _get(api).json()
     codes = {r["code"] for r in _row(body, client_record)["needs_attention"]}
     assert "opening_balance_unconfirmed" in codes

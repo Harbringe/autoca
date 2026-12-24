@@ -13,6 +13,7 @@ import datetime
 import pytest
 
 from banking.ingest import confirm_opening_balance
+from banking.models import BankAccount
 from banking.tests.support import ingest_fixture_statement
 from classify.engine import classify_statement, review, review_queue
 from classify.models import LedgerAccount, LedgerGroup
@@ -104,6 +105,9 @@ def test_a_break_with_everything_posted_and_no_opening_balance_names_the_opening
         seed_client(client)
         classify_statement(result.statement)
         approve_everything(client, senior)
+        # An account from before openings were filled in from the statement.
+        BankAccount.objects.update(opening_balance_paise=None, opening_as_of=None, opening_basis="")
+        result.bank_account.refresh_from_db()
 
         check = check_balance(result.bank_account, datetime.date(2026, 6, 3))
 

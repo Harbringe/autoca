@@ -26,6 +26,13 @@ _CARD_WORDS = re.compile(r"\bcredit card\b")
 _COMPANY_WORDS = re.compile(r"\b(ltd|limited|pvt|private|traders|trading|industries|agro|agency|agencies|enterprises|stores|corp|co|company|distributors|foods|oils)\b")
 _TCS = re.compile(r"\btcs\b")
 _ACCOUNT_NUMBER = re.compile(r"\d{6,}")
+_GST_WORDS = ("cgst", "sgst", "igst", "utgst", "cess")
+#: Words that say a ledger is what was bought, sold or spent on, whatever tax its name also carries ("Purchase IGST").
+_HEAD_WORDS = re.compile(r"\b(purchases?|sales?|expenses?|transport(ation)?|freight|cartage|charges)\b")
+#: Words that say it is the tax after all ("Input IGST on Purchase").
+_TAX_WORDS = re.compile(r"\b(input|output|payable|receivable|credit|itc)\b")
+#: The party of a sale or a purchase: the voucher itself says who the customer or the supplier is.
+_SALE_PARTY, _PURCHASE_PARTY = "The customer on a sale", "The supplier on a purchase"
 
 
 @dataclass
@@ -67,7 +74,7 @@ def name_group(name: str) -> tuple[str, str] | None:
         return G.LOAN, "A loan or cash-credit account by name"
     if _BANK_WORDS.search(key) and _ACCOUNT_NUMBER.search(key):
         return G.BANK, "A bank account by name and number"
-    if any(t in key for t in ("cgst", "sgst", "igst", "utgst", "cess")):
+    if any(t in key for t in _GST_WORDS) and not _head_named_after_tax(key):
         return G.DUTIES_AND_TAXES, "GST by name"
     if _TCS.search(key):
         return G.CURRENT_ASSET, "Tax collected at source by name"
@@ -78,6 +85,35 @@ def name_group(name: str) -> tuple[str, str] | None:
     if "suspense" in key:
         return G.SUSPENSE, "Suspense by name"
     return None
+
+
+def _head_named_after_tax(key: str) -> bool:
+    """Whether a name carries both a tax and what the tax is on, so the name alone cannot say which the ledger is."""
+    return any(t in key for t in _GST_WORDS) and bool(_HEAD_WORDS.search(key)) and not _TAX_WORDS.search(key)
+
+
+def _head_or_tax(line, lines) -> tuple[str, str]:
+    """A ledger named "Purchase IGST" or "IGST on Purchase", told apart by the money: the tax is always the smaller part of its side."""
+    key = normal_name(line.ledger)
+    same_side = [abs(o.signed_paise) for o in lines if (o.signed_paise > 0) == (line.signed_paise > 0)]
+    if abs(line.signed_paise) < max(same_side):
+        return G.DUTIES_AND_TAXES, "GST by name, and the smaller part of its vouchers"
+    if re.search(r"\bpurchases?\b", key):
+        return G.PURCHASE, "A purchase head by name; the tax is on another ledger"
+    if re.search(r"\bsales?\b", key):
+        return G.SALES, "A sales head by name; the tax is on another ledger"
+    return G.INDIRECT_EXPENSE, "An expense by name; the tax is on another ledger"
+
+
+def _best(counts: Counter) -> tuple[tuple[str, str], bool]:
+    """The group a ledger's votes come to, with the reason, and whether they really disagreed.
+
+    Being the customer on one sale, or the supplier on one purchase, says who a party is; however many payments and receipts follow
+    only say that money moved. So those votes settle it between them when there are any, and the rest are not counted.
+    """
+    parties = Counter({vote: n for vote, n in counts.items() if vote[1] in (_SALE_PARTY, _PURCHASE_PARTY)})
+    deciding = parties or counts
+    return deciding.most_common(1)[0][0], len({group for group, _reason in deciding}) > 1
 
 
 def _account_for(name: str, group: str) -> AccountProposal | None:
@@ -145,10 +181,12 @@ def discover(
             settled = name_group(line.ledger)
             if settled:
                 vote(line.ledger, *settled)
+            elif _head_named_after_tax(key):
+                vote(line.ledger, *_head_or_tax(line, v.lines))
             elif v.tally_type in (VoucherType.SALES, VoucherType.CREDIT_NOTE) or v.tally_type in ("Sales", "Credit Note"):
-                vote(line.ledger, G.DEBTOR if line.is_party else G.SALES, "The customer on a sale" if line.is_party else "Booked as the sales head")
+                vote(line.ledger, G.DEBTOR if line.is_party else G.SALES, _SALE_PARTY if line.is_party else "Booked as the sales head")
             elif v.tally_type in (VoucherType.PURCHASE, VoucherType.DEBIT_NOTE) or v.tally_type in ("Purchase", "Debit Note"):
-                vote(line.ledger, G.CREDITOR if line.is_party else G.PURCHASE, "The supplier on a purchase" if line.is_party else "Booked as the purchase head")
+                vote(line.ledger, G.CREDITOR if line.is_party else G.PURCHASE, _PURCHASE_PARTY if line.is_party else "Booked as the purchase head")
             elif v.tally_type == "Receipt":
                 vote(line.ledger, G.DEBTOR if line.bills else (G.INDIRECT_INCOME if line.signed_paise < 0 else G.SUSPENSE), "Received from", weak=not line.bills)
             elif v.tally_type == "Payment":
@@ -184,7 +222,7 @@ def discover(
     group_votes: dict[str, Counter] = defaultdict(Counter)
     for key, (_written, parent, settled_group) in masters.items():
         if settled_group is None and parent and votes.get(key) and not unsure_only.get(key, False):
-            group_votes[normal_name(parent)][votes[key].most_common(1)[0][0][0]] += 1
+            group_votes[normal_name(parent)][_best(votes[key])[0][0]] += 1
 
     out = Discovery()
     for key, counts in sorted(votes.items(), key=lambda kv: spelled[kv[0]].lower()):
@@ -195,7 +233,7 @@ def discover(
             if settled_group is not None:
                 group, reason, unsure = settled_group, f"Its group in Tally: {parent or 'none given'}", False
             else:  # the file puts it under a group of the firm's own that we cannot place
-                own = counts.most_common(1)[0][0] if counts else (G.SUSPENSE, "")
+                own = _best(counts)[0] if counts else (G.SUSPENSE, "")
                 siblings = group_votes.get(normal_name(parent))
                 group, reason, unsure = own[0], f"Tally puts it under {parent!r}, which is not a standard group; check it", True
                 if siblings:
@@ -211,8 +249,7 @@ def discover(
             if account is not None:
                 out.accounts.append(account)
             continue
-        (group, reason), top = counts.most_common(1)[0]
-        split = len({g for g, _r in counts}) > 1
+        (group, reason), split = _best(counts)
         out.ledgers.append(
             Proposal(name=spelled[key], group=group, reason=reason, uses=uses.get(key, 0), unsure=unsure_only.get(key, False) or split)
         )

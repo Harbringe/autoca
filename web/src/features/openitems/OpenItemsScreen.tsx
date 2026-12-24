@@ -189,7 +189,7 @@ function Actions({
   )
 }
 
-function SettleDialog({ clientId, entryId, mode = 'settle', onClose }: { clientId: string; entryId: string; mode?: 'settle' | 'move'; onClose: () => void }) {
+export function SettleDialog({ clientId, entryId, mode = 'settle', onClose }: { clientId: string; entryId: string; mode?: 'settle' | 'move'; onClose: () => void }) {
   const moving = mode === 'move'
   const context = useQuery(moving ? entryMoveContext(clientId, entryId) : entrySettlement(clientId, entryId))
   const settleOnly = useSettleEntry(clientId)

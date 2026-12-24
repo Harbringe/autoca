@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/errors'
 import type { MastersRun, VoucherRun } from '@/api/queries/tallyImport'
-import { guessVoucherType, importEverything, type ChosenFile, type ImportDeps } from './importEverything'
+import { importEverything, type ChosenFile, type ImportDeps } from './importEverything'
 
 const file = (name: string) => new File(['x'], name)
 const run = (over: Partial<VoucherRun['counts']> = {}, extra: Partial<VoucherRun> = {}): VoucherRun =>
@@ -22,7 +22,6 @@ function deps(over: Partial<ImportDeps> = {}): ImportDeps {
     isReadJob: ((a: unknown) => (a as { kind?: string }).kind === 'tally.read') as ImportDeps['isReadJob'],
     waitForRead: vi.fn().mockResolvedValue({ status: 'SUCCEEDED', result: { months: 3 } }),
     confirmVouchers: vi.fn().mockResolvedValue(run({}, { status: 'CONFIRMED', result: { posted: 28 } })),
-    refreshVouchers: vi.fn().mockResolvedValue(run()),
     postAll: vi.fn().mockResolvedValue({ queued: 3 }),
     stageMasters: vi.fn().mockResolvedValue(masters()),
     confirmMasters: vi.fn().mockResolvedValue(masters()),
@@ -53,31 +52,57 @@ describe('importEverything', () => {
     expect(lines).toEqual(['Year.xml was read into 3 months.', '3 months queued to post, oldest first.'])
   })
 
-  it('reads a firm\'s own voucher type by its name, says so, and posts', async () => {
-    const d = deps({ stageVouchers: vi.fn().mockResolvedValue(run({ unknown_types: { 'GST SALE': 42 } })) })
-    const lines = await importEverything([vouchers()], [], d)
-    expect(d.refreshVouchers).toHaveBeenCalledWith('r1', { 'GST SALE': 'sales' })
+  it('reads a firm\'s own voucher type as what its name plainly is, says so, and posts', async () => {
+    const d = deps()
+    const lines = await importEverything([{ ...vouchers(), voucherTypes: { 'GST SALE': 'sales' } }], [], d)
+    expect(d.stageVouchers).toHaveBeenCalledWith(expect.any(File), { 'GST SALE': 'sales' })
     expect(d.confirmVouchers).toHaveBeenCalledTimes(1)
     expect(lines[0]).toBe('Transactions.json: GST SALE was read as Sales.')
   })
 
-  it('leaves a voucher type whose name does not say what it is for the person to settle', async () => {
+  it('leaves voucher types for the person to settle when any name does not say what it is', async () => {
     const d = deps({ stageVouchers: vi.fn().mockResolvedValue(run({ unknown_types: { 'GST SALE': 42, 'Adjustment Entry': 3 } })) })
-    const lines = await importEverything([vouchers()], [], d)
-    expect(d.refreshVouchers).not.toHaveBeenCalled()
+    const lines = await importEverything([{ ...vouchers(), voucherTypes: { 'GST SALE': 'sales', 'Adjustment Entry': '' } }], [], d)
+    expect(d.stageVouchers).toHaveBeenCalledWith(expect.any(File))
     expect(d.confirmVouchers).not.toHaveBeenCalled()
     expect(lines[0]).toContain('Adjustment Entry')
     expect(lines[0]).toContain('Say what they count as')
   })
 
-  it('names what a voucher type plainly is, and nothing it cannot tell', () => {
-    expect(guessVoucherType('GST SALE')).toBe('sales')
-    expect(guessVoucherType('Sales Return')).toBe('credit note')
-    expect(guessVoucherType('Purchase Return')).toBe('debit note')
-    expect(guessVoucherType('D/Note')).toBe('debit note')
-    expect(guessVoucherType('Cash Payment')).toBe('payment')
-    expect(guessVoucherType('Adjustment Entry')).toBe('')
-    expect(guessVoucherType('Return Inward')).toBe('')
+  describe('a large file, read by a worker', () => {
+    const large = (result: object) => ({
+      stageVouchers: vi.fn().mockResolvedValue({ kind: 'tally.read', id: 'j1' }),
+      waitForRead: vi.fn().mockResolvedValue({ status: 'SUCCEEDED', result }),
+    })
+
+    it('dates the opening balances by the year its vouchers begin in, not by today', async () => {
+      const d = deps(large({ months: 12 }))
+      const lines = await importEverything([{ ...vouchers('Year.xml'), dateFrom: '2025-04-01' }, { file: file('List.xml'), kind: 'ledgers' }], [], d)
+      expect(d.stageMasters).toHaveBeenCalledWith(expect.any(File), 2025)
+      expect(lines).toContain('Opening balances from List.xml were brought in as at 1 April 2025.')
+    })
+
+    it('sends what its own voucher types plainly are, and says so', async () => {
+      const d = deps(large({ months: 12, left_out: 0, unknown_types: {} }))
+      const lines = await importEverything([{ ...vouchers('Year.xml'), voucherTypes: { 'GST SALE': 'sales' } }], [], d)
+      expect(d.stageVouchers).toHaveBeenCalledWith(expect.any(File), { 'GST SALE': 'sales' })
+      expect(lines[0]).toBe('Year.xml: GST SALE was read as Sales.')
+      expect(d.postAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('posts nothing while a voucher type is unsettled, and says what to do', async () => {
+      const d = deps(large({ months: 12, left_out: 500, unknown_types: { 'Adjustment Entry': 500 } }))
+      const lines = await importEverything([{ ...vouchers('Year.xml'), voucherTypes: { 'Adjustment Entry': '' } }], [], d)
+      expect(d.postAll).not.toHaveBeenCalled()
+      expect(lines.at(-1)).toContain('Adjustment Entry')
+    })
+
+    it('says how many vouchers were left out and which months could not be read', async () => {
+      const d = deps(large({ months: 12, left_out: 3, unknown_types: {}, failed: [{ month: '2025-04', reason: 'The books are signed off.' }] }))
+      const lines = await importEverything([vouchers('Year.xml')], [], d)
+      expect(lines[0]).toContain('3 vouchers were left out')
+      expect(lines[1]).toBe('Year.xml: 2025-04 was not read. The books are signed off.')
+    })
   })
 
   it('leaves a file where nothing could be posted, with where to see why', async () => {

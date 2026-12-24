@@ -3,9 +3,9 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { raw } from '@/api/client'
-import { bills as billsQuery, invoiceReadings } from '@/api/queries/bills'
+import { bills as billsQuery, invoiceReadings, unbilledVouchers } from '@/api/queries/bills'
 import { clientDetail } from '@/api/queries/clients'
-import type { Bill, Client, InvoiceReading } from '@/api/types'
+import type { Bill, Client, InvoiceReading, UnbilledVoucher } from '@/api/types'
 import { PurchasesScreen } from './PurchasesScreen'
 
 vi.mock('@/api/client', () => ({ raw: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
@@ -27,10 +27,11 @@ const WAITING = reading({
   attention: 'The client’s GSTIN is not on this file.',
 })
 
-function renderIt(data: { bills?: Bill[]; readings?: InvoiceReading[] } = {}) {
+function renderIt(data: { bills?: Bill[]; readings?: InvoiceReading[]; unbilled?: UnbilledVoucher[] } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
   queryClient.setQueryData(billsQuery('c1').queryKey, data.bills ?? [bill({}), bill({ id: 'b3', kind: 'SALES', party_name: 'Mehta Stores', reference: 'SL-1', total_paise: 500000, open_paise: 0, bill_date: '2025-10-05' })])
   queryClient.setQueryData(invoiceReadings('c1').queryKey, data.readings ?? [WAITING])
+  queryClient.setQueryData(unbilledVouchers('c1', 2025).queryKey, data.unbilled ?? [])
   queryClient.setQueryData(clientDetail('c1').queryKey, { id: 'c1', name: 'Acme', can_post: true } as unknown as Client)
   render(
     <QueryClientProvider client={queryClient}>
@@ -43,6 +44,29 @@ beforeEach(() => {
   navigate.mockReset()
   vi.mocked(raw.post).mockReset()
   vi.mocked(raw.delete).mockReset()
+})
+
+describe('Sales that are no bill', () => {
+  const row = (over: Partial<UnbilledVoucher>): UnbilledVoucher =>
+    ({ entry: 'e1', kind: 'SALES', date: '2025-10-07', voucher_type: 'Counter Sale', entry_no: 4, reference: '77', account: 'Cash', paid: true, amount_paise: 5000, ...over }) as UnbilledVoucher
+
+  it('lists a cash sale as paid, finds it under its own tab, and opens it in the Day Book', async () => {
+    renderIt({ unbilled: [row({}), row({ entry: 'e2', reference: '78', account: 'Odd Stores', paid: false })] })
+    const table = await screen.findByRole('table', { name: /Purchases and sales/ })
+    expect(within(table).getByText('No bill made')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Sales 3' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Cash sales 1' }))
+    expect(within(table).queryByText('Mehta Stores')).toBeNull()
+    expect(within(table).queryByText('No bill made')).toBeNull()
+    await userEvent.click(within(table).getByText('Cash'))
+    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/clients/$clientId/daybook', search: { entry: 'e1' } }))
+  })
+
+  it('has no cash sales tab when there are none', async () => {
+    renderIt()
+    await screen.findByRole('table', { name: /Purchases and sales/ })
+    expect(screen.queryByRole('tab', { name: /Cash sales/ })).toBeNull()
+  })
 })
 
 describe('Purchases & Sales as a list of receipts', () => {

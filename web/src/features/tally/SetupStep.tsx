@@ -15,7 +15,6 @@ import {
   useConfirmVouchers,
   useDiscover,
   usePostAll,
-  useRefreshVoucherRun,
   useSetup,
   useStageBankReports,
   useStageMasters,
@@ -47,7 +46,6 @@ export function SetupStep({ clientId }: { clientId: string }) {
   const setup = useSetup(clientId)
   const stageVouchers = useStageVouchers(clientId)
   const confirmVouchers = useConfirmVouchers(clientId)
-  const refreshVouchers = useRefreshVoucherRun(clientId)
   const postAll = usePostAll(clientId)
   const stageMasters = useStageMasters(clientId)
   const confirmMasters = useConfirmMasters(clientId)
@@ -119,17 +117,16 @@ export function SetupStep({ clientId }: { clientId: string }) {
         return
       }
       setDone(made)
-      const chosen: ChosenFile[] = files.map((file, i) => ({
-        file,
-        kind: kinds[i]?.file === file.name ? kinds[i].kind : (kinds.find((k) => k.file === file.name)?.kind ?? 'ignored'),
-      }))
+      const chosen: ChosenFile[] = files.map((file, i) => {
+        const read = kinds[i]?.file === file.name ? kinds[i] : kinds.find((k) => k.file === file.name)
+        return { file, kind: read?.kind ?? 'ignored', dateFrom: read?.date_from, voucherTypes: read?.voucher_types }
+      })
       try {
         const lines = await importEverything(chosen, found?.reports ?? [], {
-          stageVouchers: (file) => stageVouchers.mutateAsync({ file }),
+          stageVouchers: (file, voucherTypes) => stageVouchers.mutateAsync({ file, voucherTypes }),
           isReadJob,
           waitForRead: (job) => waitForJob(job, (j) => setWorking(j.message || 'Reading the file…')),
           confirmVouchers: (runId) => confirmVouchers.mutateAsync({ runId }),
-          refreshVouchers: (runId, voucherTypes) => refreshVouchers.mutateAsync({ runId, voucherTypes }),
           postAll: () => postAll.mutateAsync({}),
           stageMasters: (file, financialYear) => stageMasters.mutateAsync({ file, financialYear, includeOpenings: true }),
           confirmMasters: (runId) => confirmMasters.mutateAsync({ runId, resolutions: [] }),
@@ -184,10 +181,23 @@ export function SetupStep({ clientId }: { clientId: string }) {
 
       {found && (
         <div className="grid gap-3">
+          <div role="status" className="rounded-md border border-accent-edge bg-accent p-3 text-sm text-accent-foreground" data-testid="not-imported-yet">
+            <b>Nothing is imported yet.</b> This is only a preview of what is in {files.length === 1 ? 'the file' : 'the files'}. Check the ledgers, then press the green Create button at the
+            bottom.
+          </div>
+          {hasVouchers && found.master_files === 0 && found.ledgers.length > 0 && (
+            <div role="note" className="rounded-md border border-accent-edge p-3 text-sm" data-testid="no-ledger-list">
+              <p className="font-semibold text-accent-foreground">Tally’s list of ledgers is not among these files.</p>
+              <p className="mt-1 text-foreground">
+                Without it the groups below are worked out from the vouchers, and no opening balances come in, so bank, cash and party balances will not equal Tally’s. In Tally, export
+                Masters &gt; Ledgers with opening balances and choose it together with the vouchers. You can also go on now and set the openings later.
+              </p>
+            </div>
+          )}
           <p className="text-sm" data-testid="discovery">
             {plural(found.vouchers, 'voucher')} in {plural(found.voucher_files, 'file')}, {plural(found.reports.length, 'bank report')} and{' '}
             {plural(found.master_files, 'ledger list')}. {found.ledgers.length} ledgers and {found.accounts.length} bank accounts are not in this client yet.
-            {found.master_files === 0 && found.ledgers.length > 0 && (
+            {!hasVouchers && found.master_files === 0 && found.ledgers.length > 0 && (
               <>
                 {' '}
                 Their groups are guesses from the money; add Tally&apos;s ledger list (Masters &gt; Ledgers, exported from Tally) to use the real groups.
@@ -332,7 +342,7 @@ export function SetupStep({ clientId }: { clientId: string }) {
             </div>
           )}
 
-          <div>
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t bg-card px-4 py-3">
             <Button
               loading={setup.isPending || working !== null}
               disabled={chosenLedgers.length + chosenAccounts.length === 0 && !toImport}
@@ -341,6 +351,7 @@ export function SetupStep({ clientId }: { clientId: string }) {
               Create {plural(chosenLedgers.length, 'ledger')} and {plural(chosenAccounts.length, 'bank account')}
               {hasVouchers ? ', then import the vouchers' : toImport ? ', then import the rest' : ''}
             </Button>
+            {!setup.isPending && working === null && <span className="text-sm text-muted-foreground">Nothing is imported until you press this.</span>}
           </div>
         </div>
       )}

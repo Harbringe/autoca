@@ -17,6 +17,7 @@ from __future__ import annotations
 import dataclasses
 import datetime
 import hashlib
+import json
 import logging
 import os
 from collections import Counter
@@ -42,7 +43,7 @@ from core.identity import invoice_key, normalise_gstin, supplier_identity
 from documents.models import Document, DocumentKind, DocumentStatus, PipelineTier
 from integrations.registry import get_storage
 from integrations.storage.base import StorageAdapter
-from ledger import editing
+from ledger import editing, oldest_first
 from ledger.approval import allocate_voucher_number
 from ledger.billing import BillingError, allocate, line_unallocated, open_amount
 from ledger.consolidate import former_ledgers
@@ -77,7 +78,8 @@ from ledger.tally_import import (
 from ledger.tally_learning import learn_rules
 from ledger.tally_parse import normal_name
 from ledger.tally_plan import Facts, Planned, is_known_type, is_mappable, plan_voucher
-from ledger.tally_vouchers import ParsedVoucher, VoucherLine, parse_vouchers
+from ledger.tally_split import split_by_month
+from ledger.tally_vouchers import ParsedVoucher, VoucherLine, parse_vouchers, voucher_file_limit
 
 logger = logging.getLogger("autoca.tally")
 
@@ -126,6 +128,59 @@ def stage_month(client, user, vouchers, skipped, month: str, seed: str, type_map
     choices give the same run again."""
     digest = hashlib.sha256(f"{seed}|{month}".encode()).hexdigest()
     return _stage(client, user, vouchers, skipped, digest, None, None, type_map, document)
+
+
+def month_seed(document, types: dict[str, str]) -> str:
+    """What makes one reading of a large file, with one set of answers, itself: the same again finds the months already staged."""
+    return f"{document.sha256}|{json.dumps(sorted(types.items()))}"
+
+
+def _set_aside(run_ids) -> None:
+    """Take previews that have been replaced out of the queue, unless somebody started posting one meanwhile."""
+    # A run not yet written has no "posting" in its result (an empty object, or none), and SQL does not call that "not true": a plain
+    # ``exclude(result__posting=True)`` dropped such a row, so the old preview stayed in the queue beside the one that replaced it.
+    LedgerImportRun.objects.filter(pk__in=run_ids, status=ImportStatus.PREVIEW).filter(
+        Q(result__isnull=True) | ~Q(result__has_key="posting") | Q(result__posting=False)
+    ).update(status=ImportStatus.DISCARDED)
+
+
+def replace_month(client, document, month: str, fresh: LedgerImportRun) -> None:
+    """Leave ``fresh`` as the only waiting import of this month of the file."""
+    older = LedgerImportRun.objects.filter(
+        firm_id=client.firm_id, client=client, kind=ImportKind.VOUCHERS, document=document, counts__date_from__startswith=month
+    ).exclude(pk=fresh.pk)
+    _set_aside(list(older.values_list("pk", flat=True)))
+
+
+def _read_months_again(run: LedgerImportRun, user, data: bytes, types) -> LedgerImportRun:
+    """``refresh_run`` for one month of a large file: the file is read under the large-file limit and only the months concerned are staged.
+
+    An answer about the firm's own voucher types settles every waiting month of the file that asked about them, not this one alone.
+    """
+    client, document = run.client, run.document
+    types = normalise_type_map(types)
+    month = run.counts["date_from"][:7]
+    wanted = {month}
+    waiting = LedgerImportRun.objects.filter(
+        firm_id=client.firm_id, client=client, kind=ImportKind.VOUCHERS, document=document, status=ImportStatus.PREVIEW
+    )
+    for counts in waiting.values_list("counts", flat=True):
+        if any(normal_name(name) in types for name in counts.get("unknown_types", {})):
+            wanted.add(counts["date_from"][:7])
+    parsed = parse_vouchers(data, document.original_filename, max_bytes=voucher_file_limit(document.original_filename))
+    fresh = None
+    with transaction.atomic():
+        for number, (name, vouchers) in enumerate(split_by_month(parsed.vouchers)):
+            if name not in wanted:
+                continue
+            skipped = parsed.skipped if number == 0 else []  # as when it was first read: they ride with the first month
+            staged, _reused = stage_month(client, user, vouchers, skipped, name, month_seed(document, types), types, document)
+            replace_month(client, document, name, staged)
+            if name == month:
+                fresh = staged
+    if fresh is None:
+        raise TallyImportError("This month is no longer in the stored file. Upload it again.")
+    return fresh
 
 
 def stage_vouchers(client, membership, user, *, data: bytes, filename: str, date_from=None, date_to=None, voucher_types=None):
@@ -406,13 +461,11 @@ def refresh_run(run: LedgerImportRun, membership, user, *, voucher_types=None) -
     except (PermissionError, FileNotFoundError, KeyError):
         raise TallyImportError("The file for this import is no longer stored, so it cannot be read again. Upload it again.") from None
     types = voucher_types if voucher_types is not None else run.counts.get("type_map")
+    if len(data) > settings.TALLY_SYNC_READ_BYTES:
+        return _read_months_again(run, user, data, types)
     fresh, _reused = stage_vouchers(client, membership, user, data=data, filename=document.original_filename, voucher_types=types)
     if fresh.pk != run.pk:  # only if nobody started posting the old one meanwhile
-        # A run not yet written has no "posting" in its result (an empty object, or none), and SQL does not call that "not true": a plain
-        # ``exclude(result__posting=True)`` dropped such a row, so the old preview stayed in the queue beside the one that replaced it.
-        LedgerImportRun.objects.filter(pk=run.pk, status=ImportStatus.PREVIEW).filter(
-            Q(result__isnull=True) | ~Q(result__has_key="posting") | Q(result__posting=False)
-        ).update(status=ImportStatus.DISCARDED)
+        _set_aside([run.pk])
     return fresh
 
 
@@ -461,6 +514,11 @@ def confirm_vouchers(run: LedgerImportRun, membership, user, *, allow_overlap: b
     except Exception as exc:  # learning is a bonus; it must never undo or block the books
         logger.warning("Learning from a Tally import failed (%s)", type(exc).__name__)
         rule_ids = []
+    # Payments Tally tied to no bill go to the oldest ones, now that this run's bills and payments are all in.
+    try:
+        result["matched_oldest_first"] = oldest_first.rebuild(client)
+    except Exception as exc:  # the books are right without it; the payments simply stay unallocated
+        logger.warning("Matching payments to the oldest bills failed (%s)", type(exc).__name__)
     result["rules_learned"] = len(rule_ids)
     result["rule_ids"] = rule_ids
     # Conditional: a run that is no longer waiting (discarded by someone meanwhile) is never turned back into a posted one.
@@ -566,7 +624,7 @@ def _write(client, user, run, row, ledgers) -> dict:
     )
     if not figures:
         _keep_gstin(row, line_ledgers, parties)
-    unmatched = _settle(client, lines, row["lines"])
+    unmatched = _settle(client, lines, row["lines"], money=row["voucher_type"] in oldest_first.MONEY_VOUCHERS)
     made = _bill(client, bill_party, entry, row, figures, date, year) if figures else False
     stock = _stock(client, user, run, row, date)
     return {"bill": made, "unmatched": unmatched, "bank_rows": 0, "stock": stock}
@@ -689,14 +747,17 @@ def _bill(client, party, entry, row, f, date, year) -> bool | None:
     return True
 
 
-def _settle(client, line_objects, row_lines) -> int:
-    """Settle bills the way Tally's bill allocations say. Returns how many references could not be applied."""
+def _settle(client, line_objects, row_lines, *, money: bool = False) -> int:
+    """Settle bills the way Tally's bill allocations say. Returns how many references could not be applied.
+
+    ``money`` is a payment or receipt: a new reference on one of those is money Tally holds under its own name, not a bill.
+    """
     unmatched = 0
     for obj, (_name, _signed, bills) in zip(line_objects, row_lines, strict=True):
         if obj.party_id is None:
             continue
         for ref, kind, paise in bills:
-            if kind == "New Ref":
+            if kind == "New Ref" and not money:
                 continue  # this line is the bill itself
             bill = None
             if kind == "Agst Ref":
@@ -705,13 +766,15 @@ def _settle(client, line_objects, row_lines) -> int:
                     .exclude(direction=obj.direction)
                     .first()
                 )
+                if bill is not None:
+                    oldest_first.release(client, bills=[bill])  # Tally's own word comes before the system's match
             try:
                 against = min(paise, open_amount(bill), line_unallocated(obj)) if bill is not None else 0
                 if against > 0:
                     allocate(obj, amount_paise=against, bill=bill)
                 rest = min(paise - against, line_unallocated(obj))
                 if rest > 0:
-                    allocate(obj, amount_paise=rest, kind=AllocationKind.ADVANCE if kind == "Advance" else AllocationKind.ON_ACCOUNT)
+                    allocate(obj, amount_paise=rest, kind=AllocationKind.ADVANCE if kind in ("Advance", "New Ref") else AllocationKind.ON_ACCOUNT)
                 if bill is None and kind == "Agst Ref":
                     unmatched += 1  # named a bill that is not in these books: left on account for a person to apply
             except BillingError:
@@ -737,6 +800,8 @@ def undo_run(run: LedgerImportRun, membership, user) -> LedgerImportRun:
             .select_related("entry")
         )
         entry_ids = [link.entry_id for link in links]
+        # The system's own matches are not somebody's work to protect: another month's payment on a bill of this one is let go.
+        oldest_first.release(client, bills=list(Bill.objects.filter(entry__in=entry_ids).values_list("pk", flat=True)))
         for link in links:
             editing.require_editable(link.entry)
             bill = Bill.objects.filter(entry=link.entry).first()
@@ -768,4 +833,5 @@ def undo_run(run: LedgerImportRun, membership, user) -> LedgerImportRun:
         run.status = ImportStatus.DISCARDED
         run.result = {**run.result, "undone": len(links)}
         run.save(update_fields=["status", "result"])
+        oldest_first.rebuild(client)
     return run

@@ -191,7 +191,6 @@ def test_two_real_payments_alike_on_one_day_are_both_kept(client):
 
 def test_an_earlier_year_asks_for_the_opening_to_move(client):
     account = load(client, APRIL).bank_account
-    assert opening_to_confirm(account) == {"as_of": d(1, 4), "balance_paise": 1000}
     confirm_opening_balance(account, balance_paise=1000, as_of=d(1, 4))
     assert opening_to_confirm(account) is None
 
@@ -202,6 +201,17 @@ def test_an_earlier_year_asks_for_the_opening_to_move(client):
     assert len(coverage(account).spans) == 1
     confirm_opening_balance(account, balance_paise=100, as_of=d(1, 4, 2025))
     assert opening_to_confirm(account) is None
+
+
+def test_an_opening_nobody_confirmed_moves_back_by_itself_and_the_earlier_rows_can_be_posted(client):
+    account = load(client, APRIL).bank_account
+    assert (account.opening_as_of, account.opening_balance_paise) == (d(1, 4), 1000) and opening_to_confirm(account) is None
+
+    result = load(client, LAST_YEAR, name="last-year.pdf")
+    account.refresh_from_db()
+    assert (account.opening_as_of, account.opening_balance_paise) == (d(1, 4, 2025), 100) and opening_to_confirm(account) is None
+    earliest = result.statement.transactions.order_by("value_date").first()
+    assert earliest.value_date >= account.opening_as_of  # ledger.approval holds back only rows dated before the opening
 
 
 def test_an_earlier_year_that_does_not_meet_leaves_the_opening_alone(client):

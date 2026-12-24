@@ -150,26 +150,26 @@ def ledger_balance(bank_account, as_of: datetime.date) -> int:
     before this system saw anything. A client onboarding mid-year whose opening
     balance was never confirmed will not reconcile, and should not.
 
-    Entries from before the opening date are left out: the opening is the whole of the account's history up to that day. They arise when
-    another account of the client's has an earlier year on file and a transfer in it was to this one.
+    Entries from before the opening date are not added on top: the opening is the whole of the account's history up to that day. They
+    arise from an earlier year imported from Tally, or when another account of the client's has one on file and a transfer in it was to
+    this one.
     """
+    from banking.openings import carried_openings
+
     ledger_account = contra_ledger_for(bank_account)
-    since = {"entry__entry_date__gte": bank_account.opening_as_of} if bank_account.opening_as_of else {}
     posted = JournalLine.objects.filter(
         firm_id=bank_account.firm_id,
         ledger_account=ledger_account,
         entry__entry_date__lte=as_of,
-        **since,
         # A superseded entry has been reversed by its correction, and both are
         # in the ledger. Including them is correct: together they net to the
         # corrected position, which is the whole point of correcting that way.
     ).aggregate(total=Sum("signed_paise"))["total"] or 0
 
-    if bank_account.is_liability:
-        # A loan's ledger is a liability: what is owed shows as a credit, which is negative here, while the
-        # statement prints it as a positive balance. Compare owed with owed.
-        return (bank_account.opening_balance_paise or 0) - posted
-    return (bank_account.opening_balance_paise or 0) + posted
+    balance = carried_openings(bank_account.client, [bank_account]).get(bank_account.pk, 0) + posted
+    # A loan's ledger is a liability: what is owed shows as a credit, which is negative here, while the
+    # statement prints it as a positive balance. Compare owed with owed.
+    return -balance if bank_account.is_liability else balance
 
 
 class NoStatementError(RuntimeError):

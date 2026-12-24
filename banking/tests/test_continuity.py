@@ -30,17 +30,17 @@ def client():
     return create_client(firm, "Arjun Nair", datetime.date(2025, 4, 1))
 
 
-def test_the_first_statement_asks_for_an_opening_balance(client):
+def test_the_first_statement_fills_the_opening_in_and_asks_for_it_to_be_checked(client):
     """A client onboarding mid-year has history this system never saw.
 
-    Starting them at zero, or silently at the statement's own opening line,
-    misstates every balance from then on.
+    Starting them at zero misstates every balance from then on, so the
+    statement's own opening is used, marked as filled in until a person confirms it.
     """
     with firm_context(client.firm_id):
         result = ingest_fixture_statement(client)
 
         assert result.needs_opening_confirmation
-        assert not result.bank_account.has_opening_balance
+        assert result.bank_account.opening_basis == "STATEMENT"
 
 
 def test_confirming_the_opening_balance_records_it_with_its_date(client):

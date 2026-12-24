@@ -8,7 +8,7 @@ Nothing is renamed or regrouped; a ledger the client already has is left alone.
 from __future__ import annotations
 
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from django.conf import settings
 from django.db import transaction
@@ -27,13 +27,20 @@ from ledger.tally_parse import (
     normal_name,
     parse_masters,
 )
+from ledger.tally_plan import is_known_type
 from ledger.tally_vouchers import parse_vouchers
+from ledger.tally_vtypes import guess_voucher_type
 
 MAX_FILES = 12
 _DIGITS = re.compile(r"\d{3,}")
 
-#: The group a bank, loan or card account's own ledger sits in.
-_ACCOUNT_GROUP = {AccountKind.BANK: LedgerGroup.BANK, AccountKind.LOAN: LedgerGroup.LOAN, AccountKind.CARD: LedgerGroup.CURRENT_LIABILITY}
+#: The groups a bank, loan or card account's own ledger may sit in; the first is the one a ledger made here is given. Tally keeps cash
+#: credits and overdrafts in a group of their own, and they are set up as either kind (banking.ingest settles it on the first statement).
+_ACCOUNT_GROUPS = {
+    AccountKind.BANK: (LedgerGroup.BANK, LedgerGroup.BANK_OD),
+    AccountKind.LOAN: (LedgerGroup.LOAN, LedgerGroup.BANK_OD),
+    AccountKind.CARD: (LedgerGroup.CURRENT_LIABILITY,),
+}
 
 
 _MASTER_LEDGER = re.compile(r"<LEDGER[ >]")
@@ -101,9 +108,12 @@ def discover_files(client, membership, files: list[tuple[str, bytes]], bank_ledg
                 parsed = parse_vouchers(data, name, max_bytes=cap)
                 if len(parsed.companies) > 1:
                     raise TallyImportError(f"{name} has vouchers from more than one company. Export one company at a time.")
-                vouchers.extend(parsed.vouchers)
+                own_types = {t: guess_voucher_type(t) for t in sorted({v.tally_type for v in parsed.vouchers}) if not is_known_type(normal_name(t))}
+                # A type that is plainly sales is read as sales here too, so its customers and heads are grouped as a sale's are.
+                vouchers.extend(replace(v, tally_type=own_types[v.tally_type].title()) if own_types.get(v.tally_type) else v for v in parsed.vouchers)
                 voucher_files += 1
-                kinds.append({"file": name, "kind": "vouchers"})
+                begins = min((v.date for v in parsed.vouchers), default=None)
+                kinds.append({"file": name, "kind": "vouchers", "date_from": begins and begins.isoformat(), "voucher_types": own_types})
         except (TallyParseError, TallyTooLargeError) as exc:
             first_refusal = first_refusal or exc
             ignored.append({"file": name, "reason": str(exc)})
@@ -163,12 +173,12 @@ def apply_setup(client, membership, user, *, ledgers: list[dict], accounts: list
                 waiting.append(ledger_name)  # the account needs its number before it can be opened
                 continue
             ledger = existing.get(normal_name(ledger_name))
-            wanted = _ACCOUNT_GROUP[kind]
+            fitting = _ACCOUNT_GROUPS[kind]
             if ledger is None:
                 ledger = existing[normal_name(ledger_name)] = LedgerAccount.objects.create(
-                    firm_id=client.firm_id, client=client, name=ledger_name, group=wanted
+                    firm_id=client.firm_id, client=client, name=ledger_name, group=fitting[0]
                 )
-            elif ledger.group != wanted:
+            elif ledger.group not in fitting:
                 raise TallyImportError(f"{ledger_name!r} is in the {ledger.get_group_display()} group, which does not fit a {kind.lower()} account.")
             code = clean_text(item.get("bank_code") or "BANK", what="bank")[:16].upper()
             account = BankAccount(firm_id=client.firm_id, client=client, kind=kind, bank_code=code, ledger_name=ledger.name)

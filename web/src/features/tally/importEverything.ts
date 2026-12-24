@@ -11,15 +11,18 @@ import type { Job } from '@/api/types'
 export interface ChosenFile {
   file: File
   kind: 'vouchers' | 'ledgers' | 'bank_report' | 'ignored'
+  /** For vouchers: the date of the earliest one. */
+  dateFrom?: string | null
+  /** For vouchers: the firm's own voucher types, each with the standard type its name plainly says; blank when a person must say. */
+  voucherTypes?: Record<string, string>
 }
 
 export interface ImportDeps {
-  stageVouchers: (file: File) => Promise<VoucherUpload>
+  /** `voucherTypes` says what the firm's own voucher types count as. */
+  stageVouchers: (file: File, voucherTypes?: Record<string, string>) => Promise<VoucherUpload>
   isReadJob: (answer: VoucherUpload) => answer is Job
   waitForRead: (job: Job) => Promise<Job>
   confirmVouchers: (runId: string) => Promise<VoucherRun>
-  /** Read the stored file again, with what the firm's own voucher types count as. */
-  refreshVouchers: (runId: string, voucherTypes: Record<string, string>) => Promise<VoucherRun>
   postAll: () => Promise<{ queued: number }>
   stageMasters: (file: File, financialYear: number) => Promise<MastersRun>
   confirmMasters: (runId: string) => Promise<MastersRun>
@@ -42,21 +45,6 @@ const TYPE_LABEL: Record<string, string> = {
   contra: 'Contra',
 }
 
-/** What a firm's own voucher type plainly is, from its name ("GST SALE" is sales, "Sales Return" a credit note); empty when the name does not say. */
-export function guessVoucherType(name: string): string {
-  const n = name.replace(/[^a-z0-9/ ]+/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
-  if (/return/.test(n)) return /sale/.test(n) ? 'credit note' : /purchase|purc/.test(n) ? 'debit note' : ''
-  if (/credit note|c\/note|cr note/.test(n)) return 'credit note'
-  if (/debit note|d\/note|dr note/.test(n)) return 'debit note'
-  if (/sale/.test(n)) return 'sales'
-  if (/purchase|purc/.test(n)) return 'purchase'
-  if (/journal|jrnl/.test(n)) return 'journal'
-  if (/payment|pymt/.test(n)) return 'payment'
-  if (/receipt|rcpt/.test(n)) return 'receipt'
-  if (/contra/.test(n)) return 'contra'
-  return ''
-}
-
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const fyStart = (isoDate: string) => {
   const d = new Date(`${isoDate}T00:00:00`)
@@ -75,20 +63,31 @@ export async function importEverything(chosen: ChosenFile[], reports: { file: st
   // 1. Each vouchers file is read into a preview. A small one is ready at once; a large one is read by a worker, one import per month.
   const ready: { name: string; run: VoucherRun }[] = []
   let large = 0
-  for (const { file } of voucherFiles) {
+  const unsettled = new Set<string>()
+  for (const { file, voucherTypes = {} } of voucherFiles) {
     deps.say(`Reading ${file.name}…`)
     try {
-      const answer = await deps.stageVouchers(file)
+      // A firm's own voucher type whose name says what it is ("GST SALE") is read as that, and the summary says so. When any name does not
+      // settle it, the person is asked about them all.
+      const own = Object.keys(voucherTypes)
+      const plain = own.length > 0 && own.every((t) => voucherTypes[t])
+      const readAs = plain ? `${file.name}: ${own.map((t) => `${t} was read as ${TYPE_LABEL[voucherTypes[t]!] ?? voucherTypes[t]}`).join(', ')}.` : null
+      const answer = await (plain ? deps.stageVouchers(file, voucherTypes) : deps.stageVouchers(file))
       if (deps.isReadJob(answer)) {
         const done = await deps.waitForRead(answer)
         if (done.status !== 'SUCCEEDED') {
           out.push(`${file.name} could not be read: ${done.error || 'the reader stopped.'}`)
           continue
         }
-        const months = ((done.result ?? {}) as { months?: number }).months ?? 0
+        const read = (done.result ?? {}) as { months?: number; left_out?: number; unknown_types?: Record<string, number>; failed?: { month: string; reason: string }[] }
         large += 1
-        out.push(`${file.name} was read into ${plural(months, 'month')}.`)
+        if (readAs) out.push(readAs)
+        const leftOut = read.left_out ? ` ${plural(read.left_out, 'voucher')} ${read.left_out === 1 ? 'was' : 'were'} left out: open its month under Imports below to see why.` : ''
+        out.push(`${file.name} was read into ${plural(read.months ?? 0, 'month')}.${leftOut}`)
+        for (const f of read.failed ?? []) out.push(`${file.name}: ${f.month} was not read. ${f.reason}`)
+        for (const type of Object.keys(read.unknown_types ?? {})) unsettled.add(type)
       } else {
+        if (readAs) out.push(readAs)
         ready.push({ name: file.name, run: answer })
       }
     } catch (e) {
@@ -97,7 +96,7 @@ export async function importEverything(chosen: ChosenFile[], reports: { file: st
   }
 
   // 2. The ledger list's opening balances, as at the start of the year the vouchers begin in. Applied only when no line needs a decision.
-  const starts = ready.map((r) => r.run.counts.date_from).filter(Boolean).sort()
+  const starts = [...voucherFiles.map((c) => c.dateFrom), ...ready.map((r) => r.run.counts.date_from)].filter((d): d is string => !!d).sort()
   const year = starts[0] ? fyStart(starts[0]) : deps.defaultYear
   for (const { file } of ledgerFiles) {
     deps.say(`Reading the opening balances in ${file.name}…`)
@@ -121,21 +120,7 @@ export async function importEverything(chosen: ChosenFile[], reports: { file: st
   }
 
   // 3. Post the vouchers. What needs the person is left in the queue below, and said.
-  for (const item of ready) {
-    const { name } = item
-    let run = item.run
-    // A firm's own voucher type whose name says what it is ("GST SALE") is read as that, and the summary says so. Any the name does not settle waits for the person.
-    const asked = Object.keys(run.counts.unknown_types ?? {})
-    const guessed = Object.fromEntries(asked.map((t) => [t, guessVoucherType(t)]))
-    if (asked.length > 0 && asked.every((t) => guessed[t])) {
-      try {
-        run = await deps.refreshVouchers(run.id, guessed)
-        out.push(`${name}: ${asked.map((t) => `${t} was read as ${TYPE_LABEL[guessed[t]!]}`).join(', ')}.`)
-      } catch (e) {
-        out.push(`${name} could not be read again with those voucher types: ${says(e)}`)
-        continue
-      }
-    }
+  for (const { name, run } of ready) {
     const unknown = Object.keys(run.counts.unknown_types ?? {})
     if (run.counts.will_post === 0) {
       out.push(`${name}: none of its ${plural(run.counts.vouchers, 'voucher')} could be posted (${run.counts.skipped} left out). Open it under Imports below to see why.`)
@@ -157,7 +142,9 @@ export async function importEverything(chosen: ChosenFile[], reports: { file: st
       out.push(e instanceof ApiError && e.code === 'tally_overlap' ? `${name}: the books already hold entries for these months. Open it under Imports below and say whether to post.` : `${name} was not posted: ${says(e)}`)
     }
   }
-  if (large > 0) {
+  if (large > 0 && unsettled.size > 0) {
+    out.push(`The months were not posted: they use voucher types of the firm's own (${[...unsettled].join(', ')}). Open a month under Imports below and say what they count as; that settles every month of the file. Then post them.`)
+  } else if (large > 0) {
     deps.say('Posting the months…')
     try {
       const { queued } = await deps.postAll()

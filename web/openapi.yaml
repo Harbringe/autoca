@@ -1104,6 +1104,38 @@ paths:
                 additionalProperties: {}
           description: ''
   /api/v1/clients/{client_id}/bank-accounts/{id}/opening-balance/:
+    get:
+      operationId: clients_bank_accounts_opening_balance_retrieve
+      description: 'The opening already set, or the best evidence for one: Tally''s
+        own opening for the account''s ledger, else what its first statement opens
+        at. With it, that statement''s opening beside what the books held at the close
+        of the day before. Nothing is changed. The figures are null when there is
+        nothing to go on yet.'
+      summary: What the opening balance should be, as far as anyone can tell
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        required: true
+      tags:
+      - statements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpeningSuggestion'
+          description: ''
     post:
       operationId: clients_bank_accounts_opening_balance_create
       description: |-
@@ -2148,6 +2180,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ItemLedgerResponse'
+          description: ''
+  /api/v1/clients/{client_id}/bills/unbilled/:
+    get:
+      operationId: clients_bills_unbilled_list
+      description: A cash sale owes nobody anything, so it is a voucher and never
+        a bill; these are listed apart so that every sale and purchase can be found.
+        `paid` is true when the money side is cash or one of the client's bank accounts.
+        When it is false the voucher has a party but no bill was made from it, which
+        is worth a look.
+      summary: Sales and purchases in the books with no bill of their own
+      parameters:
+      - in: path
+        name: client_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: fy
+        schema:
+          type: integer
+        description: 'Financial year by its starting year: 2025 means FY2025-26.'
+      tags:
+      - bills
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UnbilledVoucher'
           description: ''
   /api/v1/clients/{client_id}/boms/:
     get:
@@ -15571,7 +15637,14 @@ components:
         amount_paise:
           type: integer
           readOnly: true
+        auto:
+          type: boolean
+          readOnly: true
         line:
+          type: string
+          format: uuid
+          readOnly: true
+        entry:
           type: string
           format: uuid
           readOnly: true
@@ -15593,6 +15666,8 @@ components:
       required:
       - amount_display
       - amount_paise
+      - auto
+      - entry
       - entry_date
       - entry_no
       - id
@@ -16381,6 +16456,10 @@ components:
         has_opening_balance:
           type: boolean
           readOnly: true
+        opening_basis:
+          allOf:
+          - $ref: '#/components/schemas/OpeningBasisEnum'
+          readOnly: true
         missing_periods:
           type: array
           items:
@@ -16424,6 +16503,7 @@ components:
       - opening_as_of
       - opening_balance_display
       - opening_balance_paise
+      - opening_basis
       - opening_to_confirm
     BankAccountChoice:
       type: object
@@ -16482,6 +16562,10 @@ components:
         has_opening_balance:
           type: boolean
           readOnly: true
+        opening_basis:
+          allOf:
+          - $ref: '#/components/schemas/OpeningBasisEnum'
+          readOnly: true
         missing_periods:
           type: array
           items:
@@ -16533,6 +16617,7 @@ components:
       - opening_as_of
       - opening_balance_display
       - opening_balance_paise
+      - opening_basis
       - opening_to_confirm
     BankAccountRequest:
       type: object
@@ -16557,12 +16642,14 @@ components:
       - exact_one
       - exact_set
       - oldest_first
+      - current
       - none
       type: string
       description: |-
         * `exact_one` - exact_one
         * `exact_set` - exact_set
         * `oldest_first` - oldest_first
+        * `current` - current
         * `none` - none
     Bill:
       type: object
@@ -17926,6 +18013,11 @@ components:
         ai_revised:
           type: integer
           description: Entries the AI changed after a correction, unlooked-at.
+        tally_vouchers:
+          allOf:
+          - $ref: '#/components/schemas/TallyVouchersInBooks'
+          description: The vouchers in the books that were imported from Tally, and
+            the dates they run between.
         can_request:
           type: boolean
         can_sign_off:
@@ -17952,6 +18044,7 @@ components:
       - review_pending
       - sealable_dates
       - signed_off_through
+      - tally_vouchers
       - waiting
     Breakup:
       type: object
@@ -23526,6 +23619,11 @@ components:
         ai_revised:
           type: integer
           description: Entries the AI changed after a correction, unlooked-at.
+        tally_vouchers:
+          allOf:
+          - $ref: '#/components/schemas/TallyVouchersInBooks'
+          description: The vouchers in the books that were imported from Tally, and
+            the dates they run between.
         can_request:
           type: boolean
         can_sign_off:
@@ -23556,6 +23654,7 @@ components:
       - review_pending
       - sealable_dates
       - signed_off_through
+      - tally_vouchers
       - waiting
     MatchTypeEnum:
       enum:
@@ -24940,6 +25039,14 @@ components:
       required:
       - opening_as_of
       - opening_balance_paise
+    OpeningBasisEnum:
+      enum:
+      - STATEMENT
+      - TALLY
+      type: string
+      description: |-
+        * `STATEMENT` - Filled in from the first statement
+        * `TALLY` - Filled in from Tally's opening balance
     OpeningBillRequest:
       type: object
       properties:
@@ -24976,6 +25083,63 @@ components:
             $ref: '#/components/schemas/OpeningBillRequest'
       required:
       - bills
+    OpeningCheck:
+      type: object
+      description: A statement's opening beside what the books held at the close of
+        the day before.
+      properties:
+        status:
+          $ref: '#/components/schemas/OpeningCheckStatusEnum'
+        message:
+          type: string
+        closing_on:
+          type: string
+          format: date
+        books_paise:
+          type: integer
+          nullable: true
+        books_display:
+          type: string
+          nullable: true
+        statement_paise:
+          type: integer
+        statement_display:
+          type: string
+        worked_back_paise:
+          type: integer
+          nullable: true
+        worked_back_display:
+          type: string
+          nullable: true
+        worked_back_as_of:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - books_display
+      - books_paise
+      - closing_on
+      - message
+      - statement_display
+      - statement_paise
+      - status
+      - worked_back_as_of
+      - worked_back_display
+      - worked_back_paise
+    OpeningCheckStatusEnum:
+      enum:
+      - MATCHES
+      - DIFFERS
+      - CALCULATED
+      - WAITING
+      - UNKNOWN
+      type: string
+      description: |-
+        * `MATCHES` - MATCHES
+        * `DIFFERS` - DIFFERS
+        * `CALCULATED` - CALCULATED
+        * `WAITING` - WAITING
+        * `UNKNOWN` - UNKNOWN
     OpeningEnum:
       enum:
       - add
@@ -25035,6 +25199,32 @@ components:
       - opening_paise
       - remaining_display
       - remaining_paise
+    OpeningSuggestion:
+      type: object
+      properties:
+        opening_balance_paise:
+          type: integer
+          nullable: true
+        opening_balance_display:
+          type: string
+          nullable: true
+        opening_as_of:
+          type: string
+          format: date
+          nullable: true
+        basis:
+          type: string
+          description: STATEMENT, TALLY, or blank when a person confirmed the opening.
+        check:
+          allOf:
+          - $ref: '#/components/schemas/OpeningCheck'
+          nullable: true
+      required:
+      - basis
+      - check
+      - opening_as_of
+      - opening_balance_display
+      - opening_balance_paise
     OpeningToConfirm:
       type: object
       description: Adds a ``*_display`` string beside every ``*_paise`` field named
@@ -28361,11 +28551,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/BasisEnum'
           description: |-
-            How sure the suggestion is: one bill is exactly this amount; a small set adds up to it exactly; the oldest bills filled in date order; or there is nothing open to settle.
+            How sure the suggestion is: one bill is exactly this amount; a small set adds up to it exactly; the oldest bills filled in date order; how it is matched now; or there is nothing open to settle.
 
             * `exact_one` - exact_one
             * `exact_set` - exact_set
             * `oldest_first` - oldest_first
+            * `current` - current
             * `none` - none
       required:
       - allocations
@@ -32848,8 +33039,8 @@ components:
           items:
             type: string
             format: binary
-          description: 'Tally XML files: voucher exports and bank ledger reports,
-            any mix, up to 12.'
+          description: 'Files exported from Tally, any mix, up to 12: vouchers and
+            bank ledger reports, and the ledger list (.xml, .json, .xlsx or .csv).'
           maxItems: 12
         bank_ledgers:
           description: 'For a bank report whose bank ledger could not be told from
@@ -32929,6 +33120,18 @@ components:
             * `ledgers` - ledgers
             * `bank_report` - bank_report
             * `ignored` - ignored
+        date_from:
+          type: string
+          format: date
+          nullable: true
+          description: 'For vouchers: the date of the earliest one.'
+        voucher_types:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'For vouchers: the firm''s own voucher types in the file, each
+            with the standard type its name plainly says; blank when a person must
+            say.'
       required:
       - file
       - kind
@@ -33889,6 +34092,30 @@ components:
             or .json.
       required:
       - file
+    TallyVouchersInBooks:
+      type: object
+      properties:
+        count:
+          type: integer
+        date_from:
+          type: string
+          format: date
+          nullable: true
+        date_to:
+          type: string
+          format: date
+          nullable: true
+        months:
+          type: array
+          items:
+            type: string
+            format: date
+          description: The first day of each month that has any of them.
+      required:
+      - count
+      - date_from
+      - date_to
+      - months
     TallyVouchersUploadRequest:
       type: object
       properties:
@@ -34794,6 +35021,52 @@ components:
         * `entry` - entry
         * `party` - party
         * `invoice` - invoice
+    UnbilledVoucher:
+      type: object
+      description: 'A sale, purchase or note that is in the books with no bill: one
+        row of the Purchases & Sales list.'
+      properties:
+        entry:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/Kind1acEnum'
+        date:
+          type: string
+          format: date
+        voucher_type:
+          type: string
+          description: The firm's own voucher type when it has one, else the standard
+            type.
+        entry_no:
+          type: integer
+        reference:
+          type: string
+          description: The number it had in Tally, when it came from there.
+        account:
+          type: string
+          description: 'The ledger on the money side: Cash, a bank account, or the
+            party.'
+        paid:
+          type: boolean
+          description: The money side is cash or a bank account, so nothing is owed.
+        amount_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+      required:
+      - account
+      - amount_paise
+      - date
+      - entry
+      - entry_no
+      - kind
+      - paid
+      - reference
+      - voucher_type
     UploadRequest:
       type: object
       properties:

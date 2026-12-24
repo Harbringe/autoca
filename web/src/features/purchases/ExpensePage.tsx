@@ -47,6 +47,7 @@ import { isPurchaseSide, KIND_LABEL, NOT_A_HEAD, type VoucherKind } from '@/lib/
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { EDocumentsDialog } from './EDocumentsDialog'
+import { SettleDialog } from '@/features/openitems/OpenItemsScreen'
 import { suggestable, suggestLedger } from './model'
 import { blankPrefill, failedChecks, prefillFromReading, prefillOfBill, readTotal } from './prefill'
 
@@ -55,6 +56,7 @@ const ALERT_LINK = 'shrink-0 font-medium text-link underline underline-offset-2'
 export function ExpensePage({ clientId, itemId, as, kind, back, run }: { clientId: string; itemId: string; as: 'reading' | 'bill' | 'new'; kind?: VoucherKind; back?: string; run?: string }) {
   const { can } = useSession()
   const navigate = useNavigate()
+  const [settling, setSettling] = useState<string | null>(null)
   const client = useQuery(clientDetail(clientId))
   const readings = useQuery(invoiceReadings(clientId))
   const bills = useQuery(billsQuery(clientId))
@@ -313,7 +315,22 @@ export function ExpensePage({ clientId, itemId, as, kind, back, run }: { clientI
                   <ul className="grid gap-1">
                     {bill.allocations.map((a) => (
                       <li key={a.id} className="flex justify-between gap-3">
-                        <span>{a.kind_display} · {a.voucher_type} No. {a.entry_no}, {formatDate(a.entry_date)}</span>
+                        <span>
+                          {a.kind_display} · {a.voucher_type} No. {a.entry_no}, {formatDate(a.entry_date)}
+                          {a.auto && (
+                            <span className="block text-[13px] text-muted-foreground">
+                              Matched by AutoCA, oldest bill first: Tally did not say which bill it was for.
+                              {mayPost && !bill.is_locked && (
+                                <>
+                                  {' '}
+                                  <button type="button" className={ALERT_LINK} onClick={() => setSettling(a.entry)}>
+                                    Change
+                                  </button>
+                                </>
+                              )}
+                            </span>
+                          )}
+                        </span>
                         <Money display={a.amount_display} />
                       </li>
                     ))}
@@ -339,6 +356,8 @@ export function ExpensePage({ clientId, itemId, as, kind, back, run }: { clientI
           </div>
         )}
       </section>
+
+      {settling && <SettleDialog clientId={clientId} entryId={settling} onClose={() => setSettling(null)} />}
 
       {viewer && (
         <aside aria-label="Receipt" className="min-w-0 border-t pt-4 lg:sticky lg:top-4 lg:h-[calc(100svh-7rem)] lg:order-1 lg:self-start lg:border-r lg:border-t-0 lg:pr-4 lg:pt-0">

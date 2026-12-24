@@ -245,7 +245,12 @@ export interface Discovery {
   master_files: number
   ignored: { file: string; reason: string }[]
   /** Every file chosen, in the order given, with what it turned out to be. */
-  files?: { file: string; kind: 'vouchers' | 'ledgers' | 'bank_report' | 'ignored' }[]
+  files?: {
+    file: string
+    kind: 'vouchers' | 'ledgers' | 'bank_report' | 'ignored'
+    date_from?: string | null
+    voucher_types?: Record<string, string>
+  }[]
   reports: { file: string; ledger: string; rows: number; left_out: number }[]
   ledgers: LedgerProposal[]
   accounts: AccountProposal[]

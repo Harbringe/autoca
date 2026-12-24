@@ -17,6 +17,9 @@ export type Job = Schemas['Job']
 export type Statement = Schemas['Statement']
 export type StatementTransaction = Schemas['StatementTransaction']
 export type BankAccount = Schemas['BankAccount']
+export type OpeningCheck = Schemas['OpeningCheck']
+export type OpeningSuggestion = Schemas['OpeningSuggestion']
+export type UnbilledVoucher = Schemas['UnbilledVoucher']
 export type LedgerAccount = Schemas['LedgerAccount']
 export type Party = Schemas['Party']
 export type Bill = Schemas['Bill']
@@ -106,6 +109,8 @@ export interface IngestResult {
   /** What the books held the day before the statement starts, when it is not the statement's opening (a break to look into). */
   books_balance_before_paise?: number | null
   books_balance_before_display?: string | null
+  /** The statement's opening beside the books' closing the day before, in words. Older servers do not send it. */
+  opening_check?: OpeningCheck | null
   /** Periods the bank says it stopped printing at its entry limit: the last transactions of each may not be in the file. */
   /** Every statement the file gave: more than one when several were joined into it with a gap, or two accounts, between them. */
   statements?: {

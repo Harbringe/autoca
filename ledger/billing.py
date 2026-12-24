@@ -505,17 +505,22 @@ def _reopen_reading(bill: Bill) -> None:
 
 
 @transaction.atomic
-def remove_bill(bill: Bill, *, membership, note: str = "", release_payments: bool = False) -> None:
+def remove_bill(bill: Bill, *, membership, note: str = "", release_payments: bool = False, rematch: bool = True) -> None:
     """Take an unsigned bill out of the books, with its voucher. The change log keeps what it was.
 
     A bill with payments settled against it is refused unless ``release_payments`` is said: its allocations are then undone
     (each payment stays on the party's account, unallocated, to be settled against something else), but only when every
-    payment is itself inside open books, so nothing signed off is touched.
+    payment is itself inside open books, so nothing signed off is touched. The system's own oldest-first matches are no
+    reason to refuse: they are taken back, and matched again without this bill (unless ``rematch`` is False).
     """
+    from ledger import oldest_first
+
     require_permission(membership, "journal.approve")
     require_posting_rights(membership, bill.client)
     bill = Bill.objects.select_for_update().get(pk=bill.pk)
+    client, party_id = bill.client, bill.party_id
 
+    oldest_first.release(client, bills=[bill])
     allocations = list(bill.allocations.select_related("line__entry"))
     if allocations:
         if not release_payments:
@@ -544,6 +549,8 @@ def remove_bill(bill: Bill, *, membership, note: str = "", release_payments: boo
         if through is not None and bill.booked_on <= through:
             raise BillingError("This opening balance is inside books that have been signed off.")
         bill.delete()
+        if rematch:
+            oldest_first.rebuild(client, [party_id])
         return
 
     entry = JournalEntry.objects.select_for_update().get(pk=entry.pk)
@@ -553,6 +560,8 @@ def remove_bill(bill: Bill, *, membership, note: str = "", release_payments: boo
     bill.delete()
     entry.lines.all().delete()
     entry.delete()
+    if rematch:
+        oldest_first.rebuild(client, [party_id])
 
 
 # ---------------------------------------------------------------------------

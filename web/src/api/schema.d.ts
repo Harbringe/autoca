@@ -554,7 +554,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * What the opening balance should be, as far as anyone can tell
+         * @description The opening already set, or the best evidence for one: Tally's own opening for the account's ledger, else what its first statement opens at. With it, that statement's opening beside what the books held at the close of the day before. Nothing is changed. The figures are null when there is nothing to go on yet.
+         */
+        get: operations["clients_bank_accounts_opening_balance_retrieve"];
         put?: never;
         /**
          * Confirm the opening balance
@@ -939,6 +943,26 @@ export interface paths {
          * @description Finds or opens, for each line, the product's stock item and its purchase (or sales) ledger, named for the product, so the form can fill each line's ledger in. A line that matches a product the client already has (by the words that identify it) goes to that product's ledger. Needs `journal.approve`; nothing is booked.
          */
         post: operations["clients_bills_item_ledgers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clients/{client_id}/bills/unbilled/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sales and purchases in the books with no bill of their own
+         * @description A cash sale owes nobody anything, so it is a voucher and never a bill; these are listed apart so that every sale and purchase can be found. `paid` is true when the money side is cash or one of the client's bank accounts. When it is false the voucher has a party but no bill was made from it, which is worth a look.
+         */
+        get: operations["clients_bills_unbilled_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6169,8 +6193,11 @@ export interface components {
             readonly kind: components["schemas"]["AllocationKindEnum"];
             readonly kind_display: string;
             readonly amount_paise: number;
+            readonly auto: boolean;
             /** Format: uuid */
             readonly line: string;
+            /** Format: uuid */
+            readonly entry: string;
             readonly entry_no: number;
             readonly voucher_type: string;
             /** Format: date */
@@ -6584,6 +6611,7 @@ export interface components {
             /** Format: date */
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
+            readonly opening_basis: components["schemas"]["OpeningBasisEnum"];
             /** @description Periods between this account's statements that no statement covers. */
             readonly missing_periods: components["schemas"]["StatementGap"][];
             /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
@@ -6616,6 +6644,7 @@ export interface components {
             /** Format: date */
             readonly opening_as_of: string | null;
             readonly has_opening_balance: boolean;
+            readonly opening_basis: components["schemas"]["OpeningBasisEnum"];
             /** @description Periods between this account's statements that no statement covers. */
             readonly missing_periods: components["schemas"]["StatementGap"][];
             /** @description The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved. */
@@ -6643,10 +6672,11 @@ export interface components {
          * @description * `exact_one` - exact_one
          *     * `exact_set` - exact_set
          *     * `oldest_first` - oldest_first
+         *     * `current` - current
          *     * `none` - none
          * @enum {string}
          */
-        BasisEnum: "exact_one" | "exact_set" | "oldest_first" | "none";
+        BasisEnum: "exact_one" | "exact_set" | "oldest_first" | "current" | "none";
         /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
         Bill: {
             /** Format: uuid */
@@ -7271,6 +7301,8 @@ export interface components {
             ai_posted: number;
             /** @description Entries the AI changed after a correction, unlooked-at. */
             ai_revised: number;
+            /** @description The vouchers in the books that were imported from Tally, and the dates they run between. */
+            tally_vouchers: components["schemas"]["TallyVouchersInBooks"];
             can_request: boolean;
             can_sign_off: boolean;
             history: components["schemas"]["BooksEvent"][];
@@ -9955,6 +9987,8 @@ export interface components {
             ai_posted: number;
             /** @description Entries the AI changed after a correction, unlooked-at. */
             ai_revised: number;
+            /** @description The vouchers in the books that were imported from Tally, and the dates they run between. */
+            tally_vouchers: components["schemas"]["TallyVouchersInBooks"];
             can_request: boolean;
             can_sign_off: boolean;
             history: components["schemas"]["BooksEvent"][];
@@ -10602,6 +10636,12 @@ export interface components {
              */
             acknowledge_difference: boolean;
         };
+        /**
+         * @description * `STATEMENT` - Filled in from the first statement
+         *     * `TALLY` - Filled in from Tally's opening balance
+         * @enum {string}
+         */
+        OpeningBasisEnum: "STATEMENT" | "TALLY";
         OpeningBillRequest: {
             /** @description The invoice number on the supplier's (or our) invoice. */
             reference: string;
@@ -10621,6 +10661,30 @@ export interface components {
         OpeningBillsRequestRequest: {
             bills: components["schemas"]["OpeningBillRequest"][];
         };
+        /** @description A statement's opening beside what the books held at the close of the day before. */
+        OpeningCheck: {
+            status: components["schemas"]["OpeningCheckStatusEnum"];
+            message: string;
+            /** Format: date */
+            closing_on: string;
+            books_paise: number | null;
+            books_display: string | null;
+            statement_paise: number;
+            statement_display: string;
+            worked_back_paise: number | null;
+            worked_back_display: string | null;
+            /** Format: date */
+            worked_back_as_of: string | null;
+        };
+        /**
+         * @description * `MATCHES` - MATCHES
+         *     * `DIFFERS` - DIFFERS
+         *     * `CALCULATED` - CALCULATED
+         *     * `WAITING` - WAITING
+         *     * `UNKNOWN` - UNKNOWN
+         * @enum {string}
+         */
+        OpeningCheckStatusEnum: "MATCHES" | "DIFFERS" | "CALCULATED" | "WAITING" | "UNKNOWN";
         /**
          * @description * `add` - add
          *     * `exists` - exists
@@ -10656,6 +10720,15 @@ export interface components {
              */
             remaining_paise: number;
             remaining_display: string;
+        };
+        OpeningSuggestion: {
+            opening_balance_paise: number | null;
+            opening_balance_display: string | null;
+            /** Format: date */
+            opening_as_of: string | null;
+            /** @description STATEMENT, TALLY, or blank when a person confirmed the opening. */
+            basis: string;
+            check: components["schemas"]["OpeningCheck"] | null;
         };
         /** @description Adds a ``*_display`` string beside every ``*_paise`` field named in ``money``. */
         OpeningToConfirm: {
@@ -12392,11 +12465,12 @@ export interface components {
             remainder_paise: number;
             remainder_display: string;
             /**
-             * @description How sure the suggestion is: one bill is exactly this amount; a small set adds up to it exactly; the oldest bills filled in date order; or there is nothing open to settle.
+             * @description How sure the suggestion is: one bill is exactly this amount; a small set adds up to it exactly; the oldest bills filled in date order; how it is matched now; or there is nothing open to settle.
              *
              *     * `exact_one` - exact_one
              *     * `exact_set` - exact_set
              *     * `oldest_first` - oldest_first
+             *     * `current` - current
              *     * `none` - none
              */
             basis: components["schemas"]["BasisEnum"];
@@ -14650,7 +14724,7 @@ export interface components {
             readonly difference_display: string | null;
         };
         TallyDiscoverRequest: {
-            /** @description Tally XML files: voucher exports and bank ledger reports, any mix, up to 12. */
+            /** @description Files exported from Tally, any mix, up to 12: vouchers and bank ledger reports, and the ledger list (.xml, .json, .xlsx or .csv). */
             files: string[];
             /** @description For a bank report whose bank ledger could not be told from the file name: {file name: the bank ledger's name in Tally}. */
             bank_ledgers?: unknown;
@@ -14685,6 +14759,15 @@ export interface components {
              *     * `ignored` - ignored
              */
             kind: components["schemas"]["TallyFileKindKindEnum"];
+            /**
+             * Format: date
+             * @description For vouchers: the date of the earliest one.
+             */
+            date_from?: string | null;
+            /** @description For vouchers: the firm's own voucher types in the file, each with the standard type its name plainly says; blank when a person must say. */
+            voucher_types?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description * `vouchers` - vouchers
@@ -15198,6 +15281,15 @@ export interface components {
              */
             file: string;
         };
+        TallyVouchersInBooks: {
+            count: number;
+            /** Format: date */
+            date_from: string | null;
+            /** Format: date */
+            date_to: string | null;
+            /** @description The first day of each month that has any of them. */
+            months: string[];
+        };
         TallyVouchersUploadRequest: {
             /**
              * Format: binary
@@ -15666,6 +15758,28 @@ export interface components {
          * @enum {string}
          */
         TypeEnum: "bill" | "entry" | "party" | "invoice";
+        /** @description A sale, purchase or note that is in the books with no bill: one row of the Purchases & Sales list. */
+        UnbilledVoucher: {
+            /** Format: uuid */
+            entry: string;
+            kind: components["schemas"]["Kind1acEnum"];
+            /** Format: date */
+            date: string;
+            /** @description The firm's own voucher type when it has one, else the standard type. */
+            voucher_type: string;
+            entry_no: number;
+            /** @description The number it had in Tally, when it came from there. */
+            reference: string;
+            /** @description The ledger on the money side: Cash, a bank account, or the party. */
+            account: string;
+            /** @description The money side is cash or a bank account, so nothing is owed. */
+            paid: boolean;
+            /**
+             * Format: int64
+             * @description Whole paise, as an exact integer. 53000 means ₹530.00. Never a decimal.
+             */
+            amount_paise: number;
+        };
         UploadRequest: {
             /** Format: binary */
             file: string;
@@ -16714,6 +16828,28 @@ export interface operations {
             };
         };
     };
+    clients_bank_accounts_opening_balance_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningSuggestion"];
+                };
+            };
+        };
+    };
     clients_bank_accounts_opening_balance_create: {
         parameters: {
             query?: never;
@@ -17547,6 +17683,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemLedgerResponse"];
+                };
+            };
+        };
+    };
+    clients_bills_unbilled_list: {
+        parameters: {
+            query?: {
+                /** @description Financial year by its starting year: 2025 means FY2025-26. */
+                fy?: number;
+            };
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnbilledVoucher"][];
                 };
             };
         };

@@ -25,7 +25,7 @@ import { formatDate, plural } from '@/lib/format'
 import { isoOf } from '@/lib/period'
 import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
-import { booksProgress, latestEnd, monthCoverage } from './standing'
+import { booksProgress, latestEnd, monthCoverage, wholeMonth } from './standing'
 
 interface Step {
   title: string
@@ -66,18 +66,23 @@ export function ClientOverview({ clientId }: { clientId: string }) {
   const summary = useQuery({ ...reviewSummary(clientId), enabled: can('transaction.view') })
   const books = useQuery({ ...booksStatus(clientId), enabled: can('report.view') })
   const { fy } = useFy()
-  const snapshotOn = can('journal.view') && (stmts.data?.count ?? 0) > 0
+  const imported = books.data?.tally_vouchers
+  const snapshotOn = can('journal.view') && ((stmts.data?.count ?? 0) > 0 || !!imported?.count)
   const snapshot = useQuery({ ...clientSnapshot(clientId, fy), enabled: snapshotOn })
 
   if (stmts.isLoading || accounts.isLoading || summary.isLoading || books.isLoading) return <Spinner label="Working out where the books stand…" />
 
   const statementCount = stmts.data?.count ?? 0
-  const latest = latestEnd(stmts.data?.results)
+  const latest = latestEnd([...(stmts.data?.results ?? []), ...(imported?.date_to ? [{ period_end: imported.date_to }] : [])])
+  const latestStatement = latestEnd(stmts.data?.results)
   const needOpening = (accounts.data?.results ?? []).filter((a) => !a.has_opening_balance)
   const unresolved = summary.data?.unresolved ?? 0
   const pending = summary.data?.pending_approval ?? 0
   const b = books.data
   const hasStatements = statementCount > 0
+  // Vouchers from Tally are books too: only the two steps about bank statements wait for a statement.
+  const hasBooks = hasStatements || !!imported?.count
+  const filledIn = (accounts.data?.results ?? []).filter((a) => a.opening_basis)
   const unchecked = b ? b.ai_posted + b.ai_revised : 0
   // Posted since the last sign-off and not yet sent: the review steps are open again.
   const unsigned = b ? unsignedThrough(b, latest ?? null) : null
@@ -94,8 +99,10 @@ export function ClientOverview({ clientId }: { clientId: string }) {
       title: 'Upload bank statements',
       done: hasStatements,
       status: hasStatements
-        ? `${plural(statementCount, 'statement')} on file${latest ? `, up to ${formatDate(latest)}` : ''}.`
-        : 'No statements yet. Download the client’s bank statement PDF from net banking and upload it.',
+        ? `${plural(statementCount, 'statement')} on file${latestStatement ? `, up to ${formatDate(latestStatement)}` : ''}.`
+        : imported?.count
+          ? `${plural(imported.count, 'voucher')} came from Tally, up to ${formatDate(imported.date_to)}. Upload the bank statements after that.`
+          : 'No statements yet. Download the client’s bank statement PDF from net banking and upload it.',
       action: can('document.upload')
         ? (primary: boolean) => (
             <Button size="sm" variant={primary ? 'primary' : 'secondary'} onClick={upload.open}>
@@ -110,14 +117,16 @@ export function ClientOverview({ clientId }: { clientId: string }) {
       status: !hasStatements
         ? 'Each bank account needs the balance it started with. This is asked for after the first upload.'
         : needOpening.length
-          ? `Not confirmed for ${needOpening.map((a) => a.label).join(', ')}. Bank reconciliation is meaningless until it is.`
-          : 'Confirmed for every bank account.',
+          ? `Not known for ${needOpening.map((a) => a.label).join(', ')}. Bank reconciliation is meaningless until it is.`
+          : filledIn.length
+            ? `Known for every bank account. Filled in automatically for ${filledIn.map((a) => a.label).join(', ')}; check it when you can.`
+            : 'Confirmed for every bank account.',
       action: needOpening.length > 0 && link('/clients/$clientId/statements', 'Confirm'),
     },
     {
       title: 'Sort every entry into an account',
-      done: hasStatements && unresolved === 0,
-      status: !hasStatements
+      done: hasBooks && unresolved === 0,
+      status: !hasBooks
         ? 'After upload, the rules and the assistant sort what they can; you decide the rest.'
         : unresolved
           ? `${plural(unresolved, 'entry', 'entries')} still ${unresolved === 1 ? 'needs' : 'need'} an account.`
@@ -126,8 +135,8 @@ export function ClientOverview({ clientId }: { clientId: string }) {
     },
     {
       title: 'Record the sorted entries in the books',
-      done: hasStatements && unresolved === 0 && pending === 0 && unchecked === 0,
-      status: !hasStatements
+      done: hasBooks && unresolved === 0 && pending === 0 && unchecked === 0,
+      status: !hasBooks
         ? 'Sorted entries become part of the books once they are recorded.'
         : pending
           ? `${plural(pending, 'entry', 'entries')} sorted and ready to record${summary.data?.bulk_approvable ? `, ${summary.data.bulk_approvable} of them high-confidence` : ''}.`
@@ -143,7 +152,7 @@ export function ClientOverview({ clientId }: { clientId: string }) {
     },
     {
       title: 'Send the books to the senior for review',
-      done: hasStatements && !!b && (b.review_pending || !unsigned),
+      done: hasBooks && !!b && (b.review_pending || !unsigned),
       status: !b
         ? '—'
         : b.review_pending
@@ -159,7 +168,7 @@ export function ClientOverview({ clientId }: { clientId: string }) {
     },
     {
       title: client.data?.lead ? 'Senior CA signs off' : 'A firm administrator signs off (no Senior CA assigned)',
-      done: hasStatements && !!b?.signed_off_through && !b.review_pending && !unsigned,
+      done: hasBooks && !!b?.signed_off_through && !b.review_pending && !unsigned,
       status: b?.signed_off_through
         ? `Sealed through ${formatDate(b.signed_off_through)}. Entries up to that date are locked.${unsigned ? ` Statements run to ${formatDate(unsigned)}.` : ''}`
         : 'Once signed, the period is locked and voucher numbers are made final.',
@@ -167,7 +176,7 @@ export function ClientOverview({ clientId }: { clientId: string }) {
     },
   ]
   const current = steps.findIndex((s) => !s.done)
-  const months = monthCoverage(fy, stmts.data?.results ?? [])
+  const months = monthCoverage(fy, [...(stmts.data?.results ?? []), ...(imported?.months ?? []).map(wholeMonth)])
   const progress = booksProgress(months, isoOf(new Date()))
   const doneSteps = steps.filter((s) => s.done).length
   const currentStep = current >= 0 ? steps[current]! : null
@@ -180,6 +189,7 @@ export function ClientOverview({ clientId }: { clientId: string }) {
           months={months}
           progress={progress}
           hasStatements={hasStatements}
+          imported={imported}
           nextTitle={currentStep ? currentStep.title : null}
           nextAction={currentStep?.action ? currentStep.action(true) : null}
           signedOffThrough={b?.signed_off_through}
@@ -254,7 +264,7 @@ export function ClientOverview({ clientId }: { clientId: string }) {
         </>
       )}
 
-      {can('report.view') && hasStatements && (
+      {can('report.view') && hasBooks && (
         <div className="order-8 col-span-12">
           <ReportTiles clientId={clientId} gst={can('gst.view')} query={snapshot} />
         </div>

@@ -78,5 +78,6 @@ export function basisNote(basis: string, references: string[]): string {
   if (basis === 'exact_one') return `This is exactly ${references[0] ?? 'one bill'}.`
   if (basis === 'exact_set') return `These ${references.length} bills add up to exactly this payment.`
   if (basis === 'oldest_first') return 'No bill matches exactly, so it is applied to the oldest bills first.'
+  if (basis === 'current') return 'this is how AutoCA has it matched now, oldest bill first.'
   return 'There is nothing open to settle, so hold it on account or as an advance.'
 }

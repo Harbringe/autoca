@@ -63,10 +63,10 @@ class ProposalSerializer(serializers.Serializer):
     remainder_paise = PaiseField(help_text="What is left after the bills, to be held on account or as an advance.")
     remainder_display = serializers.CharField()
     basis = serializers.ChoiceField(
-        choices=["exact_one", "exact_set", "oldest_first", "none"],
+        choices=["exact_one", "exact_set", "oldest_first", "current", "none"],
         help_text=(
             "How sure the suggestion is: one bill is exactly this amount; a small set adds up to it exactly; the oldest "
-            "bills filled in date order; or there is nothing open to settle."
+            "bills filled in date order; how it is matched now; or there is nothing open to settle."
         ),
     )
 

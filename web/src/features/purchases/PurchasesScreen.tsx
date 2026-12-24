@@ -10,7 +10,7 @@ import { CirclePlus, FileText, FilePenLine, ListChecks, MoreHorizontal, Search, 
 import { useMemo, useRef, useState } from 'react'
 import { toast } from '@/lib/toast'
 import { isApiError, messageOf } from '@/api/errors'
-import { bills as billsQuery, invoiceReadings, useDeleteInvoice, useRemoveBill, useUploadInvoice } from '@/api/queries/bills'
+import { bills as billsQuery, invoiceReadings, unbilledVouchers, useDeleteInvoice, useRemoveBill, useUploadInvoice } from '@/api/queries/bills'
 import { clientDetail, V1 } from '@/api/queries/clients'
 import { Confirm } from '@/components/ca/Confirm'
 import { GridTable, type GridColumn } from '@/components/ca/GridTable'
@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils'
 import { useSession } from '@/session/session'
 import { buildItems, type ListItem } from './model'
 
-type Side = 'ALL' | 'PURCHASE' | 'SALES'
+type Side = 'ALL' | 'PURCHASE' | 'SALES' | 'CASH_SALES'
 
 const kindOf = (i: ListItem) => (i.kind ? (KIND_LABEL[i.kind] ?? i.kind) : 'Not known')
 
@@ -86,6 +86,8 @@ const COLUMNS: GridColumn<ListItem>[] = [
   },
 ]
 
+const onSide = (i: ListItem, side: Side) => side === 'ALL' || (side === 'CASH_SALES' ? !!i.paid && sideOf(i.kind) === 'SALES' : sideOf(i.kind) === side)
+
 const sideOf = (kind: string): Side => (kind ? (isPurchaseSide(kind as VoucherKind) ? 'PURCHASE' : 'SALES') : 'ALL')
 
 export function PurchasesScreen({ clientId }: { clientId: string }) {
@@ -95,6 +97,7 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
   const client = useQuery(clientDetail(clientId))
   const readings = useQuery(invoiceReadings(clientId))
   const bills = useQuery(billsQuery(clientId))
+  const unbilled = useQuery(unbilledVouchers(clientId, fy))
   const upload = useUploadInvoice(clientId)
   const deleteInvoice = useDeleteInvoice(clientId)
   const removeBill = useRemoveBill(clientId)
@@ -112,7 +115,7 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
   const mayUpload = can('document.upload') && !!client.data?.can_post
   const mayPost = can('journal.approve') && !!client.data?.can_post
 
-  const all = useMemo(() => buildItems(readings.data ?? [], bills.data ?? []), [readings.data, bills.data])
+  const all = useMemo(() => buildItems(readings.data ?? [], bills.data ?? [], unbilled.data ?? []), [readings.data, bills.data, unbilled.data])
   // A row belongs to the year its invoice is dated in; a file not yet read has no date and is shown whatever the year.
   const inYear = useMemo(() => all.filter((i) => !i.date || financialYearOf(i.date) === fy), [all, fy])
   const aside = inYear.filter((i) => i.setAside)
@@ -120,15 +123,18 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
   const shown = useMemo(() => {
     const q = text.trim().toLowerCase()
     return (showAside ? inYear : live)
-      .filter((i) => side === 'ALL' || sideOf(i.kind) === side)
+      .filter((i) => onSide(i, side))
       .filter((i) => !q || i.party.toLowerCase().includes(q) || i.reference.toLowerCase().includes(q) || i.filename.toLowerCase().includes(q))
   }, [inYear, live, side, text, showAside])
-  const counts = { ALL: live.length, PURCHASE: live.filter((i) => sideOf(i.kind) === 'PURCHASE').length, SALES: live.filter((i) => sideOf(i.kind) === 'SALES').length }
+  const counts = { ALL: live.length, PURCHASE: live.filter((i) => sideOf(i.kind) === 'PURCHASE').length, SALES: live.filter((i) => sideOf(i.kind) === 'SALES').length, CASH_SALES: live.filter((i) => onSide(i, 'CASH_SALES')).length }
   const position = useMemo(() => openPositions((bills.data ?? []).filter((b) => b.financial_year === fy)), [bills.data, fy])
   const alertItems = live.filter((i) => i.alerts.length > 0)
   const waiting = live.filter((i) => i.status === 'Needs you')
 
-  const open = (item: ListItem) => void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: item.id }, search: { as: item.as } })
+  const open = (item: ListItem) => {
+    if (item.as === 'entry') return void navigate({ to: '/clients/$clientId/daybook', params: { clientId }, search: { entry: item.id } })
+    void navigate({ to: '/clients/$clientId/bills/$itemId', params: { clientId, itemId: item.id }, search: { as: item.as } })
+  }
 
   const [lockedFiles, setLockedFiles] = useState<{ file: File; wrong: boolean }[]>([])
   const askingFor = lockedFiles[0]
@@ -178,10 +184,12 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
 
   if (readings.isError) return <ErrorState error={readings.error} retry={() => void readings.refetch()} />
   if (bills.isError) return <ErrorState error={bills.error} retry={() => void bills.refetch()} />
-  if (readings.isPending || bills.isPending) return <Spinner label="Loading purchases and sales…" />
+  if (unbilled.isError) return <ErrorState error={unbilled.error} retry={() => void unbilled.refetch()} />
+  if (readings.isPending || bills.isPending || unbilled.isPending) return <Spinner label="Loading purchases and sales…" />
 
   const empty = live.length === 0 && processing.length === 0
-  const pickedItems = shown.filter((i) => selected.has(i.id))
+  // A voucher that is no bill is changed in the Day Book, never deleted from here.
+  const pickedItems = shown.filter((i) => selected.has(i.id) && i.as !== 'entry')
 
   const fileInput = (
     <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Choose receipts" onChange={(e) => void pick(e.target.files)} />
@@ -194,8 +202,9 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
           ['ALL', 'All'],
           ['PURCHASE', 'Purchases'],
           ['SALES', 'Sales'],
+          ['CASH_SALES', 'Cash sales'],
         ] as const
-      ).map(([id, label]) => (
+      ).filter(([id]) => id !== 'CASH_SALES' || counts.CASH_SALES > 0).map(([id, label]) => (
         <button
           key={id}
           type="button"
@@ -364,6 +373,7 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
               onOpen={open}
               selected={selected}
               onSelect={setSelected}
+              canSelect={(i) => i.as !== 'entry'}
               toolbar={tools}
               tabs={tabs}
               before={(span) =>
@@ -395,7 +405,7 @@ export function PurchasesScreen({ clientId }: { clientId: string }) {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => open(item)}>Open</DropdownMenuItem>
-                    <DropdownMenuItem disabled={!mayPost} onSelect={() => setDeleting([item])}>
+                    <DropdownMenuItem disabled={!mayPost || item.as === 'entry'} onSelect={() => setDeleting([item])}>
                       Delete
                     </DropdownMenuItem>
                   </DropdownMenuContent>

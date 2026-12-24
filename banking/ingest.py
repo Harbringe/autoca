@@ -21,14 +21,18 @@ happily comply, whereas one that inherits the ambient context cannot.
 
 from __future__ import annotations
 
+import datetime
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from django.db import transaction
 
-from banking import scan
+from banking import coverage, scan
 from banking.models import BankAccount, Statement, StatementTransaction
 from banking.parsers import ParsedStatement, detect_parser
 from banking.parsers.base import StatementParseError
+from banking.parsers.explain import cut_short
+from banking.parsers.sections import end_where_cut, read_joined, row_key
 from core.models import Client
 from core.money import format_inr
 from documents.models import Document, DocumentKind, DocumentStatus, PipelineTier
@@ -37,13 +41,12 @@ from integrations.registry import get_llm, get_storage
 
 
 class StatementContinuityError(RuntimeError):
-    """This statement does not carry on from the last one for the account.
+    """Kept so queued jobs that name it still load. Nothing raises it: a statement that leaves a gap is loaded, and the gap is shown on the
+    account until the statement that fills it arrives (``banking.coverage``)."""
 
-    A gap means a missing statement period. Absorbing it silently would leave
-    the books balanced against a bank balance nobody reconciled, which is the
-    error month-end review exists to catch and which is far cheaper to catch
-    here.
-    """
+
+class StatementConflictError(RuntimeError):
+    """This statement and one on file print different transactions for the same days. Both cannot be right, so neither is guessed."""
 
 
 @dataclass(frozen=True)
@@ -69,6 +72,16 @@ class IngestResult:
     #: What the books said this account held the day before the statement starts, when that differs from the statement's own
     #: opening and everything before it is posted (typically history imported from Tally). None when they agree or cannot be told.
     books_balance_before_paise: int | None = None
+    #: Periods the bank itself says it stopped printing at its entry limit (see ``banking.parsers.explain.cut_short``). The rows that
+    #: are there prove out, so nothing else would reveal that the last ones are absent.
+    cut_short: tuple[dict, ...] = ()
+    #: Every stretch this file gave. More than one when it is several statements joined together with a gap or two accounts among them;
+    #: ``statement`` is the first.
+    statements: tuple[Statement, ...] = ()
+    #: Parts of a joined file that could not be read, as ``{"pages", "period", "message"}``. The rest was loaded.
+    unread: tuple[dict, ...] = ()
+    #: Rows a joined file prints more than once, counted once.
+    repeated_in_file: int = 0
 
     @property
     def bank_account(self) -> BankAccount:
@@ -98,20 +111,26 @@ class FileRead:
     parsed: ParsedStatement
     parser: object
     tier: str
+    #: The stretches of a joined file (``banking.parsers.sections``); empty for an ordinary statement, which is ``parsed``.
+    parts: tuple[ParsedStatement, ...] = ()
+    unread: tuple[dict, ...] = ()
+    repeated: int = 0
 
 
 def already_ingested(client: Client, data: bytes) -> IngestResult | None:
     """The original result if this very file already produced a statement for ``client`` (it is then not read again)."""
     existing = Document.objects.filter(firm_id=client.firm_id, client=client, sha256=Document.digest(data)).first()
-    if existing is not None and hasattr(existing, "statement"):
-        statement = existing.statement
+    statements = tuple(existing.statements.order_by("period_start")) if existing is not None else ()
+    if statements and len(statements) >= statements[0].file_parts:
+        statement = statements[0]
         return IngestResult(
             statement=statement,
             document=existing,
             parsed=None,
             rows_created=0,
-            rows_already_present=statement.transaction_count,
+            rows_already_present=sum(s.transaction_count for s in statements),
             is_new=False,
+            statements=statements,
         )
     return None
 
@@ -136,9 +155,26 @@ def read_statement_file(
             parsed = scan.read_statement(data, document, get_llm(), client=client, page_images=loaded.images)
             parser = _ScanReader
             tier = PipelineTier.VISION
+            parts, unread, repeated = (), (), 0
         else:
             parser = detect_parser(document, layout) if layout else detect_parser(document)
-            parsed = parser.parse(document)
+            parts, unread, repeated = (), (), 0
+            try:
+                parsed = parser.parse(document)
+            except StatementParseError:
+                # Several statements joined into one file do not follow on from each other as one. Each is read on its own instead;
+                # when none can be, the first refusal stands, since it says what is wrong with the file as a whole.
+                def one(section):
+                    return (detect_parser(section, layout) if layout else detect_parser(section)).parse(section)
+
+                joined = read_joined(document, one)
+                if joined is None:
+                    raise
+                parts, unread, repeated = joined.parts, joined.unread, joined.repeated
+                parsed = parts[0]
+            else:
+                if cut_short(document.text):
+                    parsed = end_where_cut(parsed, document.text)
         if debug_archive.enabled():
             archive.json(
                 "outcome.json",
@@ -154,7 +190,7 @@ def read_statement_file(
                     "stated_total_credit_paise": parsed.stated_total_credit_paise,
                 },
             )
-    return FileRead(loaded=loaded, document=document, parsed=parsed, parser=parser, tier=tier)
+    return FileRead(loaded=loaded, document=document, parsed=parsed, parser=parser, tier=tier, parts=parts, unread=unread, repeated=repeated)
 
 
 def ingest_statement(
@@ -175,30 +211,15 @@ def ingest_statement(
     writes); without it the file is read here.
     """
     digest = Document.digest(data)
-
+    repeat = already_ingested(client, data)
+    if repeat is not None:
+        return repeat
+    # Registered by an earlier attempt that failed before producing a statement, or nothing at all.
     existing = Document.objects.filter(firm_id=client.firm_id, client=client, sha256=digest).first()
-    if existing is not None and hasattr(existing, "statement"):
-        statement = existing.statement
-        return IngestResult(
-            statement=statement,
-            document=existing,
-            parsed=None,
-            rows_created=0,
-            rows_already_present=statement.transaction_count,
-            is_new=False,
-        )
 
     if read is None:
         read = read_statement_file(client=client, data=data, filename=filename, layout=layout, password=password)
-    loaded, document, parsed, parser, tier = read.loaded, read.document, read.parsed, read.parser, read.tier
-
-    account = _account_for(client, parsed)
-    _refuse_over_tally_history(account, parsed)
-    _check_continuity(account, parsed, allow_gap=allow_gap)
-
-    storage_key = ""
-    if store_original:
-        storage_key = _store_original(client, digest, data, loaded.extension, loaded.content_type)
+    loaded, document, parser = read.loaded, read.document, read.parser
 
     with transaction.atomic():
         # ``existing`` here means the file was registered by an earlier attempt
@@ -212,41 +233,85 @@ def ingest_statement(
             uploaded_by=uploaded_by,
         )
         record.original_filename = filename[:255] or record.original_filename
-        record.storage_key = storage_key or record.storage_key
         record.byte_size = len(data)
         record.page_count = document.page_count
-        record.pipeline_tier = tier
+        record.pipeline_tier = read.tier
         record.status = DocumentStatus.PARSED
         record.failure_reason = ""
         record.save()
 
-        statement = Statement.objects.create(
-            firm_id=client.firm_id,
-            document=record,
-            bank_account=account,
-            period_start=parsed.period_start,
-            period_end=parsed.period_end,
-            opening_balance_paise=parsed.opening_balance_paise,
-            closing_balance_paise=parsed.closing_balance_paise,
-            total_debit_paise=parsed.total_debit_paise,
-            total_credit_paise=parsed.total_credit_paise,
-            transaction_count=len(parsed),
-            parser=parsed.bank_code,
-            parser_version=parser.version,
-        )
-        created, skipped = _persist_rows(statement, account, parsed)
+        statements, created, skipped = [], 0, 0
+        parts = read.parts or (read.parsed,)
+        for part in parts:
+            account = _account_for(client, part)
+            kept = record.statements.filter(bank_account=account, period_start=part.period_start, period_end=part.period_end).first()
+            if kept is not None:  # this part of the file is still on file; only what was removed is put back
+                statements.append(kept)
+                skipped += len(part)
+                continue
+            _refuse_over_tally_history(account, part)
+            _refuse_conflict(account, part)
+            statement = Statement.objects.create(
+                firm_id=client.firm_id,
+                document=record,
+                bank_account=account,
+                period_start=part.period_start,
+                period_end=part.period_end,
+                opening_balance_paise=part.opening_balance_paise,
+                closing_balance_paise=part.closing_balance_paise,
+                total_debit_paise=part.total_debit_paise,
+                total_credit_paise=part.total_credit_paise,
+                transaction_count=len(part),
+                file_parts=len(parts),
+                parser=part.bank_code,
+                parser_version=parser.version,
+            )
+            new, known = _persist_rows(statement, account, part)
+            statements.append(statement)
+            created += new
+            skipped += known
 
+        # Last, so a file that is refused above leaves nothing in storage.
+        if store_original:
+            record.storage_key = _store_original(client, digest, data, loaded.extension, loaded.content_type)
+            record.save(update_fields=["storage_key"])
+
+    first = statements[0]
     return IngestResult(
-        statement=statement,
+        statement=first,
         document=record,
-        parsed=parsed,
+        parsed=read.parsed,
         rows_created=created,
         rows_already_present=skipped,
         is_new=True,
-        needs_opening_confirmation=not account.has_opening_balance,
-        opening_inferred=parsed.opening_inferred,
-        books_balance_before_paise=_books_disagree(account, parsed),
+        needs_opening_confirmation=opening_to_confirm(first.bank_account) is not None,
+        opening_inferred=read.parsed.opening_inferred,
+        books_balance_before_paise=_books_disagree(first.bank_account, read.parsed),
+        cut_short=tuple(cut_short(document.text)),
+        statements=tuple(statements),
+        unread=read.unread,
+        repeated_in_file=read.repeated,
     )
+
+
+def opening_to_confirm(account: BankAccount, cover=None) -> dict | None:
+    """The opening balance a person should confirm, as ``{"as_of", "balance_paise"}``, or ``None`` when the one on record stands.
+
+    Asked for when there is none yet, and again when statements from before it have arrived and run up to it without a gap: the books then
+    begin earlier, and what the later opening stood for is now in the rows. Until it is moved those earlier rows cannot be posted
+    (``ledger.approval``), or the same money would be counted in the opening and again in the entries.
+    """
+    spans = (cover or coverage.coverage(account)).spans
+    if not spans:
+        return None
+    if not account.has_opening_balance:
+        return {"as_of": spans[0].start, "balance_paise": spans[0].opening_paise}
+    reaching = next((s for s in spans if s.start < account.opening_as_of <= s.end), None)
+    if reaching is None:
+        # The earlier statement may end the day before the opening's date, with the later statements not on file at all.
+        day_before = account.opening_as_of - datetime.timedelta(days=1)
+        reaching = next((s for s in spans if s.end == day_before and s.closing_paise == account.opening_balance_paise), None)
+    return {"as_of": reaching.start, "balance_paise": reaching.opening_paise} if reaching else None
 
 
 def _books_disagree(account: BankAccount, parsed: ParsedStatement) -> int | None:
@@ -256,13 +321,13 @@ def _books_disagree(account: BankAccount, parsed: ParsedStatement) -> int | None
     posted. A difference then is a real break between the client's history (a Tally import, an earlier statement) and the bank, which
     month-end reconciliation would show only when someone asks for that exact day.
     """
-    import datetime
-
     from ledger.reconciliation import _unapproved_up_to, ledger_balance
 
     day_before = parsed.period_start - datetime.timedelta(days=1)
     if not account.has_opening_balance or account.opening_as_of > day_before:
         return None
+    if any(gap.before <= parsed.period_start for gap in coverage.coverage(account).gaps):
+        return None  # a missing period explains it, and is shown as one
     if _unapproved_up_to(account, day_before):
         return None
     books = ledger_balance(account, day_before)
@@ -386,34 +451,49 @@ def _refuse_over_tally_history(account: BankAccount, parsed: ParsedStatement) ->
         )
 
 
-def _check_continuity(account: BankAccount, parsed: ParsedStatement, *, allow_gap: bool) -> None:
-    """The statement must start where the previous one for this account ended.
+def _refuse_conflict(account: BankAccount, parsed: ParsedStatement) -> None:
+    """Days this statement shares with one on file must hold the same transactions.
 
-    Within a statement the balance chain proves no row was lost. Across
-    statements nothing proves it, and a missing month is exactly as damaging --
-    which is why the architecture calls for this to be a blocking warning rather
-    than something absorbed.
+    Both proved their own balances, so if they differ one of them is a different version of the account (a value date for a transaction
+    date, an edited file) and loading it would put money in the books twice. The first and last day of a statement can be part of a day,
+    so there one may simply hold more than the other. Rows that went with a removed statement may be filled in.
     """
-    previous = (
+    others = list(
         Statement.objects.filter(
-            firm_id=account.firm_id, bank_account=account, period_end__lte=parsed.period_start
+            firm_id=account.firm_id, bank_account=account, period_start__lte=parsed.period_end, period_end__gte=parsed.period_start
         )
-        .order_by("-period_end")
-        .first()
+        .exclude(document__kind=DocumentKind.TALLY_EXPORT)
+        .select_related("document")
     )
-    if previous is None or allow_gap:
+    if not others:
         return
-    if previous.closing_balance_paise == parsed.opening_balance_paise:
-        return
+    spans = coverage.coverage(account).spans
+    ours, theirs = defaultdict(Counter), defaultdict(Counter)
+    for row in parsed.transactions:
+        ours[row.date][row_key(row)] += 1
+    for key in StatementTransaction.objects.filter(
+        firm_id=account.firm_id, bank_account=account, value_date__range=(parsed.period_start, parsed.period_end)
+    ).values_list("value_date", "debit_paise", "credit_paise", "balance_paise"):
+        theirs[key[0]][key] += 1
 
-    raise StatementContinuityError(
-        f"This statement opens at {format_inr(parsed.opening_balance_paise)}, but the "
-        f"last statement for {account} closed at "
-        f"{format_inr(previous.closing_balance_paise)} on "
-        f"{previous.period_end:%d-%m-%Y}. A statement period is missing between the "
-        f"two. Upload the missing statement first, or import this one anyway to record "
-        f"the gap deliberately."
-    )
+    for day in sorted({*ours, *theirs}):
+        covering = [s for s in others if s.period_start <= day <= s.period_end]
+        new, held = ours[day], theirs[day]
+        if not covering or new == held:
+            continue
+        inside = parsed.period_start < day < parsed.period_end and any(s.period_start < day < s.period_end for s in covering)
+        whole = any(span.complete and span.start <= day <= span.end for span in spans)
+        if inside:
+            agrees = not (held - new) and not whole
+        else:
+            agrees = not (held - new) or not (new - held) or not (held & new)
+        if not agrees:
+            other = covering[0]
+            raise StatementConflictError(
+                f"This statement and {other.document.original_filename or 'one already on file'} ({other.period_start:%d-%m-%Y} to "
+                f"{other.period_end:%d-%m-%Y}) print different transactions for {day:%d-%m-%Y}: {sum(new.values())} here, "
+                f"{sum(held.values())} on file. Check which file is right; to use this one, remove the other statement first."
+            )
 
 
 def account_digits_tail(account_number: str) -> str:
@@ -502,8 +582,6 @@ def _account_by_opening(accounts, parsed: ParsedStatement) -> BankAccount | None
     this statement's opening on the day before it starts. A figure to the paisa on a confirmed opening is the statement's own evidence of
     whose it is; none, or two, and nothing is guessed.
     """
-    import datetime
-
     from ledger.reconciliation import ledger_balance
 
     day_before = parsed.period_start - datetime.timedelta(days=1)
@@ -633,11 +711,31 @@ def _persist_rows(
             )
         )
 
-    already = set(
-        StatementTransaction.objects.filter(
-            firm_id=statement.firm_id, bank_account=account, dedupe_hash__in=digests
-        ).values_list("dedupe_hash", flat=True)
-    )
-    fresh = [row for row in rows if row.dedupe_hash not in already]
+    already = set()
+    held: Counter = Counter()
+    for digest, *key in StatementTransaction.objects.filter(
+        firm_id=statement.firm_id, bank_account=account, value_date__range=(parsed.period_start, parsed.period_end)
+    ).values_list("dedupe_hash", "value_date", "debit_paise", "credit_paise", "balance_paise"):
+        held[tuple(key)] += 1
+        if digest in digests:
+            already.add(digest)
+    # The same row can be worded differently in a bank's PDF and its Excel sheet, which the hash cannot see. The date, the amount and the
+    # balance after it say it is the same transaction; two that share all three are told apart by how many are on file.
+    left = []
+    for row in rows:
+        if row.dedupe_hash in already:
+            held[_held_key(row)] -= 1
+        else:
+            left.append(row)
+    fresh = []
+    for row in left:
+        if held[_held_key(row)] > 0:
+            held[_held_key(row)] -= 1
+        else:
+            fresh.append(row)
     StatementTransaction.objects.bulk_create(fresh)
     return len(fresh), len(rows) - len(fresh)
+
+
+def _held_key(row: StatementTransaction) -> tuple:
+    return row.value_date, row.debit_paise, row.credit_paise, row.balance_paise

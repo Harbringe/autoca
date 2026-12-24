@@ -133,6 +133,10 @@ TOLERATED_FAILURES = 0
 class ColumnInferenceError(RuntimeError):
     """No column mapping reproduced the statement's own running balance."""
 
+    #: The reading that came closest and the rows it was tried on, so that ``explain`` can say what is wrong with the file.
+    closest_mapping: ColumnMap | None = None
+    rows: list[list[str]] = []
+
 
 @dataclass(frozen=True)
 class ColumnMap:
@@ -263,13 +267,18 @@ def infer_columns(header: list[str] | None, rows: list[list[str]], *, liability:
     closest: dict = {}
     candidate = _best_mapping(rows, named, date_index, money_indices, profiles, liability, closest)
     if candidate is None:
-        raise ColumnInferenceError(
+        if closest:
+            # The search looks at the first rows only; what is reported must be true of the whole file.
+            closest["breaks"], closest["expected"], closest["found"] = _chain_breaks(rows, closest["mapping"], liability)
+        refusal = ColumnInferenceError(
             "No arrangement of this table's columns reproduces its own running "
             "balance. Either the balance column is not a running total, rows "
             "were lost in extraction, or the amounts and the balance disagree. "
             "Refusing to guess: a statement read into the wrong columns looks "
             "entirely plausible and is inside out." + _where_it_breaks(rows, closest)
         )
+        refusal.closest_mapping, refusal.rows = closest.get("mapping"), rows
+        raise refusal
     return candidate
 
 

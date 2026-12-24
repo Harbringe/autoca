@@ -296,7 +296,7 @@ def execute(claim: Claim, heartbeat_factory=Heartbeat) -> str:
 
     ``heartbeat_factory`` is for tests, whose uncommitted data a heartbeat thread on its own connection could not see.
     """
-    from core.jobs import describe_failure, expected_exceptions
+    from core.jobs import describe_failure, expected_exceptions, failure_result
 
     handler = HANDLERS[claim.kind]
     beat = heartbeat_factory(claim)
@@ -319,7 +319,8 @@ def execute(claim: Claim, heartbeat_factory=Heartbeat) -> str:
             error, code = describe_failure(exc, claim.job_id, expected=expected)
             with firm_context(claim.firm_id):
                 Job.objects.filter(pk=claim.job_id, lease_token=claim.token, status=JobStatus.RUNNING).update(
-                    status=JobStatus.FAILED, error=error, error_code=code, finished_at=Now(), message="failed"
+                    status=JobStatus.FAILED, error=error, error_code=code, finished_at=Now(), message="failed",
+                    result=failure_result(exc) if expected else {},
                 )
     finally:
         report(outcome)

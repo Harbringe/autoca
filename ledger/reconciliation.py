@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from django.db.models import Sum
 
+from banking import coverage
 from banking.models import Statement
 from classify.seeds import contra_ledger_for
 from core.money import format_inr
@@ -42,6 +43,8 @@ class BalanceCheck:
     #: with work still in the queue usually means "not finished", not "wrong",
     #: and saying which saves a pointless hunt.
     unapproved_count: int = 0
+    #: Periods with no statement before ``as_of``, each with the balances either side (``banking.coverage.Gap``).
+    missing: tuple = ()
 
     @property
     def difference_paise(self) -> int:
@@ -82,6 +85,8 @@ class BalanceCheck:
                     "the likeliest cause: the books start from nothing, not from the "
                     "balance the bank had."
                     if not self.bank_account.has_opening_balance
+                    else f"No statement is on file {gap_words(self.missing[0])}, which is the likeliest cause."
+                    if self.missing
                     else "Everything up to that date is posted, so this is a real break."
                 )
             )
@@ -90,8 +95,10 @@ class BalanceCheck:
 
 def check_balance(bank_account, as_of: datetime.date) -> BalanceCheck:
     """Compare the bank ledger's computed balance to the statement's own figure."""
+    cover = coverage.coverage(bank_account)
+    span = cover.span_on(as_of)
     statement = _statement_covering(bank_account, as_of)
-    if statement is None:
+    if statement is None and span is None:
         raise NoStatementError(
             f"No statement for {bank_account} covers {as_of:%d-%m-%Y}, so there is "
             f"nothing to reconcile against. Upload the period first."
@@ -101,9 +108,36 @@ def check_balance(bank_account, as_of: datetime.date) -> BalanceCheck:
         bank_account=bank_account,
         as_of=as_of,
         ledger_balance_paise=ledger_balance(bank_account, as_of),
-        statement_balance_paise=_statement_balance_at(statement, as_of),
+        # Statements that share days keep each row once, so the bank's balance on a day is worked out from the whole run of them.
+        statement_balance_paise=(
+            coverage.balance_on(span, bank_account, as_of) if span is not None and span.complete else _statement_balance_at(statement, as_of)
+        ),
         unapproved_count=_unapproved_up_to(bank_account, as_of),
+        missing=tuple(_after_opening(cover.gaps, bank_account, as_of)),
     )
+
+
+def gap_words(gap) -> str:
+    """A gap in a sentence: "for 01-09-2026 to 26-09-2026"."""
+    first, last = gap.after + datetime.timedelta(days=1), gap.before - datetime.timedelta(days=1)
+    if first > last:
+        return f"that joins {gap.after:%d-%m-%Y} to {gap.before:%d-%m-%Y}"
+    return f"for {first:%d-%m-%Y}" + (f" to {last:%d-%m-%Y}" if last > first else "")
+
+
+def _after_opening(gaps, bank_account, as_of):
+    opened = bank_account.opening_as_of
+    return [g for g in gaps if g.after < as_of and (opened is None or g.before > opened)]
+
+
+def open_gaps(bank_account, through: datetime.date) -> list:
+    """Missing periods the books have not made up for by ``through``.
+
+    A period whose statement cannot be had at all can still be closed: once a person has entered what happened in it, the books arrive
+    at the balance the next statement opens with, and the gap no longer matters.
+    """
+    gaps = _after_opening(coverage.coverage(bank_account).gaps, bank_account, through)
+    return [g for g in gaps if ledger_balance(bank_account, max(g.after, g.before - datetime.timedelta(days=1))) != g.to_paise]
 
 
 def ledger_balance(bank_account, as_of: datetime.date) -> int:

@@ -29,7 +29,7 @@ from core.access import require_sign_off
 from core.rbac import require_permission
 from ledger import books, openitems
 from ledger.models import CloseAcknowledgement, EntryMarker, JournalEntry, JournalLine
-from ledger.reconciliation import NoStatementError, check_balance
+from ledger.reconciliation import NoStatementError, check_balance, gap_words, open_gaps
 
 #: Open items that stop sign-off until someone explains them: the books and a document or the bank disagree.
 BLOCKING_KINDS = frozenset({"party_out_of_balance", "payment_unallocated", "payment_bypasses_bills", "invoice_unbooked"})
@@ -171,6 +171,15 @@ def _checks(client, through: datetime.date | None) -> list[Check]:
 
     if through is not None:
         for account in BankAccount.objects.filter(firm_id=client.firm_id, client=client):
+            for gap in open_gaps(account, through):
+                checks.append(
+                    Check(
+                        f"gap_{account.pk}_{gap.before.isoformat()}",
+                        f"{account} has a statement for every period",
+                        False,
+                        f"No statement is on file {gap_words(gap)}. Upload one that covers it.",
+                    )
+                )
             try:
                 balance = check_balance(account, through)
             except NoStatementError:

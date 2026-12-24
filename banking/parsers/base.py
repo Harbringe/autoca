@@ -53,6 +53,18 @@ class BalanceChainError(StatementParseError):
     """
 
 
+class StatementGapsError(StatementParseError):
+    """The rows were read, but the file prints some of them twice or leaves some out.
+
+    Usually several statements joined into one file. ``problems`` lists each place (see ``banking.parsers.explain``), and is kept on
+    the failed job so the screen can show them one by one.
+    """
+
+    def __init__(self, message: str, problems: list[dict]):
+        super().__init__(message)
+        self.problems = problems
+
+
 class NoTextLayerError(StatementParseError):
     """A scanned statement. OCR is the fallback path and is not wired yet."""
 

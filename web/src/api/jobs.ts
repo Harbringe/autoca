@@ -1,5 +1,5 @@
 import { raw } from './client'
-import type { Job } from './types'
+import type { FileProblem, Job } from './types'
 
 /**
  * Follow a job until it finishes. Work runs inline on the server today, so the job is
@@ -34,14 +34,20 @@ export function waitingNote(job: Job | undefined, now: number = Date.now()): str
   return 'Waiting to be read.'
 }
 
+/** The places a refused file goes wrong, when the reader could name them. */
+export function fileProblems(job: Job): FileProblem[] {
+  const problems = (job.result as { problems?: unknown } | null | undefined)?.problems
+  return Array.isArray(problems) ? (problems as FileProblem[]) : []
+}
+
 /** What went wrong with an upload, in the words a CA needs, keyed by the job's error code. */
 export const UPLOAD_PROBLEMS: Record<string, { title: string; help: string }> = {
   password_required: {
-    title: 'This PDF is password-protected',
+    title: 'This file is password-protected',
     help: 'Enter the password the bank gave you. It is used once to read the file and is not saved.',
   },
   password_incorrect: {
-    title: 'That password did not open the PDF',
+    title: 'That password did not open the file',
     help: 'Check it and try again.',
   },
   no_text_layer: {
@@ -59,6 +65,14 @@ export const UPLOAD_PROBLEMS: Record<string, { title: string; help: string }> = 
   balance_chain_broken: {
     title: 'The running balance does not add up',
     help: 'Nothing was imported. The message says which row broke the chain; usually a page is missing or the file was edited.',
+  },
+  statement_rows_repeated_or_missing: {
+    title: 'Some transactions are in this file twice, or missing from it',
+    help: 'This usually happens when several statements are joined into one file. Download them from the bank again as separate files, with no dates in common and none left out, then choose them all here together.',
+  },
+  statement_conflicts_with_another: {
+    title: 'This disagrees with a statement already on file',
+    help: 'Both cover the same days but print different transactions, so loading it could count money twice.',
   },
   statement_period_missing: {
     title: 'A period is missing before this statement',

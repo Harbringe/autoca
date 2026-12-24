@@ -38,6 +38,7 @@ from collections import defaultdict
 from django.db.models import Count, Exists, Max, OuterRef, Q, Sum
 from django.utils import timezone
 
+from banking.coverage import coverage_of
 from banking.models import BankAccount, Statement, StatementTransaction
 from classify.models import LedgerGroup, ModelState, TransactionClassification
 from core.models import FirmMembership
@@ -52,7 +53,7 @@ from ledger.models import (
     JournalLine,
 )
 from ledger.overview import firm_overview
-from ledger.reconciliation import NoStatementError, check_balance
+from ledger.reconciliation import NoStatementError, check_balance, gap_words
 from teams.models import ActivityEvent, ActivityKind
 
 #: Books left unsigned this long after their latest entry need a look.
@@ -257,6 +258,8 @@ def needs_attention(firm_id, overview_rows: list[dict], today: datetime.date) ->
         )
     )
     differing: dict = defaultdict(int)
+    covered = coverage_of(accounts)
+    gaps = {a.client_id: a for a in accounts if covered[a.pk].gaps}
     unconfirmed: dict = defaultdict(int)
     for account in accounts:
         if not account.has_opening_balance:
@@ -307,6 +310,9 @@ def needs_attention(firm_id, overview_rows: list[dict], today: datetime.date) ->
             found.append(
                 {"code": "statement_month_missing", "message": f"No bank statement covers {shown}."}
             )
+        elif pk in gaps:  # part of a month, which the month list cannot see
+            gap = covered[gaps[pk].pk].gaps[0]
+            found.append({"code": "statement_month_missing", "message": f"{gaps[pk]} has no statement on file {gap_words(gap)}."})
         if row["ai_unchecked"]:
             found.append(
                 {

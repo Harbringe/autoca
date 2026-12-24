@@ -11567,7 +11567,7 @@ paths:
 
         On success the job result carries `statement`, `rows_created`, `rows_already_present`, `needs_opening_confirmation` and the outcome of the first classification pass. Re-uploading the same file returns the original statement rather than a duplicate.
 
-        Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`.
+        Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`, `statement_rows_repeated_or_missing` (the job's `result.problems` then lists each place, with `kind` and `message`).
       summary: Upload a statement
       parameters:
       - in: path
@@ -16381,6 +16381,22 @@ components:
         has_opening_balance:
           type: boolean
           readOnly: true
+        missing_periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatementGap'
+          readOnly: true
+          description: Periods between this account's statements that no statement
+            covers.
+        opening_to_confirm:
+          allOf:
+          - $ref: '#/components/schemas/OpeningToConfirm'
+          nullable: true
+          readOnly: true
+          description: 'The opening balance the statements on file call for, when
+            it is not the one confirmed: none is confirmed yet, or statements from
+            before it have arrived and run up to it. Rows dated before the confirmed
+            opening cannot be posted until it is moved.'
         is_active:
           type: boolean
           readOnly: true
@@ -16404,9 +16420,11 @@ components:
       - is_active
       - kind
       - label
+      - missing_periods
       - opening_as_of
       - opening_balance_display
       - opening_balance_paise
+      - opening_to_confirm
     BankAccountChoice:
       type: object
       properties:
@@ -16464,6 +16482,22 @@ components:
         has_opening_balance:
           type: boolean
           readOnly: true
+        missing_periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatementGap'
+          readOnly: true
+          description: Periods between this account's statements that no statement
+            covers.
+        opening_to_confirm:
+          allOf:
+          - $ref: '#/components/schemas/OpeningToConfirm'
+          nullable: true
+          readOnly: true
+          description: 'The opening balance the statements on file call for, when
+            it is not the one confirmed: none is confirmed yet, or statements from
+            before it have arrived and run up to it. Rows dated before the confirmed
+            opening cannot be posted until it is moved.'
         is_active:
           type: boolean
           readOnly: true
@@ -16495,9 +16529,11 @@ components:
       - is_active
       - kind
       - label
+      - missing_periods
       - opening_as_of
       - opening_balance_display
       - opening_balance_paise
+      - opening_to_confirm
     BankAccountRequest:
       type: object
       description: Adds a ``*_display`` string beside every ``*_paise`` field named
@@ -22350,8 +22386,8 @@ components:
         file:
           type: string
           format: binary
-          description: 'The invoice: a PDF, an Excel sheet (.xlsx), a CSV, a Word
-            file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).'
+          description: 'The invoice: a PDF, an Excel sheet (.xlsx or .xls), a CSV,
+            a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).'
         kind:
           default: ''
           description: |-
@@ -24999,6 +25035,30 @@ components:
       - opening_paise
       - remaining_display
       - remaining_paise
+    OpeningToConfirm:
+      type: object
+      description: Adds a ``*_display`` string beside every ``*_paise`` field named
+        in ``money``.
+      properties:
+        as_of:
+          type: string
+          format: date
+        balance_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          description: Whole paise, as an exact integer. 53000 means ₹530.00. Never
+            a decimal.
+        balance_display:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The amount with Indian digit grouping, e.g. ₹6,03,490.57.
+      required:
+      - as_of
+      - balance_display
+      - balance_paise
     OutcomeEnum:
       enum:
       - found
@@ -31267,6 +31327,13 @@ components:
         transaction_count:
           type: integer
           readOnly: true
+        rows_held:
+          type: integer
+          readOnly: true
+          description: 'How many of its rows are kept with this statement. Fewer than
+            `transaction_count` when it shares days with a statement uploaded before
+            it: those rows are on file once, with that one. Add these up, not `transaction_count`,
+            for a total.'
         parser:
           type: string
           readOnly: true
@@ -31311,11 +31378,67 @@ components:
       - parser_version
       - period_end
       - period_start
+      - rows_held
       - total_credit_display
       - total_credit_paise
       - total_debit_display
       - total_debit_paise
       - transaction_count
+    StatementGap:
+      type: object
+      description: A period of one account with no statement on file, and the bank's
+        balance on each side of it.
+      properties:
+        after:
+          type: string
+          format: date
+          description: The last day on file before the gap.
+        before:
+          type: string
+          format: date
+          description: The first day on file after it.
+        from_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          description: The balance the account closed at on `after`.
+        to_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          description: The balance it opened at on `before`.
+        movement_paise:
+          type: integer
+          maximum: 1000000000000000000
+          minimum: -1000000000000000000
+          format: int64
+          description: What the missing transactions must add up to.
+        from_display:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The amount with Indian digit grouping, e.g. ₹6,03,490.57.
+        to_display:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The amount with Indian digit grouping, e.g. ₹6,03,490.57.
+        movement_display:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The amount with Indian digit grouping, e.g. ₹6,03,490.57.
+      required:
+      - after
+      - before
+      - from_display
+      - from_paise
+      - movement_display
+      - movement_paise
+      - to_display
+      - to_paise
     StatementRow:
       type: object
       properties:
@@ -31610,16 +31733,16 @@ components:
         password:
           type: string
           writeOnly: true
-          description: 'Only for a password-protected PDF. It opens the file for this
-            one request: it is not stored, logged or kept, and the file is saved as
-            it came, still locked.'
+          description: 'Only for a password-protected PDF, Excel or Word file. It
+            opens the file for this one request: it is not stored, logged or kept,
+            and the file is saved as it came, still locked.'
           maxLength: 128
         file:
           type: string
           format: binary
           description: 'The statement as uploaded by the client: a PDF, an Excel sheet
-            (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP,
-            TIFF). The kind is read from the file, not its name.'
+            (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG,
+            WEBP, TIFF). The kind is read from the file, not its name.'
         layout:
           type: string
           default: ''
@@ -31630,9 +31753,9 @@ components:
         allow_gap:
           type: boolean
           default: false
-          description: Accept a statement that does not continue from the last one
-            on file. A gap means a missing period, so this defaults to refusing; set
-            it only when the earlier period genuinely is not available.
+          description: 'No longer needed and ignored: a statement that leaves a gap
+            is loaded, and the missing period is shown on the account (`missing_periods`)
+            until a statement that covers it is uploaded.'
       required:
       - file
     Statements:

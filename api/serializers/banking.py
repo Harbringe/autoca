@@ -10,9 +10,12 @@ endpoint, to a caller who asked for exactly that one account.
 from __future__ import annotations
 
 from django.conf import settings
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from api.fields import MoneySerializerMixin, PaiseField
+from banking import coverage
+from banking.ingest import opening_to_confirm
 from banking.models import BankAccount, Statement, StatementTransaction
 from documents.models import Document
 from integrations import files
@@ -38,11 +41,55 @@ class DocumentSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class StatementGapSerializer(MoneySerializerMixin, serializers.Serializer):
+    """A period of one account with no statement on file, and the bank's balance on each side of it."""
+
+    money = ("from_paise", "to_paise", "movement_paise")
+
+    after = serializers.DateField(help_text="The last day on file before the gap.")
+    before = serializers.DateField(help_text="The first day on file after it.")
+    from_paise = PaiseField(help_text="The balance the account closed at on `after`.")
+    to_paise = PaiseField(help_text="The balance it opened at on `before`.")
+    movement_paise = PaiseField(help_text="What the missing transactions must add up to.")
+
+
+class OpeningToConfirmSerializer(MoneySerializerMixin, serializers.Serializer):
+    money = ("balance_paise",)
+
+    as_of = serializers.DateField()
+    balance_paise = PaiseField()
+
+
 class BankAccountSerializer(MoneySerializerMixin, serializers.ModelSerializer):
     money = ("opening_balance_paise",)
 
     label = serializers.CharField(source="__str__", read_only=True)
     has_opening_balance = serializers.BooleanField(read_only=True)
+    missing_periods = serializers.SerializerMethodField(help_text="Periods between this account's statements that no statement covers.")
+    opening_to_confirm = serializers.SerializerMethodField(
+        help_text=(
+            "The opening balance the statements on file call for, when it is not the one confirmed: none is confirmed yet, or statements "
+            "from before it have arrived and run up to it. Rows dated before the confirmed opening cannot be posted until it is moved."
+        )
+    )
+
+    def _coverage(self, account) -> coverage.Coverage:
+        """Worked out once for the whole list, not once an account."""
+        known = self.context.setdefault("_coverage", {})
+        if account.pk not in known:
+            listed = getattr(self.parent, "instance", None) if self.parent is not None else None
+            accounts = list(listed) if isinstance(listed, list | tuple) else [account]
+            known.update(coverage.coverage_of(accounts if account in accounts else [account]))
+        return known[account.pk]
+
+    @extend_schema_field(StatementGapSerializer(many=True))
+    def get_missing_periods(self, account):
+        return StatementGapSerializer(self._coverage(account).gaps, many=True).data
+
+    @extend_schema_field(OpeningToConfirmSerializer(allow_null=True))
+    def get_opening_to_confirm(self, account):
+        found = opening_to_confirm(account, self._coverage(account))
+        return OpeningToConfirmSerializer(found).data if found else None
 
     class Meta:
         model = BankAccount
@@ -58,6 +105,8 @@ class BankAccountSerializer(MoneySerializerMixin, serializers.ModelSerializer):
             "opening_balance_paise",
             "opening_as_of",
             "has_opening_balance",
+            "missing_periods",
+            "opening_to_confirm",
             "is_active",
             "created_at",
         ]
@@ -110,6 +159,16 @@ class StatementSerializer(MoneySerializerMixin, serializers.ModelSerializer):
 
     document = DocumentSerializer(read_only=True)
     bank_account_label = serializers.CharField(source="bank_account.__str__", read_only=True)
+    rows_held = serializers.SerializerMethodField(
+        help_text=(
+            "How many of its rows are kept with this statement. Fewer than `transaction_count` when it shares days with a statement "
+            "uploaded before it: those rows are on file once, with that one. Add these up, not `transaction_count`, for a total."
+        )
+    )
+
+    def get_rows_held(self, statement) -> int:
+        held = getattr(statement, "held", None)
+        return statement.transactions.count() if held is None else held
 
     class Meta:
         model = Statement
@@ -125,6 +184,7 @@ class StatementSerializer(MoneySerializerMixin, serializers.ModelSerializer):
             "total_debit_paise",
             "total_credit_paise",
             "transaction_count",
+            "rows_held",
             "parser",
             "parser_version",
             "created_at",
@@ -173,9 +233,9 @@ class StatementUploadSerializer(serializers.Serializer):
         trim_whitespace=False,
         max_length=128,
         style={"input_type": "password"},
-        help_text="Only for a password-protected PDF. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked.",
+        help_text="Only for a password-protected PDF, Excel or Word file. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked.",
     )
-    file = serializers.FileField(help_text="The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.")
+    file = serializers.FileField(help_text="The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.")
 
     def validate_file(self, upload):
         """A PDF, of a plausible size, before a byte of it is parsed.
@@ -198,7 +258,7 @@ class StatementUploadSerializer(serializers.Serializer):
         upload.seek(0)
         if kind is None:
             upload.seek(0)
-            raise serializers.ValidationError(files.describe_refusal(upload.read(16), upload.name))
+            raise serializers.ValidationError(files.describe_refusal(upload.read(), upload.name))
         if kind != files.PDF:
             return upload
         # Extraction is the expensive step and its cost grows with the page count, so
@@ -257,9 +317,8 @@ class StatementUploadSerializer(serializers.Serializer):
     allow_gap = serializers.BooleanField(
         default=False,
         help_text=(
-            "Accept a statement that does not continue from the last one on file. "
-            "A gap means a missing period, so this defaults to refusing; set it "
-            "only when the earlier period genuinely is not available."
+            "No longer needed and ignored: a statement that leaves a gap is loaded, and the missing period is shown on the "
+            "account (`missing_periods`) until a statement that covers it is uploaded."
         ),
     )
 

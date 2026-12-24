@@ -198,7 +198,8 @@ class Statement(UUIDModel, FirmScopedModel):
     re-runnable later and makes the month-end check possible at all.
     """
 
-    document = models.OneToOneField(Document, on_delete=models.CASCADE, related_name="statement")
+    #: One file can hold several statements: a year of downloads joined into one PDF, read as the stretches that prove out.
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="statements")
     bank_account = models.ForeignKey(
         BankAccount, on_delete=models.CASCADE, related_name="statements"
     )
@@ -210,6 +211,8 @@ class Statement(UUIDModel, FirmScopedModel):
     total_debit_paise = models.BigIntegerField()
     total_credit_paise = models.BigIntegerField()
     transaction_count = models.PositiveIntegerField(default=0)
+    #: How many statements the file gave when it was read. When some of them have since been removed, sending the file again puts those back.
+    file_parts = models.PositiveSmallIntegerField(default=1, db_default=1)
 
     parser = models.CharField(max_length=64, blank=True)
     #: Bumped whenever a parser's output could change. A parser bug can then be

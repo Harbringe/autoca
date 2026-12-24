@@ -87,5 +87,8 @@ Health, income and alerts (`insight.py`) are worked out when asked; only what wa
 Deleting a firm's data is not built. Neither are email alerts, or reading bills other than AWS's by themselves.
 
 
-Not served on the internet, so support agents cannot sign in from elsewhere yet: no deploy files start it. It runs on the owner's PC (`scripts/run-admin-live.ps1`), and the
-remaining work before it gets its own address is tracked in the design notes kept outside this repository.
+## Where it is served
+
+`admin.caworkbench.site` (`ADMIN_HOST` in `.env.prod` names another): the `admin` service in `compose.prod.yaml`, and the `{$ADMIN_HOST}` block in
+`deploy/Caddyfile`. It still signs in to the database as the app role; a role of its own is not built. The server's own AWS role cannot read
+costs, so "Read AWS bill" works only from the owner's PC (`scripts/run-admin-live.ps1`).

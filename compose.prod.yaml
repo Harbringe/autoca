@@ -194,16 +194,62 @@ services:
     logging: *cloudwatch
     restart: unless-stopped
 
-  # Caddy with the built web app inside (web/Dockerfile.caddy builds it). Its context is web/, so nothing
+  # The owner's admin (platform_admin/README.md): its own process, its own host name, its own session cookie. Only Caddy's ADMIN_HOST
+  # block forwards to it. It signs in to the database as the app role, like web. One small process: a handful of people use it.
+  admin:
+    image: autoca-app:prod
+    env_file: .env.prod
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.admin
+      ADMIN_APP_URL: https://${ADMIN_HOST:-admin.caworkbench.site}
+      # The same cache as web, so sign-in attempts are counted once across both.
+      CACHE_URL: redis://redis:6379/1
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind=0.0.0.0:8000
+      - --workers=1
+      - --threads=4
+      - --timeout=120
+      - --access-logfile=-
+      - --error-logfile=-
+      - '--access-logformat=%(h)s %(l)s %(u)s %(t)s "%(m)s %(U)s %(H)s" %(s)s %(b)s'
+      - --forwarded-allow-ips=*
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/healthz', headers={'Host': '${ADMIN_HOST:-admin.caworkbench.site}', 'X-Forwarded-Proto': 'https'}), timeout=4)"
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # The server has 2 GB for everything: the admin may never take the firm app's share.
+    mem_limit: 350m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    logging: *cloudwatch
+    restart: unless-stopped
+
+  # Caddy with the two built web apps inside (web/Dockerfile.caddy builds them). Its contexts are web/ and admin/, so nothing
   # from the backend, and none of the .env files, can end up in it.
   caddy:
     build:
       context: ./web
       dockerfile: Dockerfile.caddy
+      additional_contexts:
+        admin: ./admin
     image: autoca-caddy:prod
     environment:
       APP_HOST: ${APP_HOST:?set APP_HOST in .env.prod}
       API_HOST: ${API_HOST:?set API_HOST in .env.prod}
+      ADMIN_HOST: ${ADMIN_HOST:-admin.caworkbench.site}
     ports:
       - "80:80"
       - "443:443"

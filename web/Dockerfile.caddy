@@ -1,4 +1,5 @@
-# The web app and the proxy that serves it: Caddy, with the built single-page app inside.
+# The web app, the owner's admin app and the proxy that serves them: Caddy, with both built single-page apps inside.
+# `admin` is a second build context (../admin), named in compose.prod.yaml.
 #
 # Stage 1 builds the app (typecheck, then vite build). Stage 2 is just Caddy plus the finished files, so
 # no Node, no source and no node_modules end up on the server's running image.
@@ -9,5 +10,16 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
+FROM node:22-alpine AS build-admin
+WORKDIR /a
+COPY --from=admin package.json package-lock.json ./
+RUN npm ci
+COPY --from=admin index.html tsconfig.json vite.config.ts ./
+COPY --from=admin src ./src
+# Waits for the first build: two at once is more memory than the live server, which builds this beside the running app, can spare.
+COPY --from=build /w/dist/index.html /tmp/firm-app-built
+RUN npm run build
+
 FROM caddy:2-alpine
 COPY --from=build /w/dist /srv/app
+COPY --from=build-admin /a/dist /srv/admin

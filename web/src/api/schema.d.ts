@@ -14119,7 +14119,7 @@ export interface components {
          *     and the statement itself is the authority on which account it belongs to.
          */
         StatementUploadRequest: {
-            /** @description Only for a password-protected PDF. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked. */
+            /** @description Only for a password-protected PDF, Excel or Word file. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked. */
             password?: string;
             /**
              * Format: binary

@@ -31733,9 +31733,9 @@ components:
         password:
           type: string
           writeOnly: true
-          description: 'Only for a password-protected PDF. It opens the file for this
-            one request: it is not stored, logged or kept, and the file is saved as
-            it came, still locked.'
+          description: 'Only for a password-protected PDF, Excel or Word file. It
+            opens the file for this one request: it is not stored, logged or kept,
+            and the file is saved as it came, still locked.'
           maxLength: 128
         file:
           type: string

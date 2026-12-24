@@ -233,7 +233,7 @@ class StatementUploadSerializer(serializers.Serializer):
         trim_whitespace=False,
         max_length=128,
         style={"input_type": "password"},
-        help_text="Only for a password-protected PDF. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked.",
+        help_text="Only for a password-protected PDF, Excel or Word file. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked.",
     )
     file = serializers.FileField(help_text="The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.")
 

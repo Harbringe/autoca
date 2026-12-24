@@ -10,8 +10,9 @@ import zipfile
 import pytest
 
 from banking.parsers import parse_statement
+from banking.parsers.base import StatementParseError
 from integrations import files
-from integrations.pdf.base import PdfExtractionError
+from integrations.pdf.base import PdfExtractionError, PdfPasswordIncorrect, PdfPasswordRequired
 
 
 def workbook(rows, sheets=1) -> bytes:
@@ -78,7 +79,7 @@ def test_what_a_file_is_comes_from_its_bytes_not_its_name():
 
 def test_an_old_office_file_or_a_heic_photo_says_what_to_do_instead():
     assert "save it as .docx" in files.describe_refusal(b"\xd0\xcf\x11\xe0....", "old.doc")
-    assert "save it as .xlsx" in files.describe_refusal(b"<html><table>", "bank.xls")
+    assert "save it as .xlsx" in files.describe_refusal(b"<html><p>Session expired</p>", "bank.xls")
     assert "JPG or PNG" in files.describe_refusal(b"....", "photo.heic")
 
 
@@ -179,18 +180,92 @@ def test_an_old_excel_file_is_known_by_its_bytes_and_a_word_file_is_not_taken_fo
     assert files.sniff(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "WordDocument".encode("utf-16-le"), "letter.xls") is None
 
 
-def test_text_under_an_excel_name_is_read_as_text_and_a_web_page_is_refused():
-    text = b"Date\tNarration\tDebit\tCredit\tBalance\n01/04/2025\tA\t\t10.00\t110.00\n"
-    assert files.sniff(text, "bank.xls") == files.CSV
-    assert files.sniff(b"\r\n<html><table></table></html>", "bank.xls") is None
+def test_text_under_an_excel_name_is_read_as_text():
+    assert files.sniff(b"Date\tNarration\tAmount\n01-04-2025\tCASH\t10.00\n", "bank.xls") == files.CSV
 
 
-def test_a_locked_new_excel_file_says_it_is_locked_not_that_it_is_a_word_file():
-    locked = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + "EncryptedPackage".encode("utf-16-le")
-    with pytest.raises(files.UnsupportedFileError, match="password-protected"):
-        files.load(locked, "statement.xlsx")
+def shown(rows):
+    """The cells as a bank's page prints them."""
+    return [[c.strftime("%d/%m/%Y") if isinstance(c, datetime.datetime) else f"{c:,.2f}" if isinstance(c, float) else c for c in row] for row in rows]
+
+
+def as_html(rows):
+    body = "".join("<tr>" + "".join(f"<td>{c if c is not None else ''}</td>" for c in row) + "</tr>" for row in rows)
+    return f"<html><head><style>td {{x}}</style></head><body><p>Account No: 123</p><table>{body}</table></body></html>".encode()
+
+
+def test_a_web_page_under_an_excel_name_is_read_and_proved():
+    loaded = files.load(as_html(shown(STATEMENT)), "bank.xls")
+    assert (loaded.kind, loaded.extension, loaded.content_type) == (files.HTML, "xls", "application/vnd.ms-excel")
+    assert parse_statement(loaded.document).closing_balance_paise == parse_statement(files.load(workbook(STATEMENT), "s.xlsx").document).closing_balance_paise
+    assert "{x}" not in loaded.document.text
+
+
+def test_a_web_page_is_taken_only_under_an_excel_name_and_with_a_table():
+    assert files.sniff(as_html(shown(STATEMENT)), "bank.html") is None
+    assert files.sniff(b"<html><p>Your session has expired</p></html>", "bank.xls") is None
+
+
+def test_a_cell_across_columns_keeps_the_next_ones_in_place():
+    (table,) = files.load(b"<table><tr><td colspan=3>Opening</td><td>5.00</td></tr><tr><td>a<td>b<td>c<td>d</table>", "b.xls").document.pages[0].tables
+    assert table == (("Opening", "", "", "5.00"), ("a", "b", "c", "d"))
+
+
+def test_an_excel_2003_xml_workbook_is_read():
+    data = b"""<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+    <Worksheet ss:Name="S"><Table><Row><Cell><Data ss:Type="DateTime">2025-04-01T00:00:00.000</Data></Cell><Cell ss:Index="4"><Data ss:Type="Number">10.5</Data></Cell></Row></Table></Worksheet></Workbook>"""
+    loaded = files.load(data, "bank.xls")
+    assert loaded.kind == files.SHEET_XML and loaded.document.pages[0].tables == ((("01-04-2025", "", "", "10.5"),),)
+
+
+def locked(data, password):
+    from msoffcrypto.format.ooxml import OOXMLFile
+
+    out = io.BytesIO()
+    OOXMLFile(io.BytesIO(data)).encrypt(password, out)
+    return out.getvalue()
+
+
+def test_a_locked_excel_file_asks_for_its_password_and_opens_with_it():
+    plain = workbook(STATEMENT)
+    data = locked(plain, "opens-it")
+    with pytest.raises(PdfPasswordRequired):
+        files.load(data, "statement.xlsx")
+    with pytest.raises(PdfPasswordIncorrect):
+        files.load(data, "statement.xlsx", "wrong")
+    assert files.load(data, "statement.xlsx", "opens-it").document == files.load(plain, "statement.xlsx").document
+
+
+def test_a_locked_file_that_asks_for_endless_hashing_is_refused(monkeypatch):
+    monkeypatch.setattr(files, "MAX_PASSWORD_ROUNDS", 10)
+    with pytest.raises(PdfExtractionError, match="not one Excel makes"):
+        files.load(locked(workbook(STATEMENT), "x"), "statement.xlsx", "x")
 
 
 def test_a_damaged_old_excel_file_is_refused_in_words():
     with pytest.raises(PdfExtractionError, match="could not be opened"):
         files.load(OLD_XLS[:700] + "Workbook".encode("utf-16-le"), "s.xls")
+
+
+# --- a quiet month ----------------------------------------------------------------------------------------------------
+
+
+def quiet(*rows):
+    return files.load(workbook([*STATEMENT[:8], *rows]), "s.xlsx").document
+
+
+ONE = [datetime.datetime(2025, 4, 3), "UPI-SHOP", "000000123456", 450.0, None, 24550.0]
+
+
+@pytest.mark.parametrize("rows", [(ONE,), (ONE, [datetime.datetime(2025, 4, 7), "NEFT CR", None, None, 100.0, 24650.0])])
+def test_one_or_two_transactions_are_read_from_the_header_and_proved_by_the_printed_opening(rows):
+    parsed = parse_statement(quiet(*rows))
+    assert len(parsed.transactions) == len(rows) and parsed.opening_balance_paise == 2500000 and parsed.transactions[0].debit_paise == 45000
+
+
+def test_a_quiet_month_that_does_not_add_up_or_prints_no_opening_is_refused():
+    with pytest.raises(StatementParseError):
+        parse_statement(quiet([*ONE[:5], 24000.0]))
+    document = files.load(workbook([*STATEMENT[:7], ONE]), "s.xlsx").document
+    with pytest.raises(StatementParseError, match="does not print an opening balance"):
+        parse_statement(document)

@@ -192,7 +192,7 @@ function UploadDialog({ clientId, onClose }: { clientId: string; onClose: () => 
 
 /** Why a file cannot be read, or null when it can. */
 function problemWith(file: File): string | null {
-  if (!ACCEPTED_NAME.test(file.name)) return 'That kind of file cannot be read. Upload a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo of the statement (JPG, PNG).'
+  if (!ACCEPTED_NAME.test(file.name)) return 'That kind of file cannot be read. Upload a PDF, an Excel sheet (.xlsx, .xlsm or .xls, with a password or without), a CSV, a Word file (.docx) or a photo of the statement (JPG, PNG).'
   if (file.size > MAX_BYTES) return 'That file is over 25 MB. Download one month or quarter at a time.'
   if (file.size === 0) return 'That file is empty.'
   return null
@@ -278,7 +278,7 @@ function Chooser({
       <div className="rounded-md bg-muted/60 p-3 text-[13px] text-muted-foreground">
         <div className="mb-1 font-medium text-foreground">What to upload</div>
         <ul className="list-disc space-y-0.5 pl-5">
-          <li>The client’s <strong>bank account statement</strong>, as downloaded from net banking: a PDF, an Excel sheet (.xlsx or .xls), a CSV or a Word file. Any bank.</li>
+          <li>The client’s <strong>bank account statement</strong>, as downloaded from net banking: a PDF, an Excel sheet (.xlsx, .xlsm or .xls, with a password or without), a CSV or a Word file. Any bank.</li>
           <li>Several statements joined into one file are fine. Days printed twice are counted once, and a missing period is shown so you can upload it later.</li>
           <li>A photo or scan (JPG, PNG, TIFF) is read by the assistant when that is switched on. A downloaded file is always more reliable than a photo.</li>
           <li>Up to 25 MB each. Choose several at once and they are read one after another, in any order. One that needs you (a password, say) is left for you to open.</li>

@@ -23,6 +23,8 @@ V1 = "/api/v1"
 def sharing_on(settings):
     settings.FRESHNESS_TTL = 60
     settings.FRESHNESS_DETAIL_TTL = 120
+    # The usage meter writes once a minute, inside whichever request comes next: one query more, by the clock, in a test that counts them.
+    settings.METER_FLUSH_SECONDS = 10**9
 
 
 def test_the_second_ask_for_the_overview_costs_no_queries(senior, client_record, django_assert_num_queries):

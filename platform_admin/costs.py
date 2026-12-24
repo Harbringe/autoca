@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from functools import cached_property
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
@@ -378,6 +379,9 @@ def fetch_aws(month: str) -> tuple[dict, bool]:
     return {k: (g, c) for k, (g, c) in services.items() if g or c}, still_open
 
 
+CREDITS_KEY = "platform_admin:aws_credits"
+
+
 def fetch_credits() -> Decimal | None:
     """Dollars of credit AWS says are left on the account, or None if it does not say. Free to ask, unlike the bill."""
     import boto3
@@ -393,9 +397,19 @@ def fetch_credits() -> Decimal | None:
     return Decimal(str(left["amount"])) if left and left.get("unit") == "USD" else None
 
 
+def credits_left() -> Decimal | None:
+    """``fetch_credits``, asked at most once an hour: AWS takes most of a second, and the figure moves once a day. No answer is kept for less."""
+    kept = cache.get(CREDITS_KEY)
+    if kept is None:
+        left = fetch_credits()
+        kept = "" if left is None else str(left)
+        cache.set(CREDITS_KEY, kept, 600 if left is None else 3600)
+    return Decimal(kept) if kept else None
+
+
 def credits() -> dict:
     """What is left of the AWS credits, what has been used, and when they would run out at the latest pace."""
-    today, rate, left = timezone.localdate(), usd_rate(), fetch_credits()
+    today, rate, left = timezone.localdate(), usd_rate(), credits_left()
     this = today.replace(day=1)
     before = (this - datetime.timedelta(days=1)).replace(day=1)
     used = {r["start"]: r["c"] for r in CostLine.objects.filter(source="aws").order_by().values("start").annotate(c=Sum("credit"))}
@@ -430,6 +444,7 @@ def import_aws(month: str, rate: Decimal | None = None) -> dict:
     if start > timezone.localdate():
         raise Refused("That month has not begun.")
     services, still_open = fetch_aws(month)
+    cache.delete(CREDITS_KEY)
     if still_open:
         CostRunning.objects.update_or_create(month=start, defaults={
             "taken_at": timezone.now(), "services": {k: [str(g), str(c)] for k, (g, c) in services.items()}})

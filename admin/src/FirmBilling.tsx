@@ -35,7 +35,7 @@ const lastMonth = () => {
 }
 
 export function FirmBilling({ id, name, go }: { id: string; name: string; go: (path: string) => void }) {
-  const { data, error, again } = useLoad(() => get<Data>(`/admin-api/firms/${id}/billing`), id)
+  const { data, error, again } = useLoad(() => get<Data>(`/admin-api/firms/${id}/billing`), `firm-billing${id}`)
   const { problem, run } = useRun(again)
   const [editing, setEditing] = useState(false)
   const [asked, setAsked] = useState<Record<string, string> | null>(null)

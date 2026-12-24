@@ -12,7 +12,7 @@ const COLUMNS: Column<ClientUsage>[] = [
 
 export function FirmUsageTab({ id }: { id: string }) {
   const [month, setMonth] = useState(thisMonth)
-  const { data, error } = useLoad(() => get<{ clients: ClientUsage[] }>(`/admin-api/firms/${id}/usage?month=${month}`), `${id}:${month}`)
+  const { data, error } = useLoad(() => get<{ clients: ClientUsage[] }>(`/admin-api/firms/${id}/usage?month=${month}`), `firm-usage${id}:${month}`)
   const clients = data?.clients ?? []
   const sum = (key: Exclude<keyof ClientUsage, 'client_id' | 'name' | 'billable'>) => clients.reduce((total, c) => total + c[key], 0)
 

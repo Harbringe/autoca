@@ -27,7 +27,7 @@ const years = () => {
 export function Ledger() {
   const [year, setYear] = useState(() => years()[0]!)
   const [kind, setKind] = useState('')
-  const { data, error } = useLoad(() => get<{ rows: Entry[] }>(`/admin-api/ledger?year=${year}`), year)
+  const { data, error } = useLoad(() => get<{ rows: Entry[] }>(`/admin-api/ledger?year=${year}`), `ledger${year}`)
   const all = data?.rows ?? []
   const sum = (key: 'billed_paise' | 'in_paise' | 'tds_paise' | 'out_paise') => all.reduce((n, r) => n + r[key], 0)
   // A zero in a ledger column is an entry that does not belong there: leave the cell empty, as on paper.

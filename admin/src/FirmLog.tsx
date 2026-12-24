@@ -15,7 +15,7 @@ const kindName = (kind: string) => KINDS.find(([key]) => key === kind)?.[1] ?? k
 const state = (e: Entry): [string, Tone] => (e.kind !== 'problem' ? [kindName(e.kind), 'plain'] : e.settled_at ? ['Problem, settled', 'good'] : ['Open problem', 'bad'])
 
 export function FirmLog({ id, name }: { id: string; name: string }) {
-  const { data, error, again } = useLoad(() => get<{ log: Entry[] }>(`/admin-api/firms/${id}/log`), id)
+  const { data, error, again } = useLoad(() => get<{ log: Entry[] }>(`/admin-api/firms/${id}/log`), `firm-log${id}`)
   const { problem, run } = useRun(again)
   const path = `/admin-api/firms/${id}/log`
   return (

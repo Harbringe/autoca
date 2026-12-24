@@ -20,7 +20,7 @@ export function Costs({ openFirm }: { openFirm: (id: string) => void }) {
   const [asking, setAsking] = useState(false)
   const [said, setSaid] = useState('')
   const [turn, setTurn] = useState(0)
-  const { data, error, again } = useLoad(() => get<Overview>(`/admin-api/costs?month=${month}`), month)
+  const { data, error, again } = useLoad(() => get<Overview>(`/admin-api/costs?month=${month}`), `costs${month}`)
   const { problem, run } = useRun(() => {
     again()
     setTurn((n) => n + 1)
@@ -226,7 +226,7 @@ function Bills({ turn, categories, reverse }: { turn: number; categories: Catego
 }
 
 function AddBill({ month, send, onCancel }: { month: string; send: (v: Record<string, string>) => Promise<void>; onCancel: () => void }) {
-  const { data, error } = useLoad(() => get<Books>('/admin-api/costs/bills'), 'form')
+  const { data, error } = useLoad(() => get<Books>('/admin-api/costs/bills'), 'bill-form')
   const firms = useLoad(() => get<{ firms: Firm[] }>('/admin-api/firms'), 'bill-firms')
   const [year, number] = month.split('-').map(Number) as [number, number]
   if (!data || !firms.data) return <Problem message={error || firms.error} />

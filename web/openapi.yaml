@@ -31327,6 +31327,13 @@ components:
         transaction_count:
           type: integer
           readOnly: true
+        rows_held:
+          type: integer
+          readOnly: true
+          description: 'How many of its rows are kept with this statement. Fewer than
+            `transaction_count` when it shares days with a statement uploaded before
+            it: those rows are on file once, with that one. Add these up, not `transaction_count`,
+            for a total.'
         parser:
           type: string
           readOnly: true
@@ -31371,6 +31378,7 @@ components:
       - parser_version
       - period_end
       - period_start
+      - rows_held
       - total_credit_display
       - total_credit_paise
       - total_debit_display

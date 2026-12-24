@@ -10,7 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from banking.ingest import confirm_opening_balance
-from banking.tests.test_joined_and_gaps import APRIL, JULY, LAST_YEAR, load
+from banking.tests.test_joined_and_gaps import APRIL, JULY, LAST_YEAR, MAY, load
 from core.db.session import firm_context
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("fixture_adapters")]
@@ -52,3 +52,11 @@ def test_the_list_costs_the_same_however_many_accounts(api, firm, client_record)
     with CaptureQueriesContext(connection) as four:
         assert len(accounts(api, client_record)) == 4
     assert len(four) == len(one)
+
+
+def test_rows_shared_with_an_earlier_statement_are_not_added_up_twice(api, firm, client_record):
+    with firm_context(firm.pk):
+        load(client_record, APRIL)
+        load(client_record, MAY, name="may.pdf")
+    listed = api.get(f"/api/v1/clients/{client_record.pk}/statements/").json()["results"]
+    assert sorted((s["transaction_count"], s["rows_held"]) for s in listed) == [(3, 1), (4, 4)]

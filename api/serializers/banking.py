@@ -159,6 +159,16 @@ class StatementSerializer(MoneySerializerMixin, serializers.ModelSerializer):
 
     document = DocumentSerializer(read_only=True)
     bank_account_label = serializers.CharField(source="bank_account.__str__", read_only=True)
+    rows_held = serializers.SerializerMethodField(
+        help_text=(
+            "How many of its rows are kept with this statement. Fewer than `transaction_count` when it shares days with a statement "
+            "uploaded before it: those rows are on file once, with that one. Add these up, not `transaction_count`, for a total."
+        )
+    )
+
+    def get_rows_held(self, statement) -> int:
+        held = getattr(statement, "held", None)
+        return statement.transactions.count() if held is None else held
 
     class Meta:
         model = Statement
@@ -174,6 +184,7 @@ class StatementSerializer(MoneySerializerMixin, serializers.ModelSerializer):
             "total_debit_paise",
             "total_credit_paise",
             "transaction_count",
+            "rows_held",
             "parser",
             "parser_version",
             "created_at",

@@ -7,6 +7,7 @@ import logging
 import time
 
 from django.conf import settings
+from django.db.models import Count
 from django.utils.decorators import method_decorator
 from django.views.decorators.debug import sensitive_post_parameters
 from drf_spectacular.types import OpenApiTypes
@@ -459,7 +460,7 @@ class StatementViewSet(
     def get_queryset(self):
         return Statement.objects.filter(
             firm_id=self.request.firm.pk, bank_account__client=self.client
-        ).select_related("bank_account", "document")
+        ).select_related("bank_account", "document").annotate(held=Count("transactions"))
 
     @extend_schema(
         summary="Remove a statement uploaded by mistake",

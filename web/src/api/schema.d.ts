@@ -13914,6 +13914,8 @@ export interface components {
             readonly total_debit_paise: number;
             readonly total_credit_paise: number;
             readonly transaction_count: number;
+            /** @description How many of its rows are kept with this statement. Fewer than `transaction_count` when it shares days with a statement uploaded before it: those rows are on file once, with that one. Add these up, not `transaction_count`, for a total. */
+            readonly rows_held: number;
             readonly parser: string;
             readonly parser_version: number;
             /** Format: date-time */

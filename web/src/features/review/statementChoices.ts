@@ -91,7 +91,7 @@ export function scopedCounts(
   const inChosen = (r: Classification) => chosen.has(r.transaction.statement)
   const n = needs.filter(inChosen)
   const p = ready.filter(inChosen)
-  const onFile = statements.filter((s) => chosen.has(s.id)).reduce((sum, s) => sum + s.transaction_count, 0)
+  const onFile = statements.filter((s) => chosen.has(s.id)).reduce((sum, s) => sum + (s.rows_held ?? s.transaction_count), 0)
   return {
     unresolved: n.length,
     pending_approval: p.length,

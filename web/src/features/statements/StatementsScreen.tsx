@@ -58,7 +58,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
   const readyQueue = useQuery({ ...reviewQueue(clientId, 'pending_approval'), enabled: can('transaction.view') })
   const waitingBy = useMemo(() => waitingByStatement(needsQueue.data ?? [], readyQueue.data ?? []), [needsQueue.data, readyQueue.data])
   const waitingKnown = !!needsQueue.data && !!readyQueue.data
-  const rowsOnFile = (stmts.data?.results ?? []).reduce((n, s) => n + s.transaction_count, 0)
+  const rowsOnFile = (stmts.data?.results ?? []).reduce((n, s) => n + (s.rows_held ?? s.transaction_count), 0)
   // Rows waiting are the review queue; whatever else is on file has been posted.
   const waiting = summary.data ? summary.data.unresolved + summary.data.pending_approval : 0
   const standing = summary.data ? { posted: Math.max(0, rowsOnFile - waiting), ready: summary.data.pending_approval, needs: summary.data.unresolved } : null
@@ -83,7 +83,18 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
         </>
       ),
     },
-    { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (s) => s.transaction_count },
+    { key: 'rows', header: 'Rows', align: 'right', priority: 2, value: (s) => s.transaction_count,
+      cell: (s) => (
+        <>
+          {s.transaction_count}
+          {s.rows_held != null && s.rows_held < s.transaction_count && (
+            <div className="text-xs text-muted-foreground" title="The other rows are on a statement uploaded before this one, and are counted once">
+              {s.rows_held} new
+            </div>
+          )}
+        </>
+      ),
+    },
     {
       key: 'waiting',
       header: 'To review',
@@ -317,7 +328,7 @@ export function StatementsScreen({ clientId }: { clientId: string }) {
           {removing && (
             <>
               {removing.bank_account_label}, {formatDate(removing.period_start)} to {formatDate(removing.period_end)}:{' '}
-              {plural(removing.transaction_count, 'row')}.
+              {plural(removing.rows_held ?? removing.transaction_count, 'row')}.
             </>
           )}
         </p>

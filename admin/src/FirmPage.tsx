@@ -50,7 +50,7 @@ const CLIENTS: Column<ClientRow>[] = [
 ]
 
 export function FirmPage({ id, tab: wanted, go }: { id: string; tab?: string; go: (path: string) => void }) {
-  const { data, error, again } = useLoad(() => get<Detail>(`/admin-api/firms/${id}`), id)
+  const { data, error, again } = useLoad(() => get<Detail>(`/admin-api/firms/${id}`), `firm${id}`)
   const { problem, run } = useRun(again)
   const [asking, setAsking] = useState<'rename' | 'power' | 'invite' | 'sessions' | null>(null)
   const [link, setLink] = useState('')

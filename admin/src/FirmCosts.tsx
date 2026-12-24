@@ -19,7 +19,7 @@ interface Costs {
 /** What one firm costs, down to its clients and to the lines of the bills it has a share in. */
 export function FirmCosts({ id, name }: { id: string; name: string }) {
   const [month, setMonth] = useState(thisMonth)
-  const { data, error } = useLoad(() => get<Costs>(`/admin-api/firms/${id}/costs?month=${month}`), id + month)
+  const { data, error } = useLoad(() => get<Costs>(`/admin-api/firms/${id}/costs?month=${month}`), `firm-costs${id}:${month}`)
   const used = data?.categories.filter((c) => data.total.by[c.key]) ?? []
   return (
     <>

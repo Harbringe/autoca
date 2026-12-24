@@ -31,7 +31,7 @@ export const left = (f: Pick<FirmMonth, 'invoiced_paise' | 'cost_paise'>) => (f.
 export function Billing({ openFirm, openInvoice }: { openFirm: (id: string) => void; openInvoice: (id: string) => void }) {
   const [month, setMonth] = useState(thisMonth)
   const [tab, setTab] = useState<'month' | 'invoices' | 'payments'>('month')
-  const { data, error } = useLoad(() => get<Overview>(`/admin-api/billing?month=${month}`), month)
+  const { data, error } = useLoad(() => get<Overview>(`/admin-api/billing?month=${month}`), `billing${month}`)
   const firms = data?.firms ?? []
   const sum = (pick: (f: FirmMonth) => number | null) => firms.reduce((n, f) => n + (pick(f) ?? 0), 0)
   // Before counting began there is nothing to charge from, which is not the same as nothing used.

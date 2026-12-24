@@ -17,7 +17,7 @@ export function Activity({ firm = '' }: { firm?: string }) {
     return () => clearTimeout(timer)
   }, [typed])
   const query = new URLSearchParams({ firm, q: words }).toString()
-  const { data, error } = useLoad(() => get<Log>(`/admin-api/activity?${query}`), query)
+  const { data, error } = useLoad(() => get<Log>(`/admin-api/activity?${query}`), `activity${query}`)
   const keyed = <T,>(rows: T[] | undefined) => rows?.map((r, i) => ({ ...r, key: String(i) })) ?? null
 
   const time = { key: 'at', label: 'When', value: (r: { at: string }) => r.at, cell: (r: { at: string }) => <span className="date">{when(r.at)}</span> }

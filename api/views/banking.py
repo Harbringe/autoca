@@ -74,7 +74,8 @@ class StatementUploadView(viewsets.GenericViewSet):
             "the original statement rather than a duplicate.\n\n"
             "Failures that are about the *file* rather than the request come back "
             "on the job with a code: `no_text_layer` (a scan -- OCR is not wired), "
-            "`unsupported_bank`, `balance_chain_broken`, `statement_period_missing`."
+            "`unsupported_bank`, `balance_chain_broken`, `statement_period_missing`, "
+            "`statement_rows_repeated_or_missing` (the job's `result.problems` then lists each place, with `kind` and `message`)."
         ),
         request=StatementUploadSerializer,
         responses={202: JobSerializer},
@@ -260,6 +261,7 @@ def _ingest(*, client, data, filename, user, allow_gap, layout=None, password=No
         "needs_opening_confirmation": result.needs_opening_confirmation,
         "opening_inferred": result.opening_inferred,
         # The books disagree with where this statement starts (see banking.ingest._books_disagree); None when they agree.
+        "cut_short": list(result.cut_short),
         "books_balance_before_paise": result.books_balance_before_paise,
         "books_balance_before_display": format_inr(result.books_balance_before_paise) if result.books_balance_before_paise is not None else None,
         "suggested": classified.placed,

@@ -84,6 +84,12 @@ export type Classification = Omit<Schemas['Classification'], 'entry_legs' | 'par
 
 export type PlacementResult = Omit<Schemas['PlacementResult'], 'classification'> & { classification: Classification }
 
+/** One thing wrong with a statement file, in words for the person (a failed upload's `result.problems`). */
+export interface FileProblem {
+  kind: string
+  message: string
+}
+
 /** What a statement upload's job reports when it finishes. */
 export interface IngestResult {
   statement: string
@@ -97,6 +103,8 @@ export interface IngestResult {
   /** What the books held the day before the statement starts, when it is not the statement's opening (a break to look into). */
   books_balance_before_paise?: number | null
   books_balance_before_display?: string | null
+  /** Periods the bank says it stopped printing at its entry limit: the last transactions of each may not be in the file. */
+  cut_short?: { limit: number; from: string | null; to: string | null }[]
   suggested: number
   queued_for_review: number
   /** Rows left for the assistant, which reads them a few at a time after the upload. */

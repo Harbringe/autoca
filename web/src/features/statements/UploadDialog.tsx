@@ -13,7 +13,7 @@ import { GrowFill } from '@/components/charts/ProgressBar'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { raw } from '@/api/client'
 import { isApiError, messageOf } from '@/api/errors'
-import { UPLOAD_PROBLEMS, waitForJob, waitingNote } from '@/api/jobs'
+import { fileProblems, UPLOAD_PROBLEMS, waitForJob, waitingNote } from '@/api/jobs'
 import { clientDetail, useInvalidateClient, V1 } from '@/api/queries/clients'
 import type { BankAccount, IngestResult, Job, Statement } from '@/api/types'
 import { isLockedCode, PasswordForm } from '@/components/ca/PasswordPrompt'
@@ -190,7 +190,7 @@ function UploadDialog({ clientId, onClose }: { clientId: string; onClose: () => 
 
 /** Why a file cannot be read, or null when it can. */
 function problemWith(file: File): string | null {
-  if (!ACCEPTED_NAME.test(file.name)) return 'That kind of file cannot be read. Upload a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo of the statement (JPG, PNG).'
+  if (!ACCEPTED_NAME.test(file.name)) return 'That kind of file cannot be read. Upload a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo of the statement (JPG, PNG).'
   if (file.size > MAX_BYTES) return 'That file is over 25 MB. Download one month or quarter at a time.'
   if (file.size === 0) return 'That file is empty.'
   return null
@@ -276,7 +276,8 @@ function Chooser({
       <div className="rounded-md bg-muted/60 p-3 text-[13px] text-muted-foreground">
         <div className="mb-1 font-medium text-foreground">What to upload</div>
         <ul className="list-disc space-y-0.5 pl-5">
-          <li>The client’s <strong>bank account statement</strong>, as downloaded from net banking: a PDF, an Excel sheet (.xlsx), a CSV or a Word file. Any bank.</li>
+          <li>The client’s <strong>bank account statement</strong>, as downloaded from net banking: a PDF, an Excel sheet (.xlsx or .xls), a CSV or a Word file. Any bank.</li>
+          <li>One file for each statement. If you join several into one PDF, their dates must not overlap or leave a gap.</li>
           <li>A photo or scan (JPG, PNG, TIFF) is read by the assistant when that is switched on. A downloaded file is always more reliable than a photo.</li>
           <li>Up to 25 MB each. Choose several at once and they are read one after another; a statement with a gap before it is tried again once the rest are in, and one that needs you (a password, say) is left for you to open.</li>
           <li>The account is recognised from the statement, so a new account is set up for you.</li>
@@ -313,7 +314,7 @@ function BatchRow({ clientId, item, onOpenAlone }: { clientId: string; item: Bat
   } else if (o?.kind === 'done') {
     icon = <CheckCircle2 className="size-4 text-success" aria-hidden />
     const period = o.statement ? `${formatDate(o.statement.period_start)} to ${formatDate(o.statement.period_end)}` : ''
-    line = [o.account?.label, period, doneLine(o)].filter(Boolean).join(' · ')
+    line = [o.account?.label, period, doneLine(o), o.result.cut_short?.length ? 'the bank stopped it at its entry limit, so check the last transactions are there' : ''].filter(Boolean).join(' · ')
     tone = ''
   } else if (o?.kind === 'password') {
     icon = <CircleAlert className="size-4 text-warning" aria-hidden />
@@ -321,7 +322,9 @@ function BatchRow({ clientId, item, onOpenAlone }: { clientId: string; item: Bat
     tone = ''
   } else if (o?.kind === 'failed') {
     icon = <XCircle className="size-4 text-destructive" aria-hidden />
-    line = `${(UPLOAD_PROBLEMS[o.job.error_code] ?? { title: 'Not imported' }).title}. Nothing was imported.`
+    const problems = fileProblems(o.job)
+    const first = problems[0] ? ` ${problems[0].message}${problems.length > 1 ? ` And ${problems.length - 1} more: open it on its own to see them.` : ''}` : ''
+    line = `${(UPLOAD_PROBLEMS[o.job.error_code] ?? { title: 'Not imported' }).title}. Nothing was imported.${first}`
     tone = ''
   } else if (o?.kind === 'error') {
     icon = <XCircle className="size-4 text-destructive" aria-hidden />
@@ -476,6 +479,7 @@ function Failed({
   onLayout: () => void
 }) {
   const problem = UPLOAD_PROBLEMS[job.error_code] ?? { title: 'The statement was not imported', help: '' }
+  const places = fileProblems(job)
   return (
     <div className="grid gap-4">
       <div className="flex gap-3 rounded-md border border-destructive/40 bg-destructive-bg p-4">
@@ -483,7 +487,18 @@ function Failed({
         <div className="grid gap-1.5 text-sm">
           <div className="font-semibold">{problem.title}</div>
           {problem.help && <p>{problem.help}</p>}
-          {job.error && <p className="text-muted-foreground">{job.error}</p>}
+          {places.length > 0 ? (
+            <div>
+              <div className="font-medium">What is wrong in this file</div>
+              <ul className="mt-1 max-h-[40vh] list-disc space-y-1 overflow-y-auto pl-5">
+                {places.map((p, i) => (
+                  <li key={i}>{p.message}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            job.error && <p className="text-muted-foreground">{job.error}</p>
+          )}
           <p className="text-muted-foreground">Nothing was imported.</p>
         </div>
       </div>
@@ -570,6 +585,18 @@ function Done({
           here, worked back from the first row; every row after it agrees with the balances the statement prints. Check it against the client’s books before you
           confirm it.
         </p>
+      )}
+
+      {!!result.cut_short?.length && (
+        <div role="alert" className="rounded-md border border-warning/40 bg-warning-bg px-3 py-2 text-sm">
+          {result.cut_short.map((part, i) => (
+            <p key={i}>
+              The bank stopped this statement{part.from && part.to ? ` for ${formatDate(part.from)} to ${formatDate(part.to)}` : ''} at {part.limit} entries, so its last
+              transactions may not be in the file.
+            </p>
+          ))}
+          <p>Compare the closing balance with the bank’s, and download the rest as a separate statement if it differs.</p>
+        </div>
       )}
 
       {booksDisagree && (

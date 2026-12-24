@@ -26,7 +26,7 @@ from decimal import Decimal, InvalidOperation
 from integrations.pdf.base import PdfDocument, PdfExtractionError, PdfPage, normalise_table
 
 #: What a person may send. The words are for messages.
-ACCEPTED = "PDF, Excel (.xlsx), CSV, Word (.docx), or an image (JPG, PNG, WEBP, TIFF)"
+ACCEPTED = "PDF, Excel (.xlsx, .xls), CSV, Word (.docx), or an image (JPG, PNG, WEBP, TIFF)"
 
 MAX_UNCOMPRESSED_BYTES = 120 * 1024 * 1024
 MAX_ROWS = 100_000
@@ -36,7 +36,12 @@ MAX_IMAGE_PIXELS = 60_000_000
 MAX_IMAGE_SIDE = 2200
 MAX_IMAGE_PAGES = 40
 
-PDF, XLSX, DOCX, CSV, IMAGE = "pdf", "xlsx", "docx", "csv", "image"
+PDF, XLSX, XLS, DOCX, CSV, IMAGE = "pdf", "xlsx", "xls", "docx", "csv", "image"
+#: How an old Office file starts, and the name (UTF-16) its directory gives an Excel workbook, which a Word .doc does not have.
+_OLE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_XLS_STREAMS = ("Workbook".encode("utf-16-le"), "Book".encode("utf-16-le"))
+#: A .xlsx or .docx saved with a password is wrapped in the old container, under this name.
+_LOCKED_STREAM = "EncryptedPackage".encode("utf-16-le")
 _IMAGE_FORMATS = {"JPEG", "PNG", "WEBP", "GIF", "TIFF", "BMP"}
 
 
@@ -61,6 +66,7 @@ class LoadedFile:
 _TYPES = {
     PDF: ("pdf", "application/pdf"),
     XLSX: ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    XLS: ("xls", "application/vnd.ms-excel"),
     DOCX: ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     CSV: ("csv", "text/csv"),
     IMAGE: ("png", "image/png"),
@@ -87,8 +93,13 @@ def sniff(data: bytes, filename: str = "") -> str | None:
         return None
     if _is_image(head):
         return IMAGE
-    if filename.lower().endswith((".csv", ".txt")) and _looks_like_text(data):
+    if head.startswith(_OLE):
+        return XLS if any(name in data for name in _XLS_STREAMS) else None
+    lower = filename.lower()
+    if lower.endswith((".csv", ".txt")) and _looks_like_text(data):
         return CSV
+    if lower.endswith(".xls") and _looks_like_text(data) and not _is_markup(data):
+        return CSV  # several banks' "Excel" download is tab-separated text under an Excel name
     return None
 
 
@@ -108,11 +119,19 @@ def _looks_like_text(data: bytes) -> bool:
     return b"\x00" not in sample
 
 
+def _is_markup(data: bytes) -> bool:
+    return data[:512].lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<")
+
+
 def describe_refusal(data: bytes, filename: str = "") -> str:
     """Why a file that sniffed as nothing cannot be read, in words that say what to do."""
     lower = filename.lower()
-    if lower.endswith(".xls") or data.startswith(b"\xd0\xcf\x11\xe0"):
-        return "This is an old-format Office file (.xls or .doc). Open it and save it as .xlsx (Excel) or .docx (Word), or as PDF, then upload that."
+    if _LOCKED_STREAM in data:
+        return "This Excel or Word file is password-protected. Open it, remove the password, save it, then upload that."
+    if lower.endswith(".xls"):
+        return "This .xls file is not a real Excel workbook (some banks send a web page under that name). Open it in Excel, save it as .xlsx, then upload that."
+    if lower.endswith(".doc") or data.startswith(_OLE[:4]):
+        return "This is an old-format Word file (.doc). Open it and save it as .docx or as PDF, then upload that."
     if lower.endswith((".heic", ".heif")):
         return "HEIC photos cannot be read. Export the photo as JPG or PNG, or print it to PDF, then upload that."
     return f"This file type cannot be read. Send a {ACCEPTED}."
@@ -145,6 +164,8 @@ def load(data: bytes, filename: str = "", password: str | None = None) -> Loaded
         return LoadedFile(PDF, document, images, extension, content_type)
     if kind == XLSX:
         return LoadedFile(XLSX, _read_xlsx(data), None, extension, content_type)
+    if kind == XLS:
+        return LoadedFile(XLS, _read_xls(data), None, extension, content_type)
     if kind == DOCX:
         return LoadedFile(DOCX, _read_docx(data), None, extension, content_type)
     if kind == CSV:
@@ -239,6 +260,49 @@ def _read_xlsx(data: bytes) -> PdfDocument:
     finally:
         book.close()
     return _document("xlsx", pages)
+
+
+def _read_xls(data: bytes) -> PdfDocument:
+    """An Excel 97-2003 workbook. The format is not a zip, so there is no compressed size to check: the upload limit bounds it."""
+    import xlrd
+
+    try:
+        book = xlrd.open_workbook(file_contents=data, on_demand=True, ragged_rows=True, logfile=io.StringIO())
+    except Exception as exc:  # xlrd raises many types for a bad workbook
+        if "encrypted" in str(exc).lower():
+            raise PdfExtractionError("This Excel file is password-protected. Open it, remove the password, save it, then upload that.") from exc
+        raise PdfExtractionError("This Excel file could not be opened.") from exc
+
+    def value(cell):
+        if cell.ctype == xlrd.XL_CELL_DATE:
+            return xlrd.xldate_as_datetime(cell.value, book.datemode)
+        if cell.ctype == xlrd.XL_CELL_BOOLEAN:
+            return bool(cell.value)
+        if cell.ctype == xlrd.XL_CELL_ERROR:
+            return None
+        if cell.ctype == xlrd.XL_CELL_NUMBER and cell.value.is_integer():
+            return int(cell.value)  # every number in this format is a float; as in .xlsx, a whole one reads as whole
+        return cell.value
+
+    pages: list[PdfPage] = []
+    try:
+        for index in range(min(book.nsheets, MAX_SHEETS)):
+            sheet = book.sheet_by_index(index)
+            rows: list[list[str]] = []
+            for number in range(sheet.nrows):
+                row = [_cell(value(cell)) for cell in sheet.row(number)[:MAX_COLUMNS]]
+                while row and not row[-1]:
+                    row.pop()
+                rows.append(row)
+            page = _page_of(len(pages) + 1, rows)
+            if page.has_text:
+                pages.append(page)
+            book.unload_sheet(index)
+    except Exception as exc:
+        raise PdfExtractionError("This Excel file could not be opened.") from exc
+    finally:
+        book.release_resources()
+    return _document("xls", pages)
 
 
 def _read_csv(data: bytes) -> PdfDocument:

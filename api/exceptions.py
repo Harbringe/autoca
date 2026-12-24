@@ -43,6 +43,7 @@ DOMAIN_ERRORS = {
     "ScanServiceError": (status.HTTP_503_SERVICE_UNAVAILABLE, "scan_service_unavailable"),
     "UnsupportedBankError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "unsupported_bank"),
     "ColumnInferenceError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "columns_not_inferred"),
+    "StatementGapsError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "statement_rows_repeated_or_missing"),
     "BalanceChainError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "balance_chain_broken"),
     "StatementParseError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "statement_unreadable"),
     "PdfExtractionError": (status.HTTP_422_UNPROCESSABLE_ENTITY, "unreadable_file"),

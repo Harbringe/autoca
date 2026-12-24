@@ -4434,7 +4434,7 @@ export interface paths {
          *
          *     On success the job result carries `statement`, `rows_created`, `rows_already_present`, `needs_opening_confirmation` and the outcome of the first classification pass. Re-uploading the same file returns the original statement rather than a duplicate.
          *
-         *     Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`.
+         *     Failures that are about the *file* rather than the request come back on the job with a code: `no_text_layer` (a scan -- OCR is not wired), `unsupported_bank`, `balance_chain_broken`, `statement_period_missing`, `statement_rows_repeated_or_missing` (the job's `result.problems` then lists each place, with `kind` and `message`).
          */
         post: operations["clients_statements_upload_create"];
         delete?: never;
@@ -9398,7 +9398,7 @@ export interface components {
             password?: string;
             /**
              * Format: binary
-             * @description The invoice: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).
+             * @description The invoice: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).
              */
             file: string;
             /**
@@ -14067,7 +14067,7 @@ export interface components {
             password?: string;
             /**
              * Format: binary
-             * @description The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.
+             * @description The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.
              */
             file: string;
             /**

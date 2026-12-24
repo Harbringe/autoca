@@ -1,5 +1,5 @@
 import { raw } from './client'
-import type { Job } from './types'
+import type { FileProblem, Job } from './types'
 
 /**
  * Follow a job until it finishes. Work runs inline on the server today, so the job is
@@ -34,6 +34,12 @@ export function waitingNote(job: Job | undefined, now: number = Date.now()): str
   return 'Waiting to be read.'
 }
 
+/** The places a refused file goes wrong, when the reader could name them. */
+export function fileProblems(job: Job): FileProblem[] {
+  const problems = (job.result as { problems?: unknown } | null | undefined)?.problems
+  return Array.isArray(problems) ? (problems as FileProblem[]) : []
+}
+
 /** What went wrong with an upload, in the words a CA needs, keyed by the job's error code. */
 export const UPLOAD_PROBLEMS: Record<string, { title: string; help: string }> = {
   password_required: {
@@ -59,6 +65,10 @@ export const UPLOAD_PROBLEMS: Record<string, { title: string; help: string }> = 
   balance_chain_broken: {
     title: 'The running balance does not add up',
     help: 'Nothing was imported. The message says which row broke the chain; usually a page is missing or the file was edited.',
+  },
+  statement_rows_repeated_or_missing: {
+    title: 'Some transactions are in this file twice, or missing from it',
+    help: 'This usually happens when several statements are joined into one file. Download them from the bank again as separate files, with no dates in common and none left out, then choose them all here together.',
   },
   statement_period_missing: {
     title: 'A period is missing before this statement',

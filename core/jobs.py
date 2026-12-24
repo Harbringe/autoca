@@ -40,6 +40,7 @@ ERROR_CODES = {
     "ScanServiceError": "scan_service_unavailable",
     "UnsupportedBankError": "unsupported_bank",
     "BalanceChainError": "balance_chain_broken",
+    "StatementGapsError": "statement_rows_repeated_or_missing",
     "ColumnInferenceError": "columns_not_inferred",
     "StatementParseError": "statement_unreadable",
     "StatementContinuityError": "statement_period_missing",
@@ -207,12 +208,19 @@ def describe_failure(exc: Exception, job_id, *, expected: bool) -> tuple[str, st
     return error, ERROR_CODES.get(type(exc).__name__, "internal_error")
 
 
+def failure_result(exc: Exception) -> dict:
+    """What a failed job keeps for the screen besides its words: the list of problems found in the file, when there is one."""
+    problems = getattr(exc, "problems", None)
+    return {"problems": problems} if isinstance(problems, list) and problems else {}
+
+
 def _fail(job: Job, exc: Exception, *, expected: bool) -> Job:
     """Record the failure on the job."""
     job.status = JobStatus.FAILED
     job.error, job.error_code = describe_failure(exc, job.pk, expected=expected)
+    job.result = failure_result(exc) if expected else {}
     job.finished_at = timezone.now()
-    job.save(update_fields=["status", "error", "error_code", "finished_at"])
+    job.save(update_fields=["status", "error", "error_code", "result", "finished_at"])
     return job
 
 

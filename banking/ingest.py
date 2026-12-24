@@ -29,6 +29,7 @@ from banking import scan
 from banking.models import BankAccount, Statement, StatementTransaction
 from banking.parsers import ParsedStatement, detect_parser
 from banking.parsers.base import StatementParseError
+from banking.parsers.explain import cut_short
 from core.models import Client
 from core.money import format_inr
 from documents.models import Document, DocumentKind, DocumentStatus, PipelineTier
@@ -69,6 +70,9 @@ class IngestResult:
     #: What the books said this account held the day before the statement starts, when that differs from the statement's own
     #: opening and everything before it is posted (typically history imported from Tally). None when they agree or cannot be told.
     books_balance_before_paise: int | None = None
+    #: Periods the bank itself says it stopped printing at its entry limit (see ``banking.parsers.explain.cut_short``). The rows that
+    #: are there prove out, so nothing else would reveal that the last ones are absent.
+    cut_short: tuple[dict, ...] = ()
 
     @property
     def bank_account(self) -> BankAccount:
@@ -246,6 +250,7 @@ def ingest_statement(
         needs_opening_confirmation=not account.has_opening_balance,
         opening_inferred=parsed.opening_inferred,
         books_balance_before_paise=_books_disagree(account, parsed),
+        cut_short=tuple(cut_short(document.text)),
     )
 
 

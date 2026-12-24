@@ -28,6 +28,7 @@ from integrations.pdf.base import PdfDocument
 from .base import (
     ParsedStatement,
     ParsedTransaction,
+    StatementGapsError,
     StatementParseError,
     StatementParser,
     collapse_whitespace,
@@ -41,6 +42,7 @@ from .columns import (
     normalise_header,
     signed_amount,
 )
+from .explain import GAP, ORDER, REPEATED, cut_short_problems, explain
 
 #: Rows whose narration is one of these are the statement's own arithmetic
 #: rather than a transaction. Matched on the normalised narration cell.
@@ -143,7 +145,7 @@ class GenericStatementParser(StatementParser):
                 self._chosen_mapping(rows) if self.layout else infer_columns(header, rows, liability=self.liability)
             )
         except ColumnInferenceError as exc:
-            raise StatementParseError(str(exc)) from exc
+            raise self._refusal(exc, document) from exc
 
         movements, markers = self._partition(rows, mapping)
         if not movements:
@@ -174,6 +176,18 @@ class GenericStatementParser(StatementParser):
             kind="LOAN" if self.liability else "BANK",
             liability=self.liability,
             opening_inferred=opening_inferred,
+        )
+
+    def _refusal(self, exc: ColumnInferenceError, document: PdfDocument) -> StatementParseError:
+        """Why the file was refused: the places it repeats or skips rows, when that is what is wrong with it."""
+        if exc.closest_mapping is None:
+            return StatementParseError(str(exc))
+        problems = explain(exc.rows, exc.closest_mapping, liability=self.liability)
+        if not any(p["kind"] in (REPEATED, GAP, ORDER) for p in problems):
+            return StatementParseError(str(exc))
+        problems += cut_short_problems(document.text)
+        return StatementGapsError(
+            "The transactions in this file do not follow on from one another. " + " ".join(p["message"] for p in problems), problems
         )
 
     def _chosen_mapping(self, rows) -> ColumnMap:

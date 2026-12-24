@@ -24,7 +24,7 @@ class InvoiceUploadSerializer(serializers.Serializer):
         style={"input_type": "password"},
         help_text="Only for a password-protected PDF. It opens the file for this one request and is not kept; the file is saved as it came.",
     )
-    file = serializers.FileField(help_text="The invoice: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).")
+    file = serializers.FileField(help_text="The invoice: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF).")
     kind = serializers.ChoiceField(
         choices=[BillKind.PURCHASE, BillKind.SALES],
         required=False,
@@ -57,7 +57,7 @@ class InvoiceUploadSerializer(serializers.Serializer):
         kind = files.sniff(upload.read(), upload.name)
         upload.seek(0)
         if kind is None:
-            raise serializers.ValidationError(files.describe_refusal(upload.read(16), upload.name))
+            raise serializers.ValidationError(files.describe_refusal(upload.read(), upload.name))
         if kind != files.PDF:
             return upload
         try:

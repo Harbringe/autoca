@@ -175,7 +175,7 @@ class StatementUploadSerializer(serializers.Serializer):
         style={"input_type": "password"},
         help_text="Only for a password-protected PDF. It opens the file for this one request: it is not stored, logged or kept, and the file is saved as it came, still locked.",
     )
-    file = serializers.FileField(help_text="The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.")
+    file = serializers.FileField(help_text="The statement as uploaded by the client: a PDF, an Excel sheet (.xlsx or .xls), a CSV, a Word file (.docx) or a photo or scan (JPG, PNG, WEBP, TIFF). The kind is read from the file, not its name.")
 
     def validate_file(self, upload):
         """A PDF, of a plausible size, before a byte of it is parsed.
@@ -198,7 +198,7 @@ class StatementUploadSerializer(serializers.Serializer):
         upload.seek(0)
         if kind is None:
             upload.seek(0)
-            raise serializers.ValidationError(files.describe_refusal(upload.read(16), upload.name))
+            raise serializers.ValidationError(files.describe_refusal(upload.read(), upload.name))
         if kind != files.PDF:
             return upload
         # Extraction is the expensive step and its cost grows with the page count, so

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { keep, keepingAge, recall, tell } from './feedback'
 import type { Tone } from './words'
 
 export const Page = ({ title, about, side, children }: { title: ReactNode; about?: ReactNode; side?: ReactNode; children: ReactNode }) => (
@@ -185,14 +186,17 @@ export function useRun(after: () => void) {
       await work()
     } catch (e) {
       setProblem((e as Error).message)
+      tell(`That did not go through. ${(e as Error).message}`, true)
       return false
     }
+    tell('Done')
     after()
     return true
   }
   return { problem, run }
 }
 
+/** ``key`` names the answer across the whole admin: two different questions must never share one. */
 export function useLoad<T>(load: () => Promise<T>, key: string) {
   const [got, setGot] = useState<{ key: string; data: T } | null>(null)
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
@@ -200,8 +204,10 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
   const again = useCallback(() => setTurn((n) => n + 1), [])
   useEffect(() => {
     let current = true
+    const since = keepingAge()
     load().then(
       (value) => {
+        keep(key, value, since)
         if (!current) return
         setGot({ key, data: value })
         setFailed(null)
@@ -216,5 +222,6 @@ export function useLoad<T>(load: () => Promise<T>, key: string) {
     // `load` is rebuilt on every render; the key and the turn say when the answer can differ.
   }, [key, turn])
   // An answer belongs to what was asked: last month's figures are never shown, or downloaded, under this month's name.
-  return { data: got?.key === key ? got.data : null, error: failed?.key === key ? failed.message : '', again }
+  // Until it is read again, a screen shows what it showed last time rather than going blank.
+  return { data: got?.key === key ? got.data : (recall<T>(key) ?? null), error: failed?.key === key ? failed.message : '', again }
 }

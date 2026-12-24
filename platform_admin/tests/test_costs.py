@@ -356,6 +356,18 @@ def test_credits_left_and_how_long_they_last(post, admin, aws, monkeypatch):
     assert said["daily"]["cents"] == 100 and said["pace_month"] == "2026-12" and said["until"] == "2027-02-05"
 
 
+@pytest.mark.parametrize("left", [Decimal("45.98"), None])
+def test_aws_is_not_asked_for_the_credits_on_every_visit(post, admin, aws, monkeypatch, left):
+    asked = []
+    monkeypatch.setattr(costs, "fetch_credits", lambda: asked.append(1) or left)
+    first = admin.get("/admin-api/costs/credits").json()
+    assert admin.get("/admin-api/costs/credits").json() == first and len(asked) == 1
+    aws["answer"] = ({"Example Service": (Decimal("1"), Decimal("1"))}, False)
+    post("costs/aws", month="2026-11")  # somebody asking AWS for the latest gets the latest of both
+    admin.get("/admin-api/costs/credits")
+    assert len(asked) == 2
+
+
 def test_credits_unknown_are_said_not_guessed(admin, monkeypatch):
     import boto3
     from botocore.exceptions import NoCredentialsError

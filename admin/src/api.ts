@@ -1,5 +1,7 @@
 // The one place that talks to the admin's server. The session is a cookie; a change carries Django's CSRF token.
 
+import { forget, working } from './feedback'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -18,6 +20,15 @@ async function csrfToken(): Promise<string> {
 }
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const done = working(path, method === 'POST')
+  try {
+    return await ask<T>(method, path, body)
+  } finally {
+    done()
+  }
+}
+
+async function ask<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const form = body instanceof FormData
   if (method === 'POST') {
@@ -28,13 +39,27 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   const data = (await response.json().catch(() => ({}))) as { code?: string; detail?: string }
   // Signing in or out rotates the token.
   if (path.startsWith('/auth/')) csrf = null
-  if (response.status === 401 && path.startsWith('/admin-api/')) dispatchEvent(new Event('signed-out'))
+  if (response.status === 401 && path.startsWith('/admin-api/')) {
+    forget()
+    dispatchEvent(new Event('signed-out'))
+  }
+  // Whatever was changed may show on any screen, and the next person to sign in must not see this one's.
+  if (method === 'POST') forget()
   if (!response.ok) throw new ApiError(response.status, data.code ?? 'error', data.detail ?? `The server answered ${response.status}.`)
   return data as T
 }
 
 /** A file made on the spot: fetched like any change, then handed to the browser to save. */
 export async function download(path: string, body: unknown): Promise<void> {
+  const done = working(path, true)
+  try {
+    await fetchFile(path, body)
+  } finally {
+    done()
+  }
+}
+
+async function fetchFile(path: string, body: unknown): Promise<void> {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': await csrfToken() }, body: JSON.stringify(body) })
   if (!response.ok) {
     const said = (await response.json().catch(() => ({}))) as { code?: string; detail?: string }

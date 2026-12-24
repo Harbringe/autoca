@@ -23,7 +23,7 @@ const block = (p: Party) => [p.address, p.gstin && `GSTIN ${p.gstin}`, p.email].
 const plainRupees = (paise: number) => (paise / 100).toFixed(2)
 
 export function InvoicePage({ id, go }: { id: string; go: (path: string) => void }) {
-  const { data, error, again } = useLoad(() => get<Full>(`/admin-api/invoices/${id}`), id)
+  const { data, error, again } = useLoad(() => get<Full>(`/admin-api/invoices/${id}`), `invoice${id}`)
   const { problem, run } = useRun(again)
   const [asking, setAsking] = useState<'pay' | 'credit' | string | null>(null)
   if (!data) return <Problem message={error} />

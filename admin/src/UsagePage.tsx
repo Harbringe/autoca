@@ -15,7 +15,7 @@ const CHARTS: { key: keyof Omit<Day, 'day'>; label: string; show: (n: number) =>
 export function UsagePage({ openFirm }: { openFirm: (id: string) => void }) {
   const [month, setMonth] = useState(thisMonth)
   const [chart, setChart] = useState(0)
-  const { data, error, again } = useLoad(() => get<Month>(`/admin-api/usage?month=${month}`), month)
+  const { data, error, again } = useLoad(() => get<Month>(`/admin-api/usage?month=${month}`), `usage${month}`)
   const rows = data?.firms ?? []
   const sum = (key: 'billable_clients' | 'ai_cost_micro_usd' | 'ai_calls' | 'storage_bytes' | 'requests' | 'errors' | 'job_ms' | 'jobs_failed') => rows.reduce((total, f) => total + f[key], 0)
   const shown = CHARTS[chart]!

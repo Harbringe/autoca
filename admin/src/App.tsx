@@ -133,7 +133,7 @@ export function App() {
           Sign out
         </button>
       </nav>
-      <main>
+      <main key={`${at}/${id ?? ''}`}>
         {at === 'tickets' && !Number(id) && <Tickets me={me.id} open={openTicket} />}
         {at === 'tickets' && !!Number(id) && <TicketPage key={id} number={Number(id)} me={me.id} back={() => go('tickets')} openFirm={owner ? openFirm : undefined} />}
         {at === 'incidents' && <Incidents open={openTicket} />}

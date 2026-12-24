@@ -128,12 +128,21 @@ class GenericStatementParser(StatementParser):
     @classmethod
     def detect(cls, document: PdfDocument) -> bool:
         """True when some table on some page looks like a transaction table."""
-        return any(cls._candidate_rows(table) for table in document.tables())
+        tables = list(document.tables())
+        if any(cls._candidate_rows(table) for table in tables):
+            return True
+        # A quiet month: one or two transactions, under a header that names the columns.
+        rows = [row for table in tables for row in table]
+        header = next((row for row in rows if cls._looks_like_header([c or "" for c in row])), None)
+        few = [row for row in rows if cls._looks_like_a_transaction(row)]
+        return bool(few) and cls._named_mapping(header, few) is not None
 
     def parse(self, document: PdfDocument) -> ParsedStatement:
         header, rows, summaries = self._collect(document)
         continuations = self._continuations
-        if len(rows) < self.MIN_ROWS:
+        few = 0 < len(rows) < self.MIN_ROWS
+        named = self._named_mapping(header, rows) if few and not self.layout else None
+        if len(rows) < self.MIN_ROWS and named is None:
             raise StatementParseError(
                 f"Found only {len(rows)} transaction-shaped row(s). Either this "
                 f"is not a bank statement, or its table was not extracted -- a "
@@ -142,7 +151,7 @@ class GenericStatementParser(StatementParser):
 
         try:
             mapping = (
-                self._chosen_mapping(rows) if self.layout else infer_columns(header, rows, liability=self.liability)
+                named or self._chosen_mapping(rows) if self.layout or named else infer_columns(header, rows, liability=self.liability)
             )
         except ColumnInferenceError as exc:
             raise self._refusal(exc, document) from exc
@@ -162,6 +171,12 @@ class GenericStatementParser(StatementParser):
             transactions, summaries, markers, mapping, self.liability
         )
         text = document.text
+        if named is not None and (opening_inferred or not self._prints_opening(summaries, markers, mapping)):
+            raise StatementParseError(
+                f"This statement has only {len(rows)} transaction{'s' if len(rows) != 1 else ''} and does not print an opening balance "
+                f"that leads to {'them' if len(rows) != 1 else 'it'}, so there is nothing to check the figures against. Upload a longer "
+                "period that includes these days."
+            )
 
         return ParsedStatement(
             bank_code=self.bank_code,
@@ -189,6 +204,30 @@ class GenericStatementParser(StatementParser):
         return StatementGapsError(
             "The transactions in this file do not follow on from one another. " + " ".join(p["message"] for p in problems), problems
         )
+
+    @staticmethod
+    def _named_mapping(header, rows) -> ColumnMap | None:
+        """The columns as the table's own header names them, for a quiet month with too few rows to work them out from.
+
+        The balances still have to prove it: with this few rows the printed opening balance is what they are proved from, so a statement
+        that prints none is refused.
+        """
+        from .columns import _from_header
+
+        if not header:
+            return None
+        found = _from_header(header, max(len(header), *(len(row) for row in rows)))
+        split = "debit" in found and "credit" in found
+        if "date" not in found or "balance" not in found or not split:
+            return None
+        return ColumnMap(
+            date=found["date"], narration=found.get("narration", -1), balance=found["balance"], debit=found["debit"], credit=found["credit"],
+            amount=None, direction=None, reference=found.get("reference"), source="header",
+        )
+
+    @staticmethod
+    def _prints_opening(summaries, markers, mapping: ColumnMap) -> bool:
+        return any(as_paise(mapping.get(row, "balance")) is not None for row in [*summaries.get("opening", []), *markers[:1]])
 
     def _chosen_mapping(self, rows) -> ColumnMap:
         """The columns a person named, accepted only if the arithmetic agrees."""
@@ -245,7 +284,9 @@ class GenericStatementParser(StatementParser):
                 if not any(c.strip() for c in cells):
                     continue
 
-                label = self._summary_label(cells)
+                # A column headed "Closing Balance" is a heading, not the closing balance.
+                heading = self._looks_like_header(cells) and "date" in self._names(cells)
+                label = None if heading else self._summary_label(cells)
                 if label:
                     summaries.setdefault(label, []).append(cells)
                     continue
@@ -291,14 +332,14 @@ class GenericStatementParser(StatementParser):
         return has_date and numbers >= 2
 
     @staticmethod
-    def _looks_like_header(row) -> bool:
+    def _names(row) -> set:
         from .columns import HEADER_ALIASES
 
-        named = {
-            HEADER_ALIASES[key]
-            for cell in row
-            if (key := normalise_header(cell)) in HEADER_ALIASES
-        }
+        return {HEADER_ALIASES[key] for cell in row if (key := normalise_header(cell)) in HEADER_ALIASES}
+
+    @classmethod
+    def _looks_like_header(cls, row) -> bool:
+        named = cls._names(row)
         return "balance" in named and bool(named & {"debit", "credit", "amount"})
 
     @staticmethod

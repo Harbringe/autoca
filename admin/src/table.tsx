@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { tell } from './feedback'
 import { when } from './words'
 
 export type Kind = 'text' | 'number' | 'action'
@@ -57,6 +58,7 @@ function save(name: string, text: string) {
   a.download = `${name}.csv`
   a.click()
   URL.revokeObjectURL(url)
+  tell(`${name}.csv downloaded`)
 }
 
 const PAGE = 50

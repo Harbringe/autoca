@@ -14724,7 +14724,7 @@ export interface components {
             readonly difference_display: string | null;
         };
         TallyDiscoverRequest: {
-            /** @description Tally XML files: voucher exports and bank ledger reports, any mix, up to 12. */
+            /** @description Files exported from Tally, any mix, up to 12: vouchers and bank ledger reports, and the ledger list (.xml, .json, .xlsx or .csv). */
             files: string[];
             /** @description For a bank report whose bank ledger could not be told from the file name: {file name: the bank ledger's name in Tally}. */
             bank_ledgers?: unknown;

@@ -219,8 +219,8 @@ def test_setup_refuses_a_group_that_is_not_ours(api, client_record):
     assert response.status_code == 400
 
 
-def test_discover_refuses_a_file_that_is_not_xml(api, client_record):
-    response = api.post(url(client_record, "discover"), {"files": _files(("masters.csv", b"a,b"))}, format="multipart")
+def test_discover_refuses_a_file_tally_does_not_export(api, client_record):
+    response = api.post(url(client_record, "discover"), {"files": _files(("masters.pdf", b"%PDF-1.4"))}, format="multipart")
     assert response.status_code == 400
 
 
@@ -279,6 +279,19 @@ def test_discover_says_what_each_chosen_file_is_in_the_order_given(api, client_r
         {"file": "bank.xml", "kind": "bank_report"},
         {"file": "gst.xml", "kind": "ignored"},
     ]
+
+
+@pytest.mark.parametrize("name", ["List Of Ledgers.xlsx", "ledgers.csv"])
+def test_the_ledger_list_may_be_a_workbook_or_a_csv(api, client_record, name):
+    from ledger.tests.tally_xml import xlsx_bytes
+
+    rows = [["Name", "Parent"], ["Acme Traders", "Sundry Debtors"], ["Test Bank OD A/c 12345678", "Bank OD A/c"]]
+    data = xlsx_bytes(rows) if name.endswith(".xlsx") else "\n".join(",".join(r) for r in rows).encode()
+    response = api.post(url(client_record, "discover"), {"files": _files(("vouchers.xml", vouchers_xml([sale()])), (name, data))}, format="multipart")
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["master_files"] == 1 and body["files"][1]["kind"] == "ledgers"
+    assert {p["name"]: p["group"] for p in body["ledgers"]}["Test Bank OD A/c 12345678"] == "BANK_OD"
 
 
 def test_discover_still_refuses_when_no_file_is_usable(api, firm, client_record):

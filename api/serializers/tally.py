@@ -457,7 +457,7 @@ class TallyDiscoverSerializer(serializers.Serializer):
     files = serializers.ListField(
         child=serializers.FileField(),
         max_length=12,
-        help_text="Tally XML files: voucher exports and bank ledger reports, any mix, up to 12.",
+        help_text="Files exported from Tally, any mix, up to 12: vouchers and bank ledger reports, and the ledger list (.xml, .json, .xlsx or .csv).",
     )
     bank_ledgers = serializers.JSONField(
         required=False,
@@ -470,8 +470,8 @@ class TallyDiscoverSerializer(serializers.Serializer):
                 raise serializers.ValidationError(f"{upload.name} is empty.")
             if tally_upload_too_large(upload, settings.MAX_TALLY_VOUCHERS_XML_BYTES):
                 raise serializers.ValidationError(f"{upload.name} is far too large to be a Tally export.")
-            if not upload.name.lower().endswith((".xml", ".json")):
-                raise serializers.ValidationError(f"{upload.name} is not an .xml or .json file exported from Tally.")
+            if not upload.name.lower().endswith(ALLOWED_EXTENSIONS):  # the ledger list may be a workbook or a csv; the rest are xml or json
+                raise serializers.ValidationError(f"{upload.name} is not an .xml, .json, .xlsx or .csv file exported from Tally.")
         return files
 
 

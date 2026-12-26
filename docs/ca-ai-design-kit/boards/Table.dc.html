@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tables</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.sp{display:flex;flex-direction:column;position:relative}
+.sp>.rules{margin-top:auto}.sp>.gap{height:18px;flex:none}
+.two{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:16px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;justify-content:space-between;align-items:flex-start}.top .what{margin-bottom:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;position:relative}
+.find{position:relative;flex:0 1 300px;min-width:200px}.find svg{position:absolute;left:12px;top:12px;color:var(--mute);pointer-events:none}.find .inp{padding-left:36px;padding-right:36px}.find .inp::-webkit-search-cancel-button{display:none}
+.find button{position:absolute;right:5px;top:5px;width:30px;height:30px;border:0;border-radius:7px;background:none;color:var(--mute);display:grid;place-items:center}.find button svg{position:static}.find button:hover{background:var(--hover);color:var(--ink)}
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border-radius:10px;padding:3px;height:40px}.k.dark .seg{background:var(--field)}
+.seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));border-radius:8px;background:var(--card);box-shadow:var(--s2);transform:translateX(calc(var(--i)*100%));transition:transform .22s var(--out)}.k.dark .seg i{background:var(--rule)}
+.seg button{position:relative;border:0;background:none;border-radius:8px;padding:0 14px;color:var(--mute);font-weight:500;white-space:nowrap;transition:color .16s}.seg button:hover,.seg button[aria-pressed=true]{color:var(--ink)}
+.ck{appearance:none;width:17px;height:17px;margin:0;border:1.5px solid var(--ctl);border-radius:5px;background:var(--card);display:block;position:relative;flex:none;cursor:pointer}.ck:hover{border-color:var(--ink)}
+.ck:checked,.ck:indeterminate{background:var(--blue);border-color:var(--blue)}.ck::after{content:"";position:absolute;opacity:0;left:4px;top:.5px;width:4px;height:8.5px;border:solid var(--card);border-width:0 2px 2px 0;transform:rotate(42deg)}.ck:checked::after{opacity:1}.ck:indeterminate::after{opacity:1;left:3px;top:6px;width:8px;height:0;border-width:0 0 2px;transform:none}
+.k.dark .ck:checked::after,.k.dark .ck:indeterminate::after{border-color:var(--onb)}
+.bleed{margin:0 -22px;border-top:1px solid var(--line)}
+.box{overflow:auto;position:relative;background:var(--card);overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}.box:focus{outline:0}
+.hd,.ft,.r{display:grid;grid-template-columns:var(--cols);width:max(100%,var(--w));align-items:center}
+.hd{position:sticky;top:0;z-index:4;height:42px;background:var(--card);border-bottom:1px solid var(--rule);font-size:13px;color:var(--mute)}
+.ft{position:sticky;bottom:0;z-index:4;height:48px;background:var(--card);border-top:1px solid var(--rule);font-weight:600}
+.bd{position:relative;width:max(100%,var(--w))}
+.r:not(.tag){position:absolute;left:0;z-index:1;background:var(--card);border-bottom:1px solid var(--line);cursor:default}.r::before{content:"";position:absolute;inset:0;background:var(--hover);opacity:0;transition:opacity .12s;pointer-events:none}.r:hover::before{opacity:1}
+.r.on{background:var(--sel)}.r.on::before{display:none}.r.gh{z-index:0;pointer-events:none}.r.last{border-bottom-color:transparent}
+.anim .hd,.anim .ft,.anim .r{transition:grid-template-columns .22s var(--io),width .22s var(--io)}
+.c{position:relative;padding:0 12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c.n{text-align:right}.c.x{padding:0;visibility:hidden}.r .n:last-child,.ft .n:last-child{padding-right:22px}
+.pt{font-weight:500}.dir{display:none}
+.tk{align-self:stretch;display:flex;align-items:center;padding-left:22px;position:relative;cursor:pointer}
+.led{position:relative;border:1px solid transparent;background:none;border-radius:7px;height:30px;padding:0 8px;margin-left:-9px;max-width:calc(100% + 9px);display:inline-flex;align-items:center;gap:8px;vertical-align:middle;text-align:left}.led span{overflow:hidden;text-overflow:ellipsis}.led svg{opacity:0;color:var(--mute)}.led.no{color:var(--mute)}
+.r:hover .led{border-color:var(--rule);background:var(--card)}.r:hover .led svg,.r.cur .led svg{opacity:1}
+.h{height:41px;display:flex;align-items:center;padding:0;overflow:visible}.h.x{overflow:hidden}
+.sort{height:30px;border:0;background:none;border-radius:7px;padding:0 6px;margin-left:6px;display:inline-flex;align-items:center;gap:5px;font-weight:500;color:var(--mute);white-space:nowrap;transition:color .16s,background .16s}.sort:hover{background:var(--hover);color:var(--ink)}.sort.on{color:var(--ink)}
+.sort svg{opacity:0;transition:transform .2s var(--io),opacity .16s}.sort:hover svg{opacity:.55}.sort.on svg{opacity:1}.sort.dn svg{transform:rotate(180deg)}
+.h.n{justify-content:flex-end}.h.n .sort{flex-direction:row-reverse;margin:0 6px 0 0}.hd .h.n:last-child .sort,.hd .h.rc .sort{margin-right:16px}
+.grip{position:absolute;right:-5px;top:0;bottom:0;width:11px;cursor:col-resize;z-index:2;touch-action:none}.grip::after{content:"";position:absolute;left:5px;top:12px;bottom:12px;width:1px;background:var(--rule);opacity:0;transition:opacity .16s}.hd:hover .grip::after{opacity:1}.grip:hover::after,.grip.go::after{opacity:1;background:var(--blue);width:2px;top:6px;bottom:6px}.hd .h:last-child .grip,.hd .h.rc .grip{right:0}
+.ringr{position:absolute;left:4px;right:4px;top:2px;z-index:2;border:2px solid var(--blue);border-radius:8px;pointer-events:none;transition:transform .12s var(--out),opacity .12s}
+.none{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;padding:20px;animation:show .2s var(--out)}.mk{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;margin-bottom:8px;background:var(--grey-bg);color:var(--mute)}.mk.bad{background:color-mix(in srgb,var(--red) 11%,var(--card));color:var(--red)}.none p{color:var(--mute);margin-bottom:10px;max-width:42ch}
+/* a search under every heading */
+.pg .hd .f.dt{padding-left:16px}
+.hd.two2{height:82px;grid-template-rows:41px 40px}.f{padding:0 6px 8px;overflow:visible}.f.lg{padding-left:3px}.f.rc{padding-right:16px}.f>div{position:relative}
+.f input{width:100%;font-weight:400;height:32px;border:1px solid transparent;border-radius:8px;background:var(--field);color:var(--ink);font-size:13px;padding:0 26px 0 8px;transition:border-color .16s,background .16s}.f.n input{text-align:right;padding:0 8px 0 24px}.f input::placeholder{color:var(--mute);opacity:1}.f input:hover{border-color:var(--rule)}.k .f input:focus{outline:0;border-color:var(--blue);background:var(--card)}.f.has input{border-color:var(--blue);background:var(--sel)}
+.f button{position:absolute;right:2px;top:2px;width:26px;height:28px;border:0;background:none;border-radius:6px;padding:0;display:grid;place-items:center;color:var(--mute);animation:show .12s}.f button:hover{color:var(--ink)}.f.n button{right:auto;left:2px}
+.nar .hd .f,.nar .hd .fsp{display:none}.nar .r .n{overflow:visible;min-width:max-content}.nar.pg .r{grid-template-columns:16px auto auto minmax(0,1fr) auto}.box.nar.pg .r .c:first-child{padding-left:0}.nar.pg .led{margin-left:0}
+@keyframes show{from{opacity:0}}
+.strip{position:relative;height:56px;margin:0 -22px;border-top:1px solid var(--line);overflow:clip}
+.lay{position:absolute;inset:0;display:flex;align-items:center;gap:8px;padding:0 22px;background:var(--card);opacity:0;visibility:hidden;transform:translateY(100%);transition:transform .14s var(--io),opacity .14s,visibility 0s .14s}.lay.up{opacity:1;visibility:visible;transform:none;transition:transform .24s var(--out),opacity .16s,visibility 0s}.lay.hint{transform:none;color:var(--mute);font-size:13px;gap:26px}.lay .sum{margin-right:auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.lay b{font-weight:600}
+.lay.hint .rt{display:flex;align-items:center;gap:18px}.lay.act{left:auto;max-width:calc(100% - 430px)}.lay.act .sum{margin:0 8px 0 auto}.strip.low{height:92px}.strip.low .lay.act{left:0;max-width:none;bottom:36px}.strip.low .lay.hint{top:56px;padding-bottom:12px}
+kbd{font:500 12px/18px Geist,Inter,"Segoe UI",sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-bottom-width:2px;border-radius:6px;min-width:22px;height:22px;padding:0 6px;display:inline-grid;place-items:center;flex:none}.hint span{display:inline-flex;align-items:center;gap:8px}.hint .pair,.btn .ks{display:inline-flex;gap:3px}
+.strip .btn{gap:8px}.strip .btn kbd{height:20px;line-height:17px;min-width:20px;padding:0 5px;border-width:1px;color:inherit;background:none;border-color:color-mix(in srgb,currentColor 30%,transparent)}.strip .btn.sm.key{padding-right:7px}
+.pk{position:absolute;z-index:9;transform-origin:20px 16px;animation:popIn .2s var(--out)}.pk.up{transform-origin:80% 100%}.pk.out{animation:popOut .14s var(--io) forwards;pointer-events:none}
+.pk .inp{height:34px;border-radius:7px;padding:0 9px}.opts{position:relative;max-height:216px;overflow:auto;margin-top:5px;scrollbar-width:thin}.opts .hl{position:absolute;left:0;right:0;top:0;height:36px;border-radius:8px;background:var(--hover);transition:transform .12s var(--out)}.opts .item{position:relative;height:36px;background:none;white-space:nowrap}.opts .item svg{margin-left:auto}.nof{padding:10px;color:var(--mute);font-size:13px}
+.cols{position:absolute;right:0;top:46px;z-index:8;width:220px;transform-origin:85% 0;animation:popIn .2s var(--out)}.cols:focus{outline:0}.cols.out{animation:popOut .14s var(--io) forwards;pointer-events:none}.cols .item{cursor:pointer}.cols hr{border:0;border-top:1px solid var(--line);margin:5px}
+.r3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 32px;padding-top:20px}.r3 h3{font-size:14px;font-weight:600}.r3 .rules{margin-top:10px;padding-top:0;border:0}
+/* two-line rows for phones */
+.nar .r{grid-template-columns:44px auto auto minmax(0,1fr) auto;grid-template-rows:22px 24px;align-content:center;width:100%;column-gap:0}.nar .bd,.nar .hd,.nar .ft{width:100%}
+.nar .tk{grid-row:1/3;padding-left:16px}.nar .r .c{padding:0}.nar .r .pt{grid-area:1/2/2/5}.nar .r .dt{grid-area:2/2;font-size:13px;color:var(--mute);padding-right:4px}.nar .yr{display:none}.nar .r .lg{grid-area:2/3;overflow:visible}.nar .led{height:26px;font-size:13px;margin:0;padding:0 6px;max-width:170px;color:var(--mute)}.nar .led svg{display:none}.nar .led.no{display:none}.nar .r .sg{grid-area:2/4/3/6;text-align:right;padding-right:16px}.nar .r .tag{line-height:18px;border:0;vertical-align:top;margin-top:1px}.nar .r .quiet{display:none}.nar .r .n{grid-area:1/5;padding-right:16px}.nar .dir{display:inline;color:var(--mute);font-size:13px;margin-right:6px}.nar .r .c.x{visibility:visible}.nar .r .mt{display:none}
+.nar .hd{display:flex}.nar .hd .tk{width:44px;flex:none}.nar .hd .h,.nar .hd .h.x{visibility:visible;flex:none}.nar .hd .lg,.nar .hd .sg,.nar .grip{display:none}.nar .hd .sort{margin:0;padding:0 6px}.nar .hd .dt .sort{margin-left:-6px}.nar .hd .h.pd{margin-left:auto}.nar .hd .h.n:last-child .sort,.nar .hd .h.rc .sort{margin-right:8px}
+.nar .ft{display:flex;height:60px;gap:14px;padding:0 16px}.nar .ft .c{padding:0;visibility:visible;overflow:visible}.nar .ft .tk,.nar .ft .lg,.nar .ft .sg,.nar .ft .pt{display:none}.nar .ft .dt{margin-right:auto}.nar .ft .n:last-child{padding:0}.nar .ft .dir{display:block;margin:0;font-weight:400;line-height:18px}
+.nar .strip{height:96px}.nar .lay{flex-wrap:wrap;align-content:center;padding:0 16px}.nar .lay .sum{width:100%}.nar .lay.hint{gap:8px 14px}
+.phone{width:100%;max-width:390px;margin:0 auto;border:1px solid var(--rule);border-radius:24px;overflow:hidden;background:var(--card)}.phone .strip{margin:0}.pbar{padding:16px 16px 12px;border-bottom:1px solid var(--line)}.pbar b{display:block;font-size:16px;font-weight:600}.pbar span{font-size:13px;color:var(--mute)}
+/* zoomed screens land between pixels, and a scrolled row can show in a line beyond the head or total row: a strip of card colour outside the scroller covers both edges */
+.rim{position:relative;isolation:isolate}.rim::before,.rim::after{content:"";position:absolute;z-index:5;left:0;right:0;height:11px;background:linear-gradient(var(--line) 0 0) 0 4px/100% 1px no-repeat var(--card);pointer-events:none}.rim::before{top:-5px}.rim::after{bottom:-5px;background-position:0 6px}.rim.side::after,.rim.open::after{display:none}
+/* small fixed tables */
+.t{--row:44px}.tr{display:grid;align-items:center;min-height:var(--row);border-bottom:1px solid var(--line)}.th{min-height:42px;font-size:13px;font-weight:500;color:var(--mute);border-bottom:1px solid var(--rule);background:var(--card)}.tr .c{padding:0 10px}.tr .c:first-child{padding-left:22px}.tr .c:last-child{padding-right:22px}
+.ex .tr{grid-template-columns:52px 104px minmax(120px,1fr) 130px 130px}.ex .row{cursor:pointer;transition:background .12s}.ex .row:hover{background:var(--hover)}.ex .row.op{border-bottom-color:transparent}
+.ex{min-height:610px;position:relative}.ex .th{border-color:transparent;min-height:41px}.fr{min-height:41px;border-color:var(--rule)}.fr .f{overflow:visible}.ex .fr .f{padding:0 4px 8px}.ex .fr .f:last-child{padding-right:16px}.chev{width:28px;height:28px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--mute)}.chev svg,.fold svg{transition:transform .14s var(--io)}.op .chev svg,.op.fold svg,.op .fold svg{transform:rotate(90deg);transition:transform .24s var(--out)}
+.fo{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .14s var(--io),visibility 0s .14s}.fo>div{min-height:0;overflow:hidden}.fo.op{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .24s var(--out),visibility 0s}
+.ent{margin:2px 22px 16px 52px;padding:12px 14px 6px;border-radius:10px;background:var(--field);font-size:13px}.ent .e{display:grid;grid-template-columns:minmax(0,1fr) 104px 104px;gap:8px;padding:6px 0;border-top:1px solid var(--rule)}.ent .eh{border-top:0!important}.ef{display:grid;grid-template-columns:minmax(0,1fr) 104px 104px;gap:8px;margin:0 -8px}.ent .ef .f{padding:0 0 8px;margin:0;text-align:left;overflow:visible}.ef .f input{background:var(--card);border-color:var(--rule)}.ef .f.has input{background:var(--sel);border-color:var(--blue)}.el.long{height:142px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent;margin-right:-10px;padding-right:10px;border-top:1px solid var(--rule)}.el.long .e:first-child{border-top-color:transparent}.ent .nol{display:block;color:var(--mute);padding:14px 0;border-top-color:transparent}.ent .e span+span{text-align:right}.ent .from{color:var(--mute);padding-bottom:4px;overflow-wrap:anywhere}.ent .eh{color:var(--mute)}.ent .et{font-weight:600}
+.tb .tr{grid-template-columns:minmax(0,1fr) 132px 132px}.tb .g{font-weight:500}.tb .hw,.tb .tot{position:sticky;z-index:2}.tb .hw{top:0;background:var(--card)}.tb .hw .th{border-color:transparent;min-height:41px}.tb .fr{font-weight:400}.tb .fr .f{padding:0 4px 8px}.tb .fr .f:first-child{padding:0 4px 8px 14px}.tb .fr .f:last-child{padding-right:16px}.tb{display:flex;flex-direction:column}.tb>*{flex:none}.tb .tot{margin-top:auto}.none.tn{position:static;flex:1 1 auto}.tb .tot{bottom:0;background:var(--card);font-weight:600;border-top:1px solid var(--rule);border-bottom:0;min-height:48px}.tb .leaf{color:var(--mute)}.tb .leaf .c:first-child{padding-left:48px}
+.fold{position:relative;width:100%;border:0 solid var(--line);border-bottom-width:1px;background:none;padding:0;text-align:left;font-weight:500;cursor:pointer;transition:background .12s}.fold:hover{background:var(--hover)}.fold:focus-visible{outline-offset:-3px;border-radius:8px}.fold .c:first-child{display:flex;align-items:center;gap:10px;padding-left:20px}.fold small{font-size:13px;color:var(--mute);font-weight:400}
+.st .tr{grid-template-columns:124px minmax(0,1fr) minmax(0,1fr) 114px}.st .tr .c+.c{padding-left:6px}.sk{height:10px;border-radius:5px;background:var(--grey-bg);animation:breathe 1.4s ease-in-out infinite}.k.dark .sk{background:var(--rule)}.n .sk{margin-left:auto}@keyframes breathe{50%{opacity:.45}}.in{animation:show .18s var(--out)}
+.pgs{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px 22px 0;margin:0 -22px;border-top:1px solid var(--line)}.pgs .rg{margin-right:auto;color:var(--mute)}.pgs .seg{height:36px}.pgs .seg button{padding:0 11px}.pgn{display:flex;gap:2px;align-items:center}
+.slots{display:flex;position:relative}.slots i{position:absolute;left:1px;top:0;width:36px;height:36px;border-radius:9px;background:var(--btn);transition:transform .2s var(--out)}.pn{position:relative;width:38px;height:36px;border:0;background:none;border-radius:9px;font-weight:500;padding:0;display:grid;place-items:center;transition:color .16s}.pn::before{content:"";position:absolute;inset:0 1px;border-radius:9px;background:var(--hover);opacity:0;transition:opacity .12s}.pn>span{position:relative}button.pn:hover::before{opacity:1}.pn.on{color:var(--onb);background:var(--btn);background-clip:content-box;transition:background 0s .2s,color .16s}.pn.on:hover::before{opacity:0}.pn.off{opacity:.4;cursor:default}.pn.off::before{display:none}.pn.gap{color:var(--mute)}
+.pn input{position:relative;width:36px;height:36px;border:2px solid var(--blue);border-radius:9px;background:var(--card);color:var(--ink);text-align:center;padding:0;outline:0}
+.pg .r .c:first-child{padding-left:22px}.pg .hd .h:first-child .sort{margin-left:16px}.pgl .bleed,.pgl .pgs{margin-right:0}.pgl{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 32px}.pgl .rules{margin:0;border:0;padding:0;align-content:start}
+@media (max-width:1100px){.two>*{grid-column:1/-1!important}.r3{grid-template-columns:1fr}.pgl{grid-template-columns:minmax(0,1fr)}.pgl .rules{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}}
+@media (max-width:640px){.board{padding:24px 16px 32px}.spec.sp{padding:18px 16px}.bleed,.strip,.pgs{margin-left:-16px;margin-right:-16px}.phone .strip{margin:0}.find{flex:1 1 100%}.bar .seg{flex:1}
+.tr .c{padding:0 6px}.tr .c:first-child{padding-left:16px}.tr .c:last-child{padding-right:16px}
+.ex .tr{grid-template-columns:44px minmax(0,1fr) auto}.ex .tr .c:first-child{padding:0 0 0 10px}.ex .tr .xd{display:none}.ex .tr .c.e0{display:none}.ex .th .c.n:last-child{display:none}.ex .th .c.n{display:block}.ex .fr .c.n{display:none}.ex .fr .f{grid-column:2/-1;padding:0 16px 8px 4px}.ex .tr .c.n{padding-right:16px}.ent{margin:2px 16px 14px;padding:10px 12px 4px}.ent .e,.ef{grid-template-columns:minmax(0,1fr) 82px 82px}
+.tb .tr{grid-template-columns:minmax(0,1fr) 96px 108px}.tb .leaf .c:first-child{white-space:normal;padding-top:6px;padding-bottom:6px}.tb .tr .c.n{overflow:visible}.tb .f.n:not(.has) input{padding-left:8px}.tb .tot .c:first-child{flex-wrap:wrap;gap:0 8px!important;white-space:normal;padding-top:6px;padding-bottom:6px}.top{margin-bottom:14px}.top .what{margin-bottom:4px}.tb .leaf .c:first-child{padding-left:38px}.fold .c:first-child{padding-left:12px;gap:6px}.fold small{display:none}.tb .tr,.st .tr{font-size:13px}.st .tr{grid-template-columns:92px minmax(0,1fr) 100px}.st .xd{display:none}
+.pgs{padding:12px 16px 0;justify-content:center}.pgs .rg{margin:0;width:100%;text-align:center}.pn{width:33px}.slots i{width:31px}.pn input{width:33px}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Tables</h1><p>Where the day is spent. Everything here works with a mouse, and faster without one.</p></div><button class="btn sec" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+
+<section class="{{ m.wrapClass }}" ref="{{ m.wrap }}" onKeyDown="{{ m.isKey }}" onPointerDown="{{ m.isMouse }}">
+<div class="top"><div><h2>The working table</h2><p class="what">For any list a person has to get through: bank rows, bills, vouchers.</p></div>
+<div class="seg" style="--n: 2; --i: {{ bigI }}" role="group" aria-label="How many rows to try"><i></i><button aria-pressed="{{ smallOn }}" onClick="{{ small }}">40 rows</button><button aria-pressed="{{ bigOn }}" onClick="{{ big }}">5,000 rows</button></div></div>
+<div class="bar">
+<div class="find"><label for="find" aria-label="Search bank rows"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg></label><input id="find" class="inp" type="search" autocomplete="off" placeholder="Party, ledger or amount" value="{{ m.q }}" onInput="{{ m.search }}" onKeyDown="{{ m.searchKey }}" ref="{{ m.find }}">
+<sc-if value="{{ m.q }}" hint-placeholder-val="{{ false }}"><button aria-label="Clear search" onClick="{{ m.clearSearch }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div>
+<span style="flex: 1 1 0"></span>
+<div class="seg" style="--n: 2; --i: {{ m.denI }}" role="group" aria-label="Row height"><i></i><button aria-pressed="{{ m.comfOn }}" onClick="{{ m.comf }}">Comfortable</button><button aria-pressed="{{ m.compOn }}" onClick="{{ m.comp }}">Compact</button></div>
+<sc-if value="{{ m.wide }}" hint-placeholder-val="{{ true }}"><div onBlur="{{ colBlur }}" onKeyDown="{{ colKey }}"><button class="btn sec" ref="{{ colBtn }}" aria-haspopup="true" aria-expanded="{{ colsOpen }}" onClick="{{ colToggle }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9.5 5v14M14.5 5v14"></path></svg>Columns</button>
+<sc-if value="{{ colsShown }}" hint-placeholder-val="{{ false }}"><div class="{{ colsClass }}" ref="{{ colPop }}" tabindex="-1" role="group" aria-label="Columns to show">
+<sc-for list="{{ m.colList }}" as="c" hint-placeholder-count="5"><label class="item"><input class="ck" type="checkbox" checked="{{ c.on }}" onChange="{{ c.flip }}">{{ c.name }}</label></sc-for>
+<hr><button class="item" onClick="{{ m.resetCols }}">Reset columns</button></div></sc-if></div></sc-if>
+</div>
+<div class="bleed">
+<div class="rim"><div class="{{ m.boxClass }}" style="height: {{ mainH }}; --cols: {{ m.cols }}; --w: {{ m.w }}" ref="{{ m.box }}" role="grid" tabindex="0" aria-label="Bank rows, HDFC Bank 4417" aria-multiselectable="true" aria-rowcount="{{ m.rowCount }}" aria-activedescendant="{{ m.active }}" onKeyDown="{{ m.key }}" onFocus="{{ m.focus }}" onBlur="{{ m.blur }}" onScroll="{{ m.scroll }}">
+<div class="{{ m.hdC }}" role="row" aria-rowindex="1"><label class="tk" role="columnheader"><input class="ck" type="checkbox" aria-label="Tick every row shown" ref="{{ m.allRef }}" checked="{{ m.allOn }}" onChange="{{ m.tickAll }}"></label>
+<sc-for list="{{ m.heads }}" as="h" hint-placeholder-count="6"><div class="{{ h.c }}" role="columnheader" aria-sort="{{ h.sort }}"><button class="{{ h.b }}" data-sort="{{ h.k }}" onClick="{{ h.go }}" onKeyDown="{{ h.key }}">{{ h.name }}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button><span class="{{ h.g }}" data-grip="{{ h.k }}" onPointerDown="{{ h.drag }}" onDoubleClick="{{ h.fit }}" aria-hidden="true"></span></div></sc-for>
+<span class="fsp"></span><sc-for list="{{ m.finds }}" as="f" hint-placeholder-count="6"><div class="{{ f.c }}" role="gridcell"><div><input data-f="{{ f.k }}" type="text" autocomplete="off" spellcheck="false" aria-label="{{ f.lab }}" placeholder="{{ f.ph }}" value="{{ f.v }}" onInput="{{ f.type }}" onKeyDown="{{ f.key }}"><sc-if value="{{ f.v }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="{{ f.clab }}" onClick="{{ f.clear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></div></sc-for></div>
+<div class="bd" role="rowgroup" style="height: {{ m.bodyH }}">
+<div class="ringr" aria-hidden="true" style="{{ m.ring }}"></div>
+<sc-for list="{{ m.rows }}" as="r" hint-placeholder-count="12"><div class="{{ r.c }}" role="row" id="{{ r.dom }}" data-id="{{ r.id }}" aria-rowindex="{{ r.n }}" aria-selected="{{ r.on }}" aria-hidden="{{ r.gh }}" style="top: {{ r.y }}; height: {{ r.h }}" onMouseDown="{{ m.down }}" onClick="{{ r.click }}">
+<label class="tk" role="gridcell"><input class="ck" type="checkbox" tabindex="-1" aria-label="{{ r.lab }}" checked="{{ r.on }}" onChange="{{ r.tick }}"></label>
+<div class="{{ r.k0 }}" role="gridcell">{{ r.day }}<span class="yr">{{ r.year }}</span></div>
+<div class="{{ r.k1 }}" role="gridcell" title="{{ r.party }}">{{ r.party }}</div>
+<div class="{{ r.k2 }}" role="gridcell"><button class="{{ r.lc }}" tabindex="-1" title="{{ r.ledger }}" aria-label="{{ r.llab }}" onClick="{{ r.edit }}"><span>{{ r.ledger }}</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="{{ r.k3 }}" role="gridcell"><span class="{{ r.tag }}">{{ r.stage }}</span></div>
+<div class="{{ r.k4 }}" role="gridcell"><span class="dir">Paid</span>{{ r.paid }}</div>
+<div class="{{ r.k5 }}" role="gridcell"><span class="dir">Received</span>{{ r.recv }}</div></div></sc-for>
+<sc-if value="{{ m.empty }}" hint-placeholder-val="{{ false }}"><div class="none"><b>{{ m.emptyT }}</b><p>{{ m.emptyP }}</p><button class="btn sec sm" onClick="{{ m.emptyGo }}">{{ m.emptyB }}</button></div></sc-if></div>
+<div class="ft num" role="row" aria-label="Totals"><span class="tk"></span><div class="{{ m.f0 }}" role="gridcell"><span class="cnt">{{ m.count }}</span></div><div class="{{ m.f1 }}"></div><div class="{{ m.f2 }}"></div><div class="{{ m.f3 }}"></div><div class="{{ m.f4 }}" role="gridcell"><span class="dir">Paid</span><span class="tp">{{ m.paid }}</span></div><div class="{{ m.f5 }}" role="gridcell"><span class="dir">Received</span><span class="tr2">{{ m.recv }}</span></div></div>
+</div></div></div>
+<div class="{{ m.stripC }}"><div class="{{ m.hintC }}"><sc-if value="{{ m.wide }}" hint-placeholder-val="{{ true }}"><span><b class="pair"><kbd>J</kbd><kbd>K</kbd></b>move</span><span><kbd>Space</kbd>tick</span><span><kbd>L</kbd>ledger</span><span><kbd>/</kbd>search</span></sc-if><sc-if value="{{ m.nar }}" hint-placeholder-val="{{ false }}"><span>Tick rows to post them. Tap a ledger to change it.</span></sc-if></div>
+<div class="{{ m.noteC }}"><span class="sum" role="status">{{ m.note }}</span><button class="btn sec sm undo key" onClick="{{ m.undo }}">Undo<sc-if value="{{ m.wide }}" hint-placeholder-val="{{ true }}"><span class="ks" aria-hidden="true"><kbd>{{ ctrl }}</kbd><kbd>Z</kbd></span></sc-if></button><button class="btn ghost sm ic" aria-label="Close" onClick="{{ m.shut }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="{{ m.barC }}" role="toolbar" aria-label="Ticked rows"><span class="sum num" aria-live="polite"><span class="tot3"><b>{{ m.barN }}</b>{{ m.barA }}</span><sc-if value="{{ m.barNeed }}" hint-placeholder-val="{{ false }}"><span class="tag b">{{ m.barNeed }}</span></sc-if></span>
+<button class="btn ghost sm clear key" onClick="{{ m.clear }}">Clear<sc-if value="{{ m.wide }}" hint-placeholder-val="{{ true }}"><kbd aria-hidden="true">Esc</kbd></sc-if></button><button class="btn sec sm setl" onClick="{{ m.bulk }}">Set ledger</button><button class="btn sm post key" disabled="{{ m.noPost }}" onClick="{{ m.post }}">{{ m.postL }}<sc-if value="{{ m.wide }}" hint-placeholder-val="{{ true }}"><kbd aria-hidden="true">P</kbd></sc-if></button></div></div>
+<sc-if value="{{ m.pk }}" hint-placeholder-val="{{ false }}"><div class="{{ m.pk.c }}" style="{{ m.pk.s }}" onBlur="{{ m.pkBlur }}"><input class="inp" role="combobox" aria-expanded="true" aria-controls="lg-m" aria-label="{{ m.pk.lab }}" aria-activedescendant="{{ m.pk.act }}" autocomplete="off" placeholder="{{ m.pk.ph }}" value="{{ m.pk.q }}" onInput="{{ m.pkType }}" onKeyDown="{{ m.pkKey }}" ref="{{ m.pkIn }}"><div class="opts" id="lg-m" role="listbox" aria-label="Ledgers" ref="{{ m.pkBox }}"><sc-if value="{{ m.pk.any }}" hint-placeholder-val="{{ true }}"><span class="hl" style="transform: {{ m.pk.hl }}"></span></sc-if><sc-for list="{{ m.pk.list }}" as="o" hint-placeholder-count="4"><button class="item" role="option" tabindex="-1" id="{{ o.dom }}" aria-selected="{{ o.sel }}" onMouseDown="{{ o.hold }}" onMouseEnter="{{ o.over }}" onClick="{{ o.pick }}">{{ o.name }}<sc-if value="{{ o.sel }}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button></sc-for><sc-if value="{{ m.pk.nothing }}" hint-placeholder-val="{{ false }}"><p class="nof">No ledger with that name.</p></sc-if></div></div></sc-if>
+<div class="r3">
+<div><h3>Reading and finding</h3><ul class="rules"><li><b>Totals</b> Stay in view and always add up to the rows shown. They change at once and never roll.</li><li><b>Sort</b> Press a heading: up, down, then back to the bank’s order. Rows in view travel to their places in 280 ms and the rest fade in. Blanks go last both ways.</li><li><b>Search</b> Filters as you type, and commas in amounts do not matter. A ticked row that is searched away loses its tick.</li><li><b>One column</b> Type under its heading. Several work together. Dates take 30 Nov or 30/11, amounts take &gt; 50,000.</li><li><b>Many rows</b> Only rows in view are drawn, so 5,000 work like 40.</li></ul></div>
+<div><h3>Ticking, changing and posting</h3><ul class="rules"><li><b>Tick</b> Space or the box. Hold Shift for a range. The top box takes every row shown. Escape lets go of all.</li><li><b>Ledger</b> Press the cell, or L. Type, use the arrows, then Enter. An edited row stays put until you sort again.</li><li><b>Bar</b> Rises in 240 ms beside the keys and covers nothing. Each button shows its own key.</li><li><b>Post</b> Rows fade in 140 ms and the gap closes in 280 ms. A row with no ledger stays ticked and is not posted.</li><li><b>Undo</b> Or Ctrl and Z, for the last step. Rows return to their own places. No time limit.</li></ul></div>
+<div><h3>Rows and columns</h3><ul class="rules"><li><b>Row height</b> Comfortable is 44, for deciding. Compact is 34, for scanning.</li><li><b>Columns</b> Party always shows. The others can be hidden, and the rest share the space.</li><li><b>Width</b> Drag the edge of a heading. Double click it to fit the longest entry. By keyboard, hold Shift and use the left and right arrows on a heading.</li><li><b>Focus</b> The table is one Tab stop. The blue frame glides to the next row in 120 ms and is only shown to people using keys.</li></ul></div>
+</div></section>
+
+<div class="two">
+<section class="spec sp" style="grid-column: span 7"><div class="top"><div><h2>Grouped table</h2><p class="what">For the Trial Balance and any report with heads and ledgers under them.</p></div><button class="btn sec sm" onClick="{{ tbAll }}">{{ tbAllL }}</button></div>
+<div class="bleed rim" style="flex: 1 1 520px; display: flex; flex-direction: column"><div class="t tb box" style="flex: 1 1 520px; height: 520px" role="treegrid" aria-label="Trial Balance, 30 Nov 2026" onKeyDown="{{ tbKey }}">
+<div class="hw"><div class="tr th" role="row"><span class="c" role="columnheader">Ledger</span><span class="c n" role="columnheader">Debit</span><span class="c n" role="columnheader">Credit</span></div>
+<div class="tr fr" role="row"><span class="{{ tfc.name }}" role="gridcell"><div><input data-tf="name" type="text" autocomplete="off" spellcheck="false" aria-label="Search Ledger or group" placeholder="Ledger or group" value="{{ tf.name }}" onInput="{{ tfType }}" onKeyDown="{{ tfKey }}"><sc-if value="{{ tf.name }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Ledger or group" onClick="{{ tfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ tfc.dr }}" role="gridcell"><div><input data-tf="dr" type="text" autocomplete="off" spellcheck="false" aria-label="Search Debit" placeholder="Amount" value="{{ tf.dr }}" onInput="{{ tfType }}" onKeyDown="{{ tfKey }}"><sc-if value="{{ tf.dr }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Debit" onClick="{{ tfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ tfc.cr }}" role="gridcell"><div><input data-tf="cr" type="text" autocomplete="off" spellcheck="false" aria-label="Search Credit" placeholder="Amount" value="{{ tf.cr }}" onInput="{{ tfType }}" onKeyDown="{{ tfKey }}"><sc-if value="{{ tf.cr }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Credit" onClick="{{ tfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span></div></div>
+<sc-for list="{{ tb }}" as="g" hint-placeholder-count="10"><div role="rowgroup" style="{{ g.s }}"><button class="{{ g.c }}" role="row" aria-expanded="{{ g.open }}" aria-label="{{ g.lab }}" data-g="{{ g.i }}" onClick="{{ g.flip }}"><span class="c" role="gridcell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>{{ g.name }}<small>{{ g.n }}</small></span><span class="c n num" role="gridcell">{{ g.dr }}</span><span class="c n num" role="gridcell">{{ g.cr }}</span></button>
+<div class="{{ g.fc }}"><div><sc-for list="{{ g.rows }}" as="l" hint-placeholder-count="2"><div class="tr leaf" role="row" style="{{ l.s }}"><span class="c" role="gridcell">{{ l.name }}</span><span class="c n num" role="gridcell">{{ l.dr }}</span><span class="c n num" role="gridcell">{{ l.cr }}</span></div></sc-for></div></div></div></sc-for>
+<sc-if value="{{ tbNone }}" hint-placeholder-val="{{ false }}"><div class="none tn"><b>Nothing matches</b><p>No ledger fits every search above.</p><button class="btn sec sm" onClick="{{ tfAll }}">Clear every search</button></div></sc-if><div class="tr tot" role="row"><span class="c" role="gridcell" style="display: flex; align-items: center; gap: 10px">{{ tbTotL }}<span class="{{ tbTag }}">{{ tbWord }}</span></span><span class="c n num tdr" role="gridcell">{{ tbDr }}</span><span class="c n num tcr" role="gridcell">{{ tbCr }}</span></div></div></div>
+<div class="gap"></div><ul class="rules" style="margin-top: 0"><li><b>Fold</b> Press anywhere on a group. It opens in 240 ms and shuts in 140 ms, and the arrow turns with it.</li><li><b>Group total</b> Shows open or shut, so folding never hides a figure.</li><li><b>Search</b> Opens every group with a match and shows only those ledgers. Totals stay whole, so it still balances.</li><li><b>Keyboard</b> Up and down move between groups. Right opens, left folds. Home and End go to the first and last.</li><li><b>Odd balance</b> A supplier paid in advance sits on the debit side, so a group can total on both sides.</li></ul></section>
+
+<section class="{{ p.wrapClass }}" style="grid-column: span 5" ref="{{ p.wrap }}" onKeyDown="{{ p.isKey }}" onPointerDown="{{ p.isMouse }}"><h2>On a phone</h2><p class="what">The same table with less than 560 of width. Each row becomes two lines.</p>
+<div class="phone"><div class="pbar"><b>Review</b><span>HDFC Bank 4417, November 2026</span></div>
+<div class="rim"><div class="{{ p.boxClass }}" style="height: 440px; --cols: {{ p.cols }}; --w: {{ p.w }}" ref="{{ p.box }}" role="grid" tabindex="0" aria-label="Bank rows on a phone" aria-multiselectable="true" aria-rowcount="{{ p.rowCount }}" aria-activedescendant="{{ p.active }}" onKeyDown="{{ p.key }}" onFocus="{{ p.focus }}" onBlur="{{ p.blur }}" onScroll="{{ p.scroll }}">
+<div class="hd" role="row" aria-rowindex="1"><label class="tk" role="columnheader"><input class="ck" type="checkbox" aria-label="Tick every row shown" ref="{{ p.allRef }}" checked="{{ p.allOn }}" onChange="{{ p.tickAll }}"></label>
+<sc-for list="{{ p.heads }}" as="h" hint-placeholder-count="6"><div class="{{ h.c }}" role="columnheader" aria-sort="{{ h.sort }}"><button class="{{ h.b }}" data-sort="{{ h.k }}" onClick="{{ h.go }}">{{ h.name }}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button></div></sc-for></div>
+<div class="bd" role="rowgroup" style="height: {{ p.bodyH }}"><div class="ringr" aria-hidden="true" style="{{ p.ring }}"></div>
+<sc-for list="{{ p.rows }}" as="r" hint-placeholder-count="8"><div class="{{ r.c }}" role="row" id="{{ r.dom }}" data-id="{{ r.id }}" aria-rowindex="{{ r.n }}" aria-selected="{{ r.on }}" aria-hidden="{{ r.gh }}" style="top: {{ r.y }}; height: {{ r.h }}" onMouseDown="{{ p.down }}" onClick="{{ r.click }}">
+<label class="tk" role="gridcell"><input class="ck" type="checkbox" tabindex="-1" aria-label="{{ r.lab }}" checked="{{ r.on }}" onChange="{{ r.tick }}"></label><div class="{{ r.k0 }}" role="gridcell">{{ r.day }}</div><div class="{{ r.k1 }}" role="gridcell">{{ r.party }}</div><div class="{{ r.k2 }}" role="gridcell"><button class="{{ r.lc }}" tabindex="-1" aria-label="{{ r.llab }}" onClick="{{ r.edit }}"><span>{{ r.ledger }}</span></button></div><div class="{{ r.k3 }}" role="gridcell"><button class="{{ r.tagB }}" tabindex="-1" aria-label="{{ r.llab }}" onClick="{{ r.edit }}">{{ r.stage }}</button></div><div class="{{ r.k4 }}" role="gridcell"><span class="dir">Paid</span>{{ r.paid }}</div><div class="{{ r.k5 }}" role="gridcell"><span class="dir">Received</span>{{ r.recv }}</div></div></sc-for>
+<sc-if value="{{ p.empty }}" hint-placeholder-val="{{ false }}"><div class="none"><b>{{ p.emptyT }}</b><p>{{ p.emptyP }}</p><button class="btn sec sm" onClick="{{ p.emptyGo }}">{{ p.emptyB }}</button></div></sc-if></div>
+<div class="ft num" role="row" aria-label="Totals"><div class="c dt" role="gridcell">{{ p.count }}</div><div class="c n" role="gridcell"><span class="dir">Paid</span>{{ p.paid }}</div><div class="c n" role="gridcell"><span class="dir">Received</span>{{ p.recv }}</div></div></div></div>
+<div class="strip"><div class="{{ p.hintC }}"><span>Tick rows to post them. Tap a ledger to change it.</span></div>
+<div class="{{ p.noteC }}"><span class="sum" role="status">{{ p.note }}</span><button class="btn sec sm undo" onClick="{{ p.undo }}">Undo</button><button class="btn ghost sm" onClick="{{ p.shut }}">Close</button></div>
+<div class="{{ p.barC }}" role="toolbar" aria-label="Ticked rows"><span class="sum num" aria-live="polite"><span class="tot3"><b>{{ p.barN }}</b>{{ p.barA }}</span><sc-if value="{{ p.barNeed }}" hint-placeholder-val="{{ false }}"><span class="tag b">{{ p.barNeed }}</span></sc-if></span><button class="btn sm post" disabled="{{ p.noPost }}" onClick="{{ p.post }}">{{ p.postL }}</button><button class="btn sec sm setl" onClick="{{ p.bulk }}">Set ledger</button><button class="btn ghost sm clear" onClick="{{ p.clear }}">Clear</button></div></div></div>
+<sc-if value="{{ p.pk }}" hint-placeholder-val="{{ false }}"><div class="{{ p.pk.c }}" style="{{ p.pk.s }}" onBlur="{{ p.pkBlur }}"><input class="inp" role="combobox" aria-expanded="true" aria-controls="lg-p" aria-label="{{ p.pk.lab }}" aria-activedescendant="{{ p.pk.act }}" autocomplete="off" placeholder="{{ p.pk.ph }}" value="{{ p.pk.q }}" onInput="{{ p.pkType }}" onKeyDown="{{ p.pkKey }}" ref="{{ p.pkIn }}"><div class="opts" id="lg-p" role="listbox" aria-label="Ledgers" ref="{{ p.pkBox }}"><sc-if value="{{ p.pk.any }}" hint-placeholder-val="{{ true }}"><span class="hl" style="transform: {{ p.pk.hl }}"></span></sc-if><sc-for list="{{ p.pk.list }}" as="o" hint-placeholder-count="4"><button class="item" role="option" tabindex="-1" id="{{ o.dom }}" aria-selected="{{ o.sel }}" onMouseDown="{{ o.hold }}" onMouseEnter="{{ o.over }}" onClick="{{ o.pick }}">{{ o.name }}<sc-if value="{{ o.sel }}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button></sc-for><sc-if value="{{ p.pk.nothing }}" hint-placeholder-val="{{ false }}"><p class="nof">No ledger with that name.</p></sc-if></div></div></sc-if>
+<div class="gap"></div><ul class="rules" style="margin-top: 0"><li><b>First line</b> Who, and how much. The word Paid or Received stands in for the two columns.</li><li><b>Second line</b> Date and ledger. A stage shows only when the row needs you.</li><li><b>Sort</b> Date, party and the two amounts stay at the top.</li><li><b>Touch</b> The tick area is 44 wide and the full height of the row. The buttons sit at the bottom, near the thumb.</li></ul></section>
+</div>
+
+<div class="two">
+<section class="spec sp" style="grid-column: span 7"><h2>Row that opens</h2><p class="what">When one row holds more than fits on a line, such as the entry it will make.</p>
+<div class="bleed t ex" role="table" aria-label="Bank rows with their entries" onKeyDown="{{ exKey }}"><div class="tr th" role="row"><span class="c" role="columnheader" aria-label="Open"></span><span class="c xd" role="columnheader">Date</span><span class="c" role="columnheader">Party</span><span class="c n" role="columnheader">Paid</span><span class="c n" role="columnheader">Received</span></div>
+<div class="tr fr" role="row"><span class="c"></span><span class="{{ xfc.date }} xd" role="cell"><div><input data-xf="date" type="text" autocomplete="off" spellcheck="false" aria-label="Search Date" placeholder="30 Nov" value="{{ xf.date }}" onInput="{{ xfType }}" onKeyDown="{{ xfKey }}"><sc-if value="{{ xf.date }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" data-xc="date" aria-label="Clear Date" onClick="{{ xfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ xfc.party }}" role="cell"><div><input data-xf="party" type="text" autocomplete="off" spellcheck="false" aria-label="Search Party, ledger or bank’s words" placeholder="Party, ledger, bank’s words" value="{{ xf.party }}" onInput="{{ xfType }}" onKeyDown="{{ xfKey }}"><sc-if value="{{ xf.party }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" data-xc="party" aria-label="Clear Party, ledger or bank’s words" onClick="{{ xfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ xfc.paid }}" role="cell"><div><input data-xf="paid" type="text" autocomplete="off" spellcheck="false" aria-label="Search Paid" placeholder="Amount" value="{{ xf.paid }}" onInput="{{ xfType }}" onKeyDown="{{ xfKey }}"><sc-if value="{{ xf.paid }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" data-xc="paid" aria-label="Clear Paid" onClick="{{ xfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ xfc.recv }}" role="cell"><div><input data-xf="recv" type="text" autocomplete="off" spellcheck="false" aria-label="Search Received" placeholder="Amount" value="{{ xf.recv }}" onInput="{{ xfType }}" onKeyDown="{{ xfKey }}"><sc-if value="{{ xf.recv }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" data-xc="recv" aria-label="Clear Received" onClick="{{ xfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span></div>
+<sc-for list="{{ ex }}" as="x" hint-placeholder-count="5"><div role="rowgroup" style="{{ x.s }}"><div class="{{ x.c }}" role="row" onClick="{{ x.flip }}"><span class="c" role="cell"><button class="chev" data-x="{{ x.i }}" aria-expanded="{{ x.open }}" aria-controls="{{ x.dom }}" aria-label="{{ x.lab }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></span><span class="c xd num" role="cell">{{ x.date }}</span><span class="c pt" role="cell">{{ x.party }}</span><span class="{{ x.pc }}" role="cell">{{ x.paid }}</span><span class="{{ x.rc }}" role="cell">{{ x.recv }}</span></div>
+<div class="{{ x.fc }}" id="{{ x.dom }}"><div><div class="ent"><p class="from">{{ x.from }}</p><div class="e eh"><span>Account</span><span>Debit</span><span>Credit</span></div><sc-if value="{{ x.long }}" hint-placeholder-val="{{ false }}"><div class="ef"><span class="{{ lfc.a }}"><div><input data-lf="a" type="text" autocomplete="off" spellcheck="false" aria-label="Search Account" placeholder="Any account" value="{{ lf.a }}" onInput="{{ lfType }}" onKeyDown="{{ lfKey }}"><sc-if value="{{ lf.a }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Account" onClick="{{ lfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ lfc.dr }}"><div><input data-lf="dr" type="text" autocomplete="off" spellcheck="false" aria-label="Search Debit in this entry" placeholder="Amount" value="{{ lf.dr }}" onInput="{{ lfType }}" onKeyDown="{{ lfKey }}"><sc-if value="{{ lf.dr }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Debit in this entry" onClick="{{ lfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span><span class="{{ lfc.cr }}"><div><input data-lf="cr" type="text" autocomplete="off" spellcheck="false" aria-label="Search Credit in this entry" placeholder="Amount" value="{{ lf.cr }}" onInput="{{ lfType }}" onKeyDown="{{ lfKey }}"><sc-if value="{{ lf.cr }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="Clear Credit in this entry" onClick="{{ lfClear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></span></div></sc-if><div class="{{ x.lc }}"><sc-for list="{{ x.lines }}" as="e" hint-placeholder-count="2"><div class="{{ e.c }}" style="{{ e.s }}"><span>{{ e.a }}</span><span>{{ e.dr }}</span><span>{{ e.cr }}</span></div></sc-for><sc-if value="{{ x.none }}" hint-placeholder-val="{{ false }}"><p class="e nol">No line fits every search above.</p></sc-if></div><div class="e num et"><span>{{ x.totL }}</span><span>{{ x.td }}</span><span>{{ x.tc }}</span></div></div></div></div></div></sc-for><sc-if value="{{ xNone }}" hint-placeholder-val="{{ false }}"><div class="none" style="top: 82px"><b>Nothing matches</b><p>No row fits every search above.</p><button class="btn sec sm" onClick="{{ xfAll }}">Clear every search</button></div></sc-if></div>
+<div class="gap"></div><ul class="rules" style="margin-top: 0"><li><b>Open</b> Press anywhere on the row. The entry unfolds in 240 ms and folds in 140 ms. Opening one shuts the other.</li><li><b>Search</b> Every column has one. Party also looks inside the entry, and opens a row found only there.</li><li><b>Long entries</b> Over five lines, the entry gets its own searches and scrolls. Try Kaveri Agencies.</li><li><b>Keyboard</b> Up and down move between rows. Enter or Space opens and shuts. Right opens, left shuts.</li><li><b>Entry</b> Paid puts the bank on credit. Received puts it on debit. The two totals always match.</li><li><b>More than two lines</b> Rent paid after TDS shows the full rent, the TDS and what left the bank.</li></ul></section>
+
+<section class="spec sp" style="grid-column: span 5"><h2>Waiting, empty and failed</h2><p class="what">Every table has these three states. The box stays the same size in all of them.</p>
+<div class="seg" style="--n: 4; --i: {{ stI }}; margin-bottom: 16px" role="group" aria-label="State to show"><i></i><sc-for list="{{ stTabs }}" as="s" hint-placeholder-count="4"><button style="padding: 0 6px" aria-pressed="{{ s.on }}" onClick="{{ s.go }}">{{ s.name }}</button></sc-for></div>
+<div class="bleed t st" style="position: relative; height: 527px" role="table" aria-label="Recent bank rows" aria-busy="{{ stBusy }}"><div class="tr th" role="row"><span class="c" role="columnheader">Date</span><span class="c" role="columnheader">Party</span><span class="c xd" role="columnheader">Ledger</span><span class="c n" role="columnheader">Paid</span></div>
+<sc-if value="{{ stLoad }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true"><sc-for list="{{ skel }}" as="s" hint-placeholder-count="6"><div class="tr skr"><span class="c"><div class="sk" style="width: 78px"></div></span><span class="c"><div class="sk" style="width: {{ s.a }}"></div></span><span class="c xd"><div class="sk" style="width: {{ s.b }}"></div></span><span class="c n"><div class="sk" style="width: {{ s.d }}"></div></span></div></sc-for></div></sc-if>
+<sc-if value="{{ stRows }}" hint-placeholder-val="{{ true }}"><div class="in" role="rowgroup"><sc-for list="{{ stList }}" as="s" hint-placeholder-count="6"><div class="tr rl" role="row"><span class="c num" role="cell">{{ s.date }}</span><span class="c pt" role="cell">{{ s.party }}</span><span class="c xd" role="cell">{{ s.ledger }}</span><span class="c n num" role="cell">{{ s.paid }}</span></div></sc-for></div></sc-if>
+<sc-if value="{{ stEmpty }}" hint-placeholder-val="{{ false }}"><div class="none" style="top: 42px"><span class="mk " aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 12v5M9.500 14.500h5"></path></svg></span><b>No bank rows yet</b><p>Add a bank statement and its rows will be listed here.</p><button class="btn sm" onClick="{{ stGo }}">Add a statement</button></div></sc-if>
+<sc-if value="{{ stFail }}" hint-placeholder-val="{{ false }}"><div class="none" role="alert" style="top: 42px"><span class="mk bad" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M8.500 16.400a5 5 0 0 1 7 0M5 12.900a10 10 0 0 1 5.200-2.700M19 12.900a10 10 0 0 0-2-1.500M2 8.800a15 15 0 0 1 4.200-2.600M22 8.800a15 15 0 0 0-11.300-3.700M12 20h.01"></path></svg></span><b>The rows could not be loaded</b><p>Nothing is lost. Check the internet, then try again.</p><button class="btn sec sm" onClick="{{ stGo }}">Try again</button></div></sc-if></div>
+<p style="position: absolute; opacity: 0; pointer-events: none" role="status">{{ stSay }}</p>
+<div class="gap"></div><ul class="rules" style="margin-top: 0"><li><b>Waiting</b> Grey bars sit in rows of the real height and columns, so nothing jumps when the rows arrive.</li><li><b>Arriving</b> Rows fade in over 180 ms. They do not slide.</li><li><b>Empty</b> Says what will be here and gives the one step that fills it.</li><li><b>Failed</b> Says the work is safe and offers another try.</li><li><b>Quick answers</b> The bars wait 150 ms, so a fast load never flashes.</li></ul></section>
+</div>
+
+<section class="spec sp" style="margin-top: 16px"><h2>Pages</h2><p class="what">For long lists that are read in parts. A list that fits on one page has no page numbers.</p>
+<div class="pgl"><div>
+<div class="bleed"><div class="rim open"><div class="{{ g.boxClass }}" style="height: 302px; --cols: {{ g.cols }}; --w: {{ g.w }}" ref="{{ g.box }}" role="table" tabindex="0" aria-label="{{ pgLab }}" aria-rowcount="{{ pgCount }}" onScroll="{{ g.scroll }}"><div class="{{ g.hdC }}" role="row"><sc-for list="{{ g.heads }}" as="h" hint-placeholder-count="5"><div class="{{ h.c }}" role="columnheader"><span class="sort" style="cursor: default">{{ h.name }}</span></div></sc-for>
+<sc-for list="{{ g.finds }}" as="f" hint-placeholder-count="6"><div class="{{ f.c }}" role="cell"><div><input data-pf="{{ f.k }}" type="text" autocomplete="off" spellcheck="false" aria-label="{{ f.lab }}" placeholder="{{ f.ph }}" value="{{ f.v }}" onInput="{{ f.type }}" onKeyDown="{{ f.key }}"><sc-if value="{{ f.v }}" hint-placeholder-val="{{ false }}"><button tabindex="-1" aria-label="{{ f.clab }}" onClick="{{ f.clear }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></sc-if></div></div></sc-for></div>
+<div class="bd" role="rowgroup" ref="{{ pgBody }}" style="height: {{ g.bodyH }}"><sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}"><div class="none"><b>{{ g.emptyT }}</b><p>{{ g.emptyP }}</p><button class="btn sec sm" onClick="{{ g.emptyGo }}">{{ g.emptyB }}</button></div></sc-if><sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6"><div class="{{ r.c }}" role="row" data-id="{{ r.id }}" style="top: {{ r.y }}; height: {{ r.h }}"><div class="{{ r.k0 }}" role="cell">{{ r.day }}<span class="yr">{{ r.year }}</span></div><div class="{{ r.k1 }}" role="cell">{{ r.party }}</div><div class="{{ r.k2 }}" role="cell"><span class="{{ r.gl }}">{{ r.ledger }}</span></div><div class="{{ r.k3 }}" role="cell"><span class="{{ r.tag }}">{{ r.stage }}</span></div><div class="{{ r.k4 }}" role="cell"><span class="dir">Paid</span>{{ r.paid }}</div><div class="{{ r.k5 }}" role="cell"><span class="dir">Received</span>{{ r.recv }}</div></div></sc-for></div></div></div></div>
+<nav class="pgs" aria-label="Pages" onKeyDown="{{ pgKey }}"><span class="rg num" role="status">{{ pgRange }}</span><div style="display: flex; align-items: center; gap: 10px"><span class="lab" style="margin: 0">Rows per page</span><div class="seg" style="--n: 3; --i: {{ szI }}" role="group" aria-label="Rows per page"><i></i><sc-for list="{{ sizes }}" as="s" hint-placeholder-count="3"><button class="num" aria-pressed="{{ s.on }}" onClick="{{ s.go }}">{{ s.name }}</button></sc-for></div></div>
+<div class="pgn"><button class="{{ prevC }}" aria-label="Previous page" aria-disabled="{{ prevOff }}" onClick="{{ prev }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg></button>
+<div class="slots"><i style="{{ thumb }}"></i><sc-for list="{{ slots }}" as="s" hint-placeholder-count="7"><sc-if value="{{ s.num }}" hint-placeholder-val="{{ true }}"><button class="{{ s.c }}" aria-label="{{ s.lab }}" aria-current="{{ s.cur }}" onClick="{{ s.go }}"><span class="num">{{ s.name }}</span></button></sc-if><sc-if value="{{ s.dots }}" hint-placeholder-val="{{ false }}"><span class="pn gap" aria-hidden="true"><span>…</span></span></sc-if><sc-if value="{{ s.typing }}" hint-placeholder-val="{{ false }}"><span class="pn"><input class="num" inputmode="numeric" aria-label="{{ jumpLab }}" value="{{ jump }}" onInput="{{ jumpType }}" onKeyDown="{{ jumpKey }}" onBlur="{{ jumpStop }}" ref="{{ jumpRef }}"></span></sc-if></sc-for></div>
+<button class="{{ nextC }}" aria-label="Next page" aria-disabled="{{ nextOff }}" onClick="{{ next }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg></button></div></nav></div>
+<ul class="rules"><li><b>Seven places</b> The numbers always take the same room, so Next stays under the pointer.</li><li><b>Search</b> Looks through every page, not just this one, and starts again at page 1.</li><li><b>Turning</b> The list goes to its top and fades in over 180 ms. The black mark glides to the new page.</li><li><b>Go to a page</b> Press the black number, type a page and press Enter. A number past the end goes to the last page. Escape leaves it.</li><li><b>Keyboard</b> Left and right arrows turn the page from any button here.</li><li><b>Rows per page</b> Changing it keeps the first row you were reading on the page.</li></ul></div></section>
+</div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3517}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+const LEDGERS = ['Cash', 'Cloudnine Transport', 'Electricity Charges', 'Freight Inward', 'GST Payable', 'Interest on Cash Credit', 'Kaveri Agencies', 'Mahalaxmi Packaging', 'Office Expenses', 'Printing and Stationery', 'Ramesh K', 'Shop Rent', 'Sunrise Hardware', 'TDS Payable', 'Telephone Charges', 'Unsecured Loans', 'Vertex Retail Pvt Ltd'];
+const NONE = 'Not placed yet';
+const RAW = `30|Mahalaxmi Packaging|Mahalaxmi Packaging|s|184500
+30|Ramesh K||n|22990
+29|Vertex Retail Pvt Ltd|Vertex Retail Pvt Ltd|r|-342750
+29|MSEDCL|Electricity Charges|r|18642
+28|S D Patil|Shop Rent|c|45000
+28|Cloudnine Transport|Freight Inward|c|7350
+27|Kaveri Agencies|Kaveri Agencies|r|-615000
+26|Income Tax Department|TDS Payable|r|12480
+25|Cash deposit|Cash|c|-95000
+25|Staples|Printing and Stationery|c|3264.5
+24|D R Joshi|Unsecured Loans|c|-250000
+23|HDFC Bank|Interest on Cash Credit|r|28915
+21|Sunrise Hardware||n|11800
+20|GST|GST Payable|r|76320
+20|Airtel Business|Telephone Charges|r|2358.82
+19|Mahalaxmi Packaging|Mahalaxmi Packaging|s|96450
+19|Vertex Retail Pvt Ltd|Vertex Retail Pvt Ltd|r|-128600
+18|Omkar Traders||n|-54280
+17|Cloudnine Transport|Freight Inward|r|5900
+17|Blue Dart|Freight Inward|s|1486
+16|Kaveri Agencies|Kaveri Agencies|r|-187250
+15|Ramesh K|Ramesh K|s|15000
+14|Sunrise Hardware|Sunrise Hardware|r|38760
+14|Cash withdrawal|Cash|c|40000
+13|Shakti Electricals||n|8434.8
+12|Deccan Polymers||n|138160
+12|Vertex Retail Pvt Ltd|Vertex Retail Pvt Ltd|r|-226400
+11|Staples|Printing and Stationery|r|1129
+10|S D Patil|Shop Rent|r|45000
+10|Mahalaxmi Packaging|Mahalaxmi Packaging|r|74200
+9|Kaveri Agencies|Kaveri Agencies|c|-90000
+8|HDFC Bank|Office Expenses|s|590
+7|TDS on rent|TDS Payable|r|5000
+7|Cloudnine Transport|Freight Inward|r|6240
+6|Nisarg Papers||n|14220
+5|Vertex Retail Pvt Ltd|Vertex Retail Pvt Ltd|r|-315900
+4|Ramesh K|Ramesh K|s|12500
+3|Sunrise Hardware|Sunrise Hardware|r|27365.4
+2|Kaveri Agencies|Kaveri Agencies|r|-402000
+1|Airtel Business|Telephone Charges|r|2358.82`.split('\n').map((l) => l.split('|'));
+const STAGE = { s: 'Suggested', n: 'Needs a ledger', r: 'Ready', c: 'Check' }, TAG = { Suggested: 'tag quiet', 'Needs a ledger': 'tag b', Ready: 'tag g quiet', Check: 'tag a' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const inr = (p) => { if (p == null) return ''; const [r, d] = (p / 100).toFixed(2).split('.'); return (r.length > 3 ? r.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + r.slice(-3) : r) + '.' + d; };
+const mk = (id, t, i, p) => ({ id, t, day: t.getDate() + ' ' + MON[t.getMonth()], year: ' ' + t.getFullYear(), party: p[1], ledger: p[2], stage: STAGE[p[3]], paid: i > 0 ? i : null, recv: i < 0 ? -i : null });
+const bank = (pre, n) => { const out = []; for (let i = 0; i < n; i++) { const p = RAW[i % 40], a = Math.round(+p[4] * 100); out.push(n <= 40 ? mk(pre + i, new Date(2026, 10, +p[0]), a, p) : mk(pre + i, new Date(2026, 10, 30 - Math.floor(i * 243 / n)), i < 40 ? a : Math.round(a * (0.4 + ((i * 7919) % 97) / 80) / 50) * 50, p)); } return out; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cmp = new Intl.Collator('en', { numeric: true }).compare;
+const COLS = [['date', 'Date', 126, 'dt num'], ['party', 'Party', 215, 'pt'], ['ledger', 'Ledger', 230, 'lg'], ['stage', 'Stage', 150, 'sg'], ['paid', 'Paid', 140, 'n num pd'], ['recv', 'Received', 145, 'n num rc']];
+const HD = 42, OVER = 8, plural = (n) => n.toLocaleString('en-IN') + (n === 1 ? ' row' : ' rows');
+
+/* one column's search: words in any order, dates as 30 Nov or 30/11, amounts with or without commas, and > or < */
+const colTest = (k, v) => {
+const q = v.trim().toLowerCase(); if (!q) return null;
+if (k === 'paid' || k === 'recv') { const n = q.replace(/[,\s]/g, ''), m = /^([<>])(\d*\.?\d*)$/.exec(n); if (m) { if (!/\d/.test(m[2])) return null; const x = +m[2] * 100; return (r) => r[k] != null && (m[1] === '>' ? r[k] > x : r[k] < x); } return (r) => r[k] != null && inr(r[k]).replace(/,/g, '').includes(n); }
+if (k === 'date') { const d = q.replace(/[-.]/g, '/'), two = (x) => String(x).padStart(2, '0'); return (r) => { const a = r.t.getDate(), b = r.t.getMonth() + 1, y = r.t.getFullYear(); return ` ${r.day}${r.year} ${a}/${b}/${y} ${two(a)}/${two(b)}/${y}`.toLowerCase().includes(' ' + d); }; }
+const w = q.split(/\s+/); return (r) => { const t = (k === 'ledger' ? r.ledger || NONE : r[k]).toLowerCase(); return w.every((x) => t.includes(x)); };
+};
+
+/* One table. Rows are drawn only near the view and placed by their position in the list. The page keys list items by position,
+   so moving rows are measured by id before a change and played from there after it (see move and after). */
+class Grid {
+constructor(up, o) {
+Object.assign(this, { up, tickW: 54, h: 44, narrow: false, boxW: 1360, boxH: 560, top: 0, from: 0, q: '', cf: {}, sort: null, hide: {}, set: null, ticks: new Set(), gone: new Set(), ghosts: [], at: null, bar: {} }, o);
+for (const k of ['wrap', 'box', 'find', 'allRef', 'pkIn', 'pkBox']) this[k] = { current: null };
+this.load(this.data);
+}
+load(rows) { this.data = rows; this.by = new Map(rows.map((r) => [r.id, r])); this.ticks = new Set(); this.gone = new Set(); this.note = null; this.pick = null; this.at = null; this.anchor = null; this.top = 0; this.reorder(); this.rematch(); this.refresh(); }
+reorder() {
+const s = this.sort; let l = this.data;
+if (s) { const f = { date: (r) => +r.t, party: (r) => r.party, ledger: (r) => r.ledger, stage: (r) => r.stage, paid: (r) => r.paid, recv: (r) => r.recv }[s.k];
+l = [...l].sort((a, b) => { const x = f(a), y = f(b), nx = x == null || x === '', ny = y == null || y === ''; return nx || ny ? nx - ny : (typeof x === 'number' ? x - y : cmp(x, y)) * s.d; }); }
+this.order = l;
+}
+rematch() {
+const q = this.q.trim().toLowerCase(), n = q.replace(/,/g, ''), by = Object.entries(this.cf).map(([k, v]) => colTest(k, v)).filter(Boolean);
+this.hit = !q && !by.length ? null : new Set(this.data.filter((r) => (!q || (r.party + '|' + (r.ledger || NONE) + '|' + r.stage + '|' + r.day + r.year).toLowerCase().includes(q) || (/^[\d.]+$/.test(n) && inr(r.paid || r.recv).replace(/,/g, '').includes(n))) && by.every((f) => f(r))).map((r) => r.id));
+}
+refresh() {
+this.v = this.order.filter((r) => !this.gone.has(r.id) && (!this.hit || this.hit.has(r.id)));
+this.idx = new Map(this.v.map((r, i) => [r.id, i]));
+this.sumP = this.sumR = 0; for (const r of this.v) { this.sumP += r.paid || 0; this.sumR += r.recv || 0; }
+for (const id of this.ticks) if (!this.idx.has(id)) this.ticks.delete(id);
+if (this.at && !this.idx.has(this.at)) this.at = null;
+}
+hdH() { return this.finds && !this.narrow ? 82 : HD; }
+ftH() { return this.pages ? 0 : this.narrow ? 60 : 48; }
+room() { return Math.max(0, this.boxH - this.hdH() - this.ftH()); }
+scale() { const b = this.box.current; return b && b.offsetWidth ? b.getBoundingClientRect().width / b.offsetWidth : 1; }
+span() { const a = Math.max(0, Math.floor(this.top / this.h) - OVER); return [a, Math.min(this.v.length, a + Math.ceil(this.room() / this.h) + OVER * 2 + 1)]; }
+rowH() { return this.narrow ? (this.compact ? 56 : 64) : this.compact ? 34 : 44; }
+size = () => { const b = this.box.current; if (!b) return; b.parentElement.classList.toggle('side', b.offsetHeight - b.clientHeight > 3); const w = b.clientWidth, h = b.clientHeight; if (w === this.boxW && h === this.boxH) return; this.boxW = w; this.boxH = h; this.narrow = !!this.phone || w < 560; if (this.narrow && Object.keys(this.cf).length) { this.cf = {}; if (this.outside) this.outside({}); else { this.rematch(); this.refresh(); } } this.h = this.rowH(); this.pick = null; this.up(); };
+
+/* change the list, and let the rows travel from where they are seen now */
+move(change, toTop) {
+const b = this.box.current, live = b && !calm(), was = new Map(), idx = this.idx, h = this.h, st = b ? b.scrollTop : 0, seen = [];
+clearTimeout(this.gt);
+if (live) { const k = this.scale(), t = b.getBoundingClientRect().top; b.querySelectorAll('.r[data-id]:not(.gh)').forEach((e) => { const y = (e.getBoundingClientRect().top - t) / k; was.set(e.dataset.id, y); if (y > this.hdH() - h && y < this.boxH - this.ftH()) seen.push([e.dataset.id, y]); }); }
+change(); this.refresh(); this.closePick(true);
+this.top = toTop ? 0 : Math.min(st, Math.max(0, this.v.length * this.h - this.room()));
+const [a, z] = this.span();
+this.ghosts = seen.filter(([id]) => { const i = this.idx.get(id); return i == null || i < a || i >= z; }).map(([id, y]) => ({ r: this.by.get(id), y: y - this.hdH() + this.top, h })).filter((g) => g.r);
+this.fx = { was, idx, st, h, live };
+if (this.ghosts.length) this.gt = setTimeout(() => { this.ghosts = []; this.up(); }, 160);
+this.up();
+}
+after() {
+const b = this.box.current, m = this.allRef.current; if (m) m.indeterminate = this.ticks.size > 0 && this.ticks.size < this.v.length;
+if (!b) return;
+const f = this.fx; this.fx = null;
+if (f) {
+if (Math.abs(b.scrollTop - this.top) > 1) b.scrollTop = this.top;
+b.querySelectorAll('.r[data-id]').forEach((e) => e.getAnimations().forEach((x) => x instanceof CSSTransition || x.cancel()));
+if (f.live) { const io = 'cubic-bezier(.5,0,.2,1)';
+b.querySelectorAll('.r[data-id]').forEach((e) => {
+if (e.classList.contains('gh')) return void e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: io, fill: 'forwards' });
+const id = e.dataset.id, now = this.idx.get(id) * this.h + this.hdH() - this.top; const y = f.was.get(id), old = f.idx.get(id);
+if (now < -this.h || now > this.boxH) return;
+if ((y == null || y < this.hdH() - 2 * f.h || y > this.boxH + f.h) && old != null) return void e.animate([{ opacity: 0, transform: `translateY(${old * f.h - f.st > now - this.hdH() ? 24 : -24}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+if (y == null) return void e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 80, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+if (Math.abs(y - now) > 0.5) e.animate([{ transform: `translateY(${y - now}px)` }, { transform: 'none' }], { duration: 280, easing: io });
+}); }
+}
+if (this.pop) { const ids = this.pop; this.pop = null; if (!calm()) b.querySelectorAll('.r.on').forEach((e) => ids.has(e.dataset.id) && e.querySelector('.ck').animate([{ transform: 'rotate(42deg) scale(.4)' }, { transform: 'rotate(42deg) scale(1)' }], { duration: 140, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::after' })); }
+if (this.want) { const w = this.want; this.want = null; (w === 'pick' ? this.pkIn.current : b)?.focus({ preventScroll: true }); }
+if (this.pick && this.pick.show) { this.pick.show = false; const l = this.pkBox.current, y = this.pick.hi * 36; if (l && (y < l.scrollTop || y + 36 > l.scrollTop + l.clientHeight)) l.scrollTop = y < l.scrollTop ? y : y + 36 - l.clientHeight; }
+}
+scroll = () => {
+const b = this.box.current; if (!b || this.fx) return; this.top = b.scrollTop;
+if (this.pick && !this.pick.out && !this.pick.bulk && Math.abs(this.top - this.pick.top) > 2) return this.closePick();
+if (Math.abs(this.span()[0] - this.from) >= 4 || (this.top < this.h && this.from > 0)) { this.stop(); this.up(); }
+};
+stop() { this.ghosts = []; this.box.current.querySelectorAll('.r[data-id]').forEach((e) => e.getAnimations().forEach((x) => x instanceof CSSTransition || x.cancel())); }
+
+/* focus and keys */
+isKey = (e) => { this.kb = true; if (e.target !== this.box.current && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && this.note && !e.target.matches('input:not([type=checkbox])')) { e.preventDefault(); this.undo(); } };
+isMouse = () => { if (this.kb) { this.kb = false; this.up(); } };
+focus = (e) => { if (e.target !== this.box.current) return; this.foc = true; if (!this.at && this.v[0]) this.at = this.v[Math.min(this.v.length - 1, Math.ceil(this.top / this.h))].id; if (this.kb !== false) this.kb = true; this.up(); };
+blur = (e) => { if (e.target === this.box.current) { this.foc = false; this.up(); } };
+go(i) {
+if (!this.v.length) return; i = Math.max(0, Math.min(this.v.length - 1, i)); this.at = this.v[i].id;
+const y = i * this.h, b = this.box.current; let t = this.top; if (y < t) t = y; else if (y + this.h > t + this.room()) t = y + this.h - this.room();
+if (t !== this.top) { this.stop(); this.top = t; this.up(); b.scrollTop = t; this.top = b.scrollTop; } else this.up();
+}
+key = (e) => {
+if (e.target !== this.box.current) return;
+this.kb = true; const k = e.key, c = e.ctrlKey || e.metaKey, i = this.at ? this.idx.get(this.at) : -1, page = Math.max(1, Math.floor(this.room() / this.h) - 1), l = k.toLowerCase();
+const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: this.v.length - 1, PageDown: i + page, PageUp: i - page }[k] ?? (c || e.altKey ? undefined : { j: i + 1, k: i - 1 }[l]);
+let did = true;
+if (to !== undefined) this.go(to);
+else if (k === ' ') this.at && this.toggle(this.at, e.shiftKey);
+else if (c && l === 'a') this.setAll(true);
+else if (c && l === 'z') this.undo();
+else if (c || e.altKey) did = false;
+else if (k === 'Escape' && this.ticks.size) this.clear();
+else if (l === 'l' && this.at) { this.go(i); this.openRow(this.at); }
+else if (l === 'p' && this.ticks.size) this.post();
+else if (k === '/' && this.find.current) this.find.current.focus();
+else did = false;
+if (did) e.preventDefault();
+};
+down = (e) => { this.shift = e.shiftKey; if (e.shiftKey || e.target.closest('.tk,button')) e.preventDefault(); };
+
+/* ticks */
+toggle(id, range) {
+const i = this.idx.get(id), a = this.idx.get(this.anchor); this.pop = new Set();
+if (range && a != null) for (let n = Math.min(i, a); n <= Math.max(i, a); n++) { const x = this.v[n].id; if (!this.ticks.has(x)) this.pop.add(x); this.ticks.add(x); }
+else if (this.ticks.has(id)) this.ticks.delete(id); else { this.ticks.add(id); this.pop.add(id); }
+this.anchor = id; this.at = id; this.up();
+}
+setAll(on) { this.ticks = new Set(on ? this.v.map((r) => r.id) : []); this.up(); }
+tickAll = () => this.setAll(this.ticks.size < this.v.length);
+clear = () => { this.ticks = new Set(); this.want = 'box'; this.up(); };
+
+/* post, change ledger, undo */
+post = () => {
+const ids = [...this.ticks].filter((id) => this.by.get(id).ledger); if (!ids.length) return;
+const i = this.at && ids.includes(this.at) ? this.v.slice(0, this.idx.get(this.at)).filter((r) => !ids.includes(r.id)).length : null, money = this.money(ids);
+this.move(() => { ids.forEach((id) => { this.gone.add(id); this.ticks.delete(id); }); });
+if (i != null && this.v.length) this.at = this.v[Math.min(i, this.v.length - 1)].id;
+this.note = { t: plural(ids.length) + ' posted, ' + money, back: () => this.move(() => ids.forEach((id) => this.gone.delete(id))) };
+this.want = 'box'; this.up();
+};
+setLedger(ids, name) {
+const old = ids.map((id) => [id, this.by.get(id).ledger, this.by.get(id).stage]);
+ids.forEach((id) => Object.assign(this.by.get(id), { ledger: name, stage: 'Ready' }));
+this.note = { t: ids.length === 1 ? 'Ledger changed for ' + this.by.get(ids[0]).party : 'Ledger set on ' + plural(ids.length), back: () => { old.forEach(([id, ledger, stage]) => Object.assign(this.by.get(id), { ledger, stage })); this.up(); } };
+}
+undo = () => { const n = this.note; if (!n) return; this.note = null; this.want = 'box'; n.back(); };
+shut = () => { this.note = null; this.want = 'box'; this.up(); };
+money(ids) { let p = 0, r = 0; ids.forEach((id) => { const x = this.by.get(id); p += x.paid || 0; r += x.recv || 0; }); return p && r ? 'paid ' + inr(p) + ' and received ' + inr(r) : inr(p || r); }
+
+/* search and sort */
+query(q) { if (q === this.q) return; this.move(() => { this.q = q; this.rematch(); }, true); }
+search = (e) => this.query(e.target.value);
+only(k, v) { if (this.outside) { this.cf = { ...this.cf, [k]: v }; if (!v) delete this.cf[k]; return this.outside(this.cf); } this.move(() => { this.cf = { ...this.cf, [k]: v }; if (!v) delete this.cf[k]; this.rematch(); }, true); }
+findKey(k, e) { if (e.key === 'Escape') { e.preventDefault(); if (this.cf[k]) this.only(k, ''); else { this.want = 'box'; this.up(); } } else if ((e.key === 'ArrowDown' || e.key === 'Enter') && this.v.length) { e.preventDefault(); this.at = this.v[0].id; this.kb = true; this.want = 'box'; this.up(); } }
+clearAll = () => { if (this.outside) { this.cf = {}; this.outside({}); return void this.box.current.querySelector('[data-pf=party]').focus(); } this.move(() => { this.q = ''; this.cf = {}; this.rematch(); }, true); this.find.current?.focus(); };
+clearSearch = () => { this.query(''); this.find.current?.focus(); };
+searchKey = (e) => { if (e.key === 'Escape' && this.q) { e.preventDefault(); this.query(''); } else if (e.key === 'ArrowDown' && this.v.length) { e.preventDefault(); this.at = this.v[0].id; this.kb = true; this.want = 'box'; this.up(); } };
+sortBy(k) { const s = this.sort, first = k === 'paid' || k === 'recv' ? -1 : 1; this.move(() => { this.sort = !s || s.k !== k ? { k, d: first } : s.d === first ? { k, d: -first } : null; this.reorder(); }, true); }
+
+/* ledger picker */
+place(r) { const w = this.wrap.current.getBoundingClientRect(), k = this.scale(); return { x: (r.left - w.left) / k, y: (r.top - w.top) / k, w: r.width / k, h: r.height / k, W: w.width / k, H: w.height / k }; }
+openRow(id) {
+if (this.pick && !this.pick.out) this.closePick(true);
+const e = this.box.current.querySelector(`.r[data-id="${id}"]:not(.gh)`); if (!e) return; const bt = e.querySelector('.led'), p = this.place((bt.offsetWidth ? bt : e.querySelector('.sg .tag')).getBoundingClientRect()), w = Math.max(250, Math.min(p.w + 12, 320)), cur = this.by.get(id).ledger;
+clearTimeout(this.pt); this.at = id; this.pick = { ids: [id], cur, q: '', hi: Math.max(0, LEDGERS.indexOf(cur)), show: true, top: this.box.current.scrollTop, s: `left: ${Math.max(8, Math.min(p.x - 5, p.W - w - 8))}px; top: ${p.y + p.h / 2 - 22}px; width: ${w}px` };
+this.want = 'pick'; this.up();
+}
+bulk = (e) => { const p = this.place(e.currentTarget.getBoundingClientRect()), w = 250; clearTimeout(this.pt); this.pick = { bulk: true, ids: [...this.ticks], cur: null, q: '', hi: 0, show: true, s: `left: ${Math.max(8, Math.min(p.x + p.w - w, p.W - w - 8))}px; bottom: ${p.H - p.y + 8}px; width: ${w}px` }; this.want = 'pick'; this.up(); };
+closePick(now) { if (!this.pick || this.pick.out) { if (now && this.pick) this.pick = null; return; } if (now) { this.pick = null; return; } this.pick.out = true; clearTimeout(this.pt); this.pt = setTimeout(() => { this.pick = null; this.up(); }, 140); this.up(); }
+found() { const q = this.pick.q.trim().toLowerCase(); return LEDGERS.filter((l) => l.toLowerCase().includes(q)); }
+choose(name) { const p = this.pick; if (!p || p.out) return; this.setLedger(p.ids, name); this.want = 'box'; this.closePick(); }
+pkType = (e) => { if (!this.pick) return; this.pick.q = e.target.value; this.pick.hi = 0; this.pick.show = true; this.up(); };
+pkKey = (e) => {
+const p = this.pick, l = p ? this.found() : []; if (!p) return;
+if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { p.hi = l.length ? (p.hi + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length : 0; p.show = true; this.up(); }
+else if (e.key === 'Enter') l[p.hi] && this.choose(l[p.hi]);
+else if (e.key === 'Escape' || e.key === 'Tab') { this.want = 'box'; this.closePick(); }
+else return;
+e.preventDefault();
+};
+pkBlur = (e) => { if (this.pick && !this.pick.out && !e.currentTarget.contains(e.relatedTarget)) this.closePick(); };
+
+/* columns */
+shows(k) { return !this.hide[k]; }
+widths() {
+const on = COLS.filter(([k]) => this.shows(k)), out = {}; COLS.forEach(([k]) => { out[k] = 0; });
+if (this.set) { on.forEach(([k]) => { out[k] = this.set[k]; }); return out; }
+const room = this.boxW - this.tickW, sum = on.reduce((s, c) => s + c[2], 0), more = Math.max(this.pages ? -Math.floor(sum * 0.16) : 0, room - sum); let left = more;
+on.forEach(([k, , w], i) => { const x = i === on.length - 1 ? left : Math.floor(more * w / sum); left -= x; out[k] = w + x; }); return out;
+}
+css(w) { return [(this.tickW ? this.tickW + 'px ' : '') + COLS.map(([k]) => w[k] + 'px').join(' '), this.tickW + COLS.reduce((s, [k]) => s + w[k], 0) + 'px']; }
+glide() { this.anim = true; clearTimeout(this.at2); this.at2 = setTimeout(() => { this.anim = false; this.up(); }, 260); }
+own() { if (!this.set) { const w = this.widths(); this.set = {}; COLS.forEach(([k, , d]) => { this.set[k] = w[k] || d; }); } }
+widen(k, w) { this.own(); this.set = { ...this.set, [k]: Math.max(72, Math.min(520, Math.round(w))) }; }
+drag(k, e) {
+if (e.button) return; e.preventDefault(); this.own(); this.anim = false; this.closePick(true); const x0 = e.clientX, w0 = this.set[k], s = this.scale(), b = this.box.current; this.dragK = k;
+const mv = (v) => { this.widen(k, w0 + (v.clientX - x0) / s); const [c, w] = this.css(this.widths()); b.style.setProperty('--cols', c); b.style.setProperty('--w', w); };
+this.end = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', this.end); removeEventListener('pointercancel', this.end); this.end = null; this.dragK = null; this.up(); };
+addEventListener('pointermove', mv); addEventListener('pointerup', this.end); addEventListener('pointercancel', this.end); this.up();
+}
+fit(k) {
+const c = new OffscreenCanvas(1, 1).getContext('2d'), fam = getComputedStyle(this.box.current).fontFamily, put = (f) => { c.font = f + ' ' + fam; };
+put('500 13px'); let w = c.measureText(COLS.find((x) => x[0] === k)[1]).width + 42; put((k === 'party' || k === 'stage' ? '500 ' : '400 ') + (k === 'stage' ? '13px' : '14px'));
+const f = { date: (r) => r.day + r.year, party: (r) => r.party, ledger: (r) => r.ledger || NONE, stage: (r) => r.stage, paid: (r) => inr(r.paid), recv: (r) => inr(r.recv) }[k], add = { ledger: 46, stage: 41, recv: 37 }[k] || 27;
+const seen = new Set(this.v.map(f)); if (k === 'paid' || k === 'recv') { put('600 14px'); seen.add(inr(k === 'paid' ? this.sumP : this.sumR)); }
+for (const t of seen) w = Math.max(w, c.measureText(t).width + add); this.widen(k, Math.ceil(w)); this.glide(); this.up();
+}
+headKey(k, e) { if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.own(); this.widen(k, this.set[k] + (e.key === 'ArrowLeft' ? -16 : 16)); this.glide(); this.up(); } }
+resetCols = () => { this.hide = {}; this.set = null; this.glide(); this.up(); };
+dense(c) { if (!!this.compact === c) return; const keep = this.top / this.h; this.move(() => { this.compact = c; this.h = this.rowH(); }); this.top = Math.min(keep * this.h, Math.max(0, this.v.length * this.h - this.room())); }
+stopAll() { clearTimeout(this.gt); clearTimeout(this.pt); clearTimeout(this.at2); this.end && this.end(); }
+
+vals() {
+const w = this.widths(), [cols, wide] = this.css(w), [a, z] = this.span(), n = this.name, foc = this.foc && this.kb, cell = COLS.map(([k, , , c]) => 'c ' + c + (this.shows(k) ? '' : ' x')); this.from = a;
+const row = (r, i, y, h, gh) => { const on = !gh && this.ticks.has(r.id); return { id: r.id, dom: gh ? undefined : n + '-' + r.id, n: i + 2, gh: gh ? 'true' : undefined, on, y: y + 'px', h: h + 'px', c: 'r' + (on ? ' on' : '') + (gh ? ' gh' : '') + (foc && r.id === this.at ? ' cur' : '') + (!gh && i === this.v.length - 1 ? ' last' : ''), day: r.day, year: r.year, party: r.party, ledger: r.ledger || NONE, stage: r.stage, tag: TAG[r.stage], tagB: TAG[r.stage] + ' tb1', paid: inr(r.paid), recv: inr(r.recv), k0: cell[0], k1: cell[1], k2: cell[2], k3: cell[3], k4: cell[4] + (r.paid == null ? ' mt' : ''), k5: cell[5] + (r.recv == null ? ' mt' : ''), lc: 'led' + (r.ledger ? '' : ' no'), gl: r.ledger ? '' : 'led no', lab: 'Tick ' + r.party + ', ' + r.day + ', ' + inr(r.paid || r.recv), llab: 'Ledger for ' + r.party + ': ' + (r.ledger || NONE),
+tick: () => { this.want = 'box'; this.toggle(r.id, this.shift); this.shift = false; }, edit: () => this.openRow(r.id), click: (e) => { if (e.target.closest('.tk,button')) return; if (this.shift) { this.want = 'box'; this.toggle(r.id, true); this.shift = false; } else { this.at = r.id; this.up(); } } }; };
+const rows = this.v.slice(a, z).map((r, i) => row(r, a + i, (a + i) * this.h, this.h)).concat(this.ghosts.map((g) => row(g.r, 0, g.y, g.h, true)));
+const t = this.ticks.size; if (t) { const ids = [...this.ticks], bad = ids.filter((id) => !this.by.get(id).ledger).length; this.bar = { n: t.toLocaleString('en-IN') + ' ticked', a: ', ' + this.money(ids), need: bad ? bad.toLocaleString('en-IN') + (bad === 1 ? ' needs a ledger' : ' need a ledger') : '', post: bad && bad < t ? 'Post ' + (t - bad).toLocaleString('en-IN') : 'Post', no: bad === t }; }
+if (this.note) this.noteT = this.note.t;
+const p = this.pick, list = p ? this.found() : [], i = this.at ? this.idx.get(this.at) : null, all = !this.v.length, cf = Object.keys(this.cf).length, posted = this.gone.size > 0 && !this.q && !cf;
+return { ...this, cols, w: wide, rows, wide: !this.narrow, nar: this.narrow, boxClass: 'box' + (this.narrow ? ' nar' : '') + (this.anim ? ' anim' : '') + (this.pages ? ' pg' : ''), wrapClass: 'spec sp' + (this.narrow ? ' nar' : ''),
+bodyH: Math.max(this.v.length * this.h, this.room()) + 'px', rowCount: this.v.length + 2, active: this.foc && i != null && i >= a && i < z ? n + '-' + this.at : undefined, ring: `height: ${this.h - 5}px; transform: translateY(${(i || 0) * this.h}px); opacity: ${foc && i != null ? 1 : 0}`,
+heads: COLS.map(([k, name, , c], j) => { const s = this.sort && this.sort.k === k ? this.sort.d : 0; return { k, name, c: cell[j].replace('c ', 'c h '), b: 'sort' + (s ? ' on' : '') + (s === -1 ? ' dn' : ''), g: 'grip' + (this.dragK === k ? ' go' : ''), sort: s ? (s > 0 ? 'ascending' : 'descending') : 'none', go: () => this.sortBy(k), key: (e) => this.headKey(k, e), drag: (e) => this.drag(k, e), fit: () => this.fit(k) }; }),
+hdC: 'hd' + (this.finds && !this.narrow ? ' two2' : ''), stripC: 'strip' + (!this.narrow && this.boxW < 1080 ? ' low' : ''),
+finds: COLS.map(([k, name], j) => ({ k, c: cell[j].replace('c ', 'c f ') + (this.cf[k] ? ' has' : ''), v: this.cf[k] || '', lab: 'Search ' + name, clab: 'Clear ' + name, ph: { date: '30 Nov', party: 'Any party', ledger: 'Any ledger', stage: 'Any stage', paid: 'Amount', recv: 'Amount' }[k], type: (e) => this.only(k, e.target.value), key: (e) => this.findKey(k, e), clear: () => { this.only(k, ''); this.box.current.querySelector(`[data-f=${k}],[data-pf=${k}]`).focus(); } })),
+allOn: t > 0 && t === this.v.length, count: plural(this.v.length), paid: inr(this.sumP), recv: inr(this.sumR), f0: 'c cn ' + (this.shows('date') ? '' : 'dh ') + 'dt', f1: cell[1], f2: cell[2], f3: cell[3], f4: cell[4], f5: cell[5],
+hintC: 'lay hint' + (!this.narrow || (!t && !this.note) ? ' up' : ''), noteC: 'lay' + (this.narrow ? '' : ' act') + (!t && this.note ? ' up' : ''), barC: 'lay' + (this.narrow ? '' : ' act') + (t ? ' up' : ''), note: this.noteT || '', barN: this.bar.n || '', barA: this.bar.a || '', barNeed: this.bar.need, postL: this.bar.post || 'Post', noPost: !!this.bar.no,
+empty: all, emptyT: posted ? 'Every row is posted' : 'Nothing matches', emptyP: posted ? 'They are now in the Day Book.' : cf ? 'No row fits every search above.' : 'No party, ledger or amount has “' + this.q + '” in it.', emptyB: posted ? 'Undo' : cf ? 'Clear every search' : 'Clear search', emptyGo: posted ? this.undo : this.clearAll,
+denI: this.compact ? 1 : 0, comfOn: String(!this.compact), compOn: String(!!this.compact), comf: () => this.dense(false), comp: () => this.dense(true),
+colList: COLS.filter(([k]) => k !== 'party').map(([k, name]) => ({ name, on: this.shows(k), flip: () => { if (this.shows(k) && this.cf[k]) this.only(k, ''); this.hide = { ...this.hide, [k]: !this.hide[k] }; this.closePick(true); this.glide(); this.up(); } })),
+pk: p && { c: 'pop pk' + (p.bulk ? ' up' : '') + (p.out ? ' out' : ''), s: p.s, q: p.q, lab: p.bulk ? 'Ledger for the ticked rows' : 'Ledger for ' + this.by.get(p.ids[0]).party, ph: p.cur || 'Find a ledger', any: list.length > 0, nothing: !list.length, hl: `translateY(${p.hi * 36}px)`, act: list.length ? n + 'lg' + p.hi : undefined, list: list.map((l, j) => ({ name: l, dom: n + 'lg' + j, sel: l === p.cur, hold: (e) => e.preventDefault(), over: () => { if (p.hi !== j) { p.hi = j; this.up(); } }, pick: () => this.choose(l) })) } };
+}
+}
+
+const D = 1, C = -1, TB = [
+['Capital account', [['Capital, Shree Balaji', C, 46834750], ['Drawings', D, 18000000]]],
+['Loans', [['HDFC Cash Credit', C, 84500000], ['D R Joshi', C, 25000000]]],
+['Sundry creditors', [['Mahalaxmi Packaging', C, 31240000], ['Sunrise Hardware', C, 6485000], ['Cloudnine Transport', D, 735000]]],
+['Duties and taxes', [['GST Payable', C, 7632000], ['TDS Payable', C, 1248000]]],
+['Fixed assets', [['Plant and Machinery', D, 96000000], ['Furniture', D, 14500000]]],
+['Sundry debtors', [['Vertex Retail Pvt Ltd', D, 54275000], ['Kaveri Agencies', D, 31500000]]],
+['Cash and bank', [['HDFC Bank 4417', D, 48621550], ['Cash', D, 9500000]]],
+['Sales', [['Sales, GST 18%', C, 456000000]]],
+['Purchases', [['Purchases, GST 18%', D, 312500000]]],
+['Indirect expenses', [['Shop Rent', D, 50000000], ['Electricity Charges', D, 14913600], ['Interest on Cash Credit', D, 5783000], ['Printing and Stationery', D, 2611600]]]];
+const sumOf = (rows, s) => rows.reduce((t, r) => t + (r[1] === s ? r[2] : 0), 0);
+const EX = [['30 Nov 2026', 'S D Patil', 4500000, 0, 'NEFT 4417 S D PATIL SHOP RENT NOV', [['Shop Rent', 5000000, 0], ['TDS Payable', 0, 500000], ['HDFC Bank 4417', 0, 4500000]]],
+['29 Nov 2026', 'Vertex Retail Pvt Ltd', 0, 34275000, 'RTGS CR VERTEX RETAIL PVT LTD', [['HDFC Bank 4417', 34275000, 0], ['Vertex Retail Pvt Ltd', 0, 34275000]]],
+['29 Nov 2026', 'MSEDCL', 1864200, 0, 'BILLPAY MSEDCL 170012345678', [['Electricity Charges', 1864200, 0], ['HDFC Bank 4417', 0, 1864200]]],
+['28 Nov 2026', 'Cloudnine Transport', 735000, 0, 'UPI CLOUDNINE TRANSPORT', [['Freight Inward', 735000, 0], ['HDFC Bank 4417', 0, 735000]]],
+['27 Nov 2026', 'Kaveri Agencies', 0, 61500000, 'NEFT CR KAVERI AGENCIES', [['HDFC Bank 4417', 61500000, 0], ...[[2041, 48200], [2043, 31500], [2046, 62750], [2047, 18900], [2051, 54300], [2052, 27650], [2055, 73400], [2058, 41200], [2060, 36850], [2063, 58750], [2064, 22500], [2067, 49000], [2071, 55600], [2074, 34400]].map(([n, a]) => ['Kaveri Agencies, bill ' + n, 0, a * 100])]]];
+const STATES = ['Rows', 'Waiting', 'Empty', 'Failed'];
+const PAGED = bank('g', 596);
+
+class Component extends DCLogic {
+state = { dark: false, big: false, cols: 0, tb: { 1: true, 2: true }, ex: 0, xf: {}, tf: {}, tbs: {}, lf: {}, st: 0, page: 1, size: 25, jump: null };
+constructor(...a) {
+super(...a);
+this.n = 0; const up = () => this.setState({ n: ++this.n });
+this.m = new Grid(up, { name: 'm', data: bank('m', 40), finds: true });
+this.p = new Grid(up, { name: 'p', data: bank('p', 40), phone: true, narrow: true, h: 64, boxH: 440, boxW: 388 });
+this.g = new Grid(up, { name: 'g', data: PAGED.slice(0, 25), tickW: 0, pages: true, boxH: 302, boxW: 940, finds: true, outside: (cf) => this.sift(cf) });
+this.pgRows = PAGED;
+for (const k of ['colBtn', 'colPop', 'pgBody', 'jumpRef']) this[k] = { current: null };
+}
+grids() { return [this.m, this.p, this.g]; }
+componentDidMount() { this.ro = new ResizeObserver(() => this.grids().forEach((g) => g.size())); this.grids().forEach((g) => { g.box.current && this.ro.observe(g.box.current); g.size(); }); }
+componentDidUpdate() { this.grids().forEach((g) => g.after()); if (this.focusNext) { const r = this[this.focusNext].current; this.focusNext = null; if (r) { r.focus(); r.select && r.select(); } } }
+componentWillUnmount() { this.ro && this.ro.disconnect(); this.grids().forEach((g) => g.stopAll()); clearTimeout(this.ct); clearTimeout(this.lt); }
+rows(big) { if (big === this.state.big) return; this.m.stop(); this.m.q = ''; this.m.cf = {}; this.m.load(bank('m', big ? 5000 : 40)); if (this.m.box.current) this.m.box.current.scrollTop = 0; this.setState({ big }); }
+cols(on, back) { clearTimeout(this.ct); if (on) { this.focusNext = 'colPop'; this.setState({ cols: 1 }); } else if (this.state.cols === 1) { if (back) this.focusNext = 'colBtn'; this.setState({ cols: 2 }); this.ct = setTimeout(() => this.setState({ cols: 0 }), 140); } }
+turn(page, size) {
+size = size || this.state.size; const last = Math.max(1, Math.ceil(this.pgRows.length / size)); page = Math.max(1, Math.min(last, page)); if (page === this.state.page && size === this.state.size) { this.setState({ jump: null }); return; }
+this.g.load(this.pgRows.slice((page - 1) * size, page * size)); if (this.g.box.current) this.g.box.current.scrollTop = 0; this.setState({ page, size, jump: null });
+const b = this.pgBody.current; if (b && !calm()) { b.getAnimations().forEach((x) => x.cancel()); b.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' }); }
+}
+sift(cf) { const by = Object.entries(cf).map(([k, v]) => colTest(k, v)).filter(Boolean); this.pgRows = by.length ? PAGED.filter((r) => by.every((f) => f(r))) : PAGED; this.g.load(this.pgRows.slice(0, this.state.size)); if (this.g.box.current) this.g.box.current.scrollTop = 0; this.setState({ page: 1, jump: null }); }
+show(i) { clearTimeout(this.lt); if (i !== 1) { this.setState({ st: i }); return; } this.setState({ st: 1 }); this.lt = setTimeout(() => this.setState({ st: 0 }), 1800); }
+again = () => { clearTimeout(this.lt); this.lt = setTimeout(() => { this.setState({ st: 1 }); this.lt = setTimeout(() => this.setState({ st: 0 }), 1300); }, 150); };
+exFits(xf) { const by = Object.entries(xf).map(([k, v]) => [k, colTest(k, v)]).filter((x) => x[1]); return EX.map(([date, party, paid, recv, from, lines]) => { const r = { t: new Date(date), day: date.slice(0, -5), year: date.slice(-5), paid: paid || null, recv: recv || null, party: [party, from, ...lines.map((l) => l[0])].join(' ') }; return by.every((x) => x[1](r)); }); }
+/* a row found only by what is inside it opens, so the reason can be seen */
+exFind(k, v) { this.setState((s) => { const xf = { ...s.xf, [k]: v }, fit = this.exFits(xf), t = colTest('party', xf.party || ''), i = fit.findIndex(Boolean), in1 = k === 'party' && t && i >= 0 && !fit.some((f, j) => f && t({ party: EX[j][1] })); const ex = in1 && !fit[s.ex] ? i : s.ex, deep = in1 && fit[ex] && EX[ex][5].length > 5; return { xf, ex, lf: deep ? { i: ex, a: v, auto: true } : s.lf.auto ? {} : s.lf }; }); }
+hop(e, sel) { const l = [...e.currentTarget.querySelectorAll(sel)].filter((x) => x.offsetWidth), i = l.indexOf(e.target); if (i < 0) return; const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1 }[e.key]; if (to === undefined) return e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : undefined; e.preventDefault(); l[Math.max(0, Math.min(l.length - 1, to))].focus(); }
+renderVals() {
+const s = this.state, on = (i, f) => ({ ...f, i });
+const all = this.pgRows.length, last = Math.max(1, Math.ceil(all / s.size)), pg = s.page, near = last <= 7 ? Array.from({ length: last }, (_, i) => i + 1) : pg <= 4 ? [1, 2, 3, 4, 5, 0, last] : pg >= last - 3 ? [1, 0, last - 4, last - 3, last - 2, last - 1, last] : [1, 0, pg - 1, pg, pg + 1, 0, last];
+const xs = this.exFits(s.xf), tq = [colTest('party', s.tf.name || ''), colTest('paid', s.tf.dr || ''), colTest('recv', s.tf.cr || '')], tOn = tq.some(Boolean);
+const tfit = TB.map(([g, rows]) => rows.map((r) => (!tq[0] || tq[0]({ party: g }) || tq[0]({ party: r[0] })) && (!tq[1] || tq[1]({ paid: r[1] === D ? r[2] : null })) && (!tq[2] || tq[2]({ recv: r[1] === C ? r[2] : null })))), isOpen = (i) => (tOn ? s.tbs[i] !== false : !!s.tb[i]);
+const cls = (v, n) => 'c f' + (n ? ' n num' : '') + (v ? ' has' : ''), find = (o, sel, set) => ({ [o + 'Type']: (e) => set(e.target.dataset[o], e.target.value), [o + 'Clear']: (e) => { const i = e.currentTarget.parentNode.querySelector('input'); set(i.dataset[o], ''); i.focus(); }, [o + 'Key']: (e) => { const i = e.target; if (e.key === 'Escape' && i.value) { e.preventDefault(); set(i.dataset[o], ''); } else if (sel && (e.key === 'ArrowDown' || e.key === 'Enter')) { const b = [...i.closest('.t').querySelectorAll(sel)].find((x) => x.offsetWidth); if (b) { e.preventDefault(); b.focus(); } } } });
+const allOpen = TB.every((_, i) => isOpen(i)), dr = TB.reduce((t, g) => t + sumOf(g[1], D), 0), cr = TB.reduce((t, g) => t + sumOf(g[1], C), 0), some = (n) => (n ? inr(n) : ''), open = (i) => this.setState((q) => (tOn ? { tbs: { ...q.tbs, [i]: !isOpen(i) } } : { tb: { ...q.tb, [i]: !q.tb[i] } })), money = 'c n num';
+return { root: 'k' + (s.dark ? ' dark' : ''), themeLabel: s.dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !s.dark })),
+ctrl: /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl', m: this.m.vals(), p: this.p.vals(), g: this.g.vals(), mainH: this.m.narrow ? '520px' : '594px',
+bigI: s.big ? 1 : 0, smallOn: String(!s.big), bigOn: String(s.big), small: () => this.rows(false), big: () => this.rows(true),
+colBtn: this.colBtn, colPop: this.colPop, colsOpen: String(s.cols === 1), colsShown: s.cols > 0, colsClass: 'pop cols' + (s.cols === 2 ? ' out' : ''), colToggle: () => this.cols(s.cols !== 1), colBlur: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this.cols(false); }, colKey: (e) => { if (e.key === 'Escape' && s.cols === 1) { e.preventDefault(); this.cols(false, true); } },
+...find('tf', '[data-g]', (k, v) => this.setState((q) => ({ tf: { ...q.tf, [k]: v }, tbs: {} }))), tf: { name: '', dr: '', cr: '', ...s.tf }, tfc: { name: cls(s.tf.name), dr: cls(s.tf.dr, 1), cr: cls(s.tf.cr, 1) }, tbNone: !tfit.flat().some(Boolean), tbTotL: tOn ? 'Total of all ledgers' : 'Total', tfAll: (e) => { const i = e.currentTarget.closest('.tb').querySelector('input'); this.setState({ tf: {}, tbs: {} }); i.focus(); },
+...find('lf', '', (k, v) => this.setState((q) => ({ lf: { ...(q.lf.i === q.ex ? q.lf : {}), auto: false, i: q.ex, [k]: v } }))), lf: { a: '', dr: '', cr: '', ...(s.lf.i === s.ex ? s.lf : {}) }, lfc: ((l) => ({ a: cls(l.a), dr: cls(l.dr, 1), cr: cls(l.cr, 1) }))(s.lf.i === s.ex ? s.lf : {}),
+tb: TB.map(([name, rows], i) => ({ i, s: tfit[i].some(Boolean) ? '' : 'display: none', name, n: rows.length === 1 ? '1 ledger' : rows.length + ' ledgers', open: String(isOpen(i)), c: 'tr fold' + (isOpen(i) ? ' op' : ''), fc: 'fo' + (isOpen(i) ? ' op' : ''), dr: some(sumOf(rows, D)), cr: some(sumOf(rows, C)), lab: name + (sumOf(rows, D) ? ', debit ' + inr(sumOf(rows, D)) : '') + (sumOf(rows, C) ? ', credit ' + inr(sumOf(rows, C)) : ''), flip: () => open(i), rows: rows.map((r, j) => ({ s: tfit[i][j] ? '' : 'display: none', name: r[0], dr: r[1] === D ? inr(r[2]) : '', cr: r[1] === C ? inr(r[2]) : '' })) })),
+tbDr: inr(dr), tbCr: inr(cr), tbTag: dr === cr ? 'tag g' : 'tag r', tbWord: dr === cr ? 'Balanced' : 'Does not balance', tbAllL: allOpen ? 'Fold all' : 'Open all', tbAll: () => this.setState(tOn ? { tbs: Object.fromEntries(TB.map((_, i) => [i, !allOpen])) } : { tb: allOpen ? {} : Object.fromEntries(TB.map((_, i) => [i, true])) }),
+tbKey: (e) => { const d = this.hop(e, '[data-g]'); if (!d) return; e.preventDefault(); const i = e.target.dataset.g; if (isOpen(i) !== d > 0) open(+i); },
+ex: EX.map(([date, party, paid, recv, from, lines], i) => { const o = s.ex === i, t = lines.reduce((n, l) => [n[0] + l[1], n[1] + l[2]], [0, 0]); return { i, s: xs[i] ? '' : 'display: none', date, party, paid: some(paid), recv: some(recv), pc: money + (paid ? '' : ' e0'), rc: money + (recv ? '' : ' e0'), from: 'Bank’s words: ' + from, open: String(o), dom: 'entry' + i, lab: 'Entry for ' + party, c: 'tr row' + (o ? ' op' : ''), fc: 'fo' + (o ? ' op' : ''), flip: () => this.setState({ ex: o ? -1 : i }), long: lines.length > 5, lc: 'el' + (lines.length > 5 ? ' long' : ''), ...(() => { const lf = lines.length > 5 && s.lf.i === i ? s.lf : {}, on = lf.a || lf.dr || lf.cr, by = [colTest('party', lf.a || ''), colTest('paid', lf.dr || ''), colTest('recv', lf.cr || '')].filter(Boolean), fit = lines.map(([a, d, c]) => by.every((f) => f({ party: a, paid: d || null, recv: c || null }))); return { none: !fit.some(Boolean), totL: on ? 'Total of all ' + lines.length + ' lines' : 'Total', td: some(t[0]), tc: some(t[1]), lines: lines.map(([a, d, c], j) => ({ a, dr: some(d), cr: some(c), c: 'e num', s: fit[j] ? '' : 'display: none' })) }; })() }; }),
+xf: { date: '', party: '', paid: '', recv: '', ...s.xf }, xNone: !xs.some(Boolean), xfc: Object.fromEntries(['date', 'party', 'paid', 'recv'].map((k) => [k, 'c f' + (k === 'paid' || k === 'recv' ? ' n num' : '') + (s.xf[k] ? ' has' : '')])),
+xfType: (e) => this.exFind(e.target.dataset.xf, e.target.value), xfClear: (e) => { const i = e.currentTarget.parentNode.querySelector('input'); this.exFind(i.dataset.xf, ''); i.focus(); }, xfAll: (e) => { const i = e.currentTarget.closest('.ex').querySelector('[data-xf=party]'); this.setState({ xf: {} }); i.focus(); },
+xfKey: (e) => { const i = e.target; if (e.key === 'Escape' && i.value) { e.preventDefault(); this.exFind(i.dataset.xf, ''); } else if (e.key === 'ArrowDown' || e.key === 'Enter') { const b = [...i.closest('.ex').querySelectorAll('[data-x]')].find((x) => x.offsetWidth); if (b) { e.preventDefault(); b.focus(); } } },
+exKey: (e) => { const d = this.hop(e, '[data-x]'); if (!d) return; e.preventDefault(); const i = +e.target.dataset.x; this.setState({ ex: d > 0 ? i : s.ex === i ? -1 : s.ex }); },
+stI: s.st, stTabs: STATES.map((name, i) => ({ name, on: String(s.st === i), go: () => this.show(i) })), stRows: s.st === 0, stLoad: s.st === 1, stEmpty: s.st === 2, stFail: s.st === 3, stBusy: String(s.st === 1), stGo: this.again, stSay: s.st === 1 ? 'Loading' : '',
+skel: [[70, 62, 74], [46, 54, 66], [64, 48, 70], [54, 66, 60], [74, 52, 66], [50, 60, 72], [62, 50, 66], [48, 64, 70], [72, 56, 62], [56, 48, 72], [66, 60, 64]].map(([a, b, d]) => ({ a: a + '%', b: b + '%', d: d + 'px' })), stList: [0, 3, 4, 5, 13, 14, 19, 21, 22, 28, 29].map((i) => { const r = this.first || (this.first = bank('s', 40)); return { date: r[i].day + r[i].year, party: r[i].party, ledger: r[i].ledger, paid: inr(r[i].paid) }; }),
+pgBody: this.pgBody, pgLab: 'Bank rows, page ' + pg + ' of ' + last, pgCount: all, pgRange: all ? ((pg - 1) * s.size + 1) + ' to ' + Math.min(all, pg * s.size) + ' of ' + all : 'No rows', szI: [25, 50, 100].indexOf(s.size), sizes: [25, 50, 100].map((z) => ({ name: z, on: String(s.size === z), go: () => this.turn(Math.floor((pg - 1) * s.size / z) + 1, z) })),
+prev: () => this.turn(pg - 1), next: () => this.turn(pg + 1), prevC: 'pn' + (pg === 1 ? ' off' : ''), nextC: 'pn' + (pg === last ? ' off' : ''), prevOff: String(pg === 1), nextOff: String(pg === last),
+pgKey: (e) => { if (e.target.tagName === 'INPUT') return; const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); this.turn(pg + d); } },
+thumb: `transform: translateX(${near.indexOf(pg) * 100 * 38 / 36}%)`, slots: near.map((n) => { const cur = n === pg, typing = cur && s.jump != null; return { name: n, num: !!n && !typing, dots: !n, typing, cur: cur ? 'page' : undefined, c: 'pn' + (cur ? ' on' : ''), lab: cur ? 'Page ' + n + ' of ' + last + '. Press to type a page' : 'Page ' + n, go: () => { if (cur) { this.focusNext = 'jumpRef'; this.setState({ jump: String(n) }); } else this.turn(n); } }; }),
+jump: s.jump || '', jumpRef: this.jumpRef, jumpLab: 'Go to page, 1 to ' + last, jumpType: (e) => this.setState({ jump: e.target.value.replace(/\D/g, '').slice(0, 4) }), jumpStop: () => this.setState({ jump: null }), jumpKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); s.jump ? this.turn(+s.jump) : this.setState({ jump: null }); } else if (e.key === 'Escape') { e.preventDefault(); this.setState({ jump: null }); } } };
+}
+}
+</script>
+</body>
+</html>

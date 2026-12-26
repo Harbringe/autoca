@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fields</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.cards{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:16px}.c7{grid-column:span 7}.c10{grid-column:span 10}.c12{grid-column:span 12}.c14{grid-column:span 14}.c24{grid-column:span 24}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}.two.wide{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.two.tight{gap:10px 14px}
+.f{min-width:0}.top{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.top label{font-weight:500}.req{font-size:13px;color:var(--mute)}
+.note{display:grid;margin-top:5px;font-size:13px;line-height:19px;min-height:19px;min-width:0}.note>span{grid-area:1/1;transition:opacity .14s,transform .14s,visibility 0s .14s}
+.help{color:var(--mute)}.err{color:var(--red-tx);display:flex;gap:6px;opacity:0;visibility:hidden;transform:translateY(-3px)}.err svg{margin-top:2px}
+.note.bad .help{opacity:0;visibility:hidden}.note.bad .err{opacity:1;visibility:visible;transform:none;transition:opacity .18s var(--out),transform .18s var(--out),visibility 0s}
+.inp[aria-invalid=true]{border-color:var(--red)}.inp[aria-invalid=true]:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}
+.inp:disabled{opacity:.5;cursor:not-allowed;background:var(--field);border-color:var(--rule)}.inp.ro,.inp.ro:hover{background:var(--field);border-color:transparent}.inp.ro:focus{border-color:var(--blue)}
+.amt{display:flex;gap:8px}.amt .inp{flex:1;min-width:0}.inp.r{text-align:right;font-variant-numeric:tabular-nums}
+.inp.w0{animation:w0 .22s var(--out)}.inp.w1{animation:w1 .22s var(--out)}@keyframes w0{from{color:transparent}}@keyframes w1{from{color:transparent}}
+.seg{position:relative;display:grid;grid-template-columns:1fr 1fr;flex:none;width:176px;height:40px;padding:3px;border-radius:10px;background:var(--grey-bg)}
+.seg i{position:absolute;top:3px;left:3px;width:calc((100% - 6px)/2);height:34px;border-radius:7px;background:var(--card);box-shadow:var(--s2);transition:transform .2s var(--io),opacity .16s}.k.dark .seg i{background:var(--rule)}
+.seg button{position:relative;border:0;background:none;border-radius:7px;padding:0;font-size:13px;color:var(--mute);white-space:nowrap;transition:color .16s}.seg button:hover,.seg [aria-checked=true]{color:var(--ink)}.seg [aria-checked=true]{font-weight:500}.seg small{font-size:13px;font-weight:400;color:var(--mute)}
+.seg.p1 i{transform:translateX(100%)}.seg.p2 i{transform:translateX(200%)}.seg.p3 i{transform:translateX(300%)}.seg.none i{opacity:0}
+.seg.q{grid-template-columns:repeat(4,1fr);width:100%;max-width:520px;margin-bottom:18px}.seg.q i{width:calc((100% - 6px)/4)}
+.anc{position:relative}.wi{position:relative}.wi .inp{padding-right:42px}.ib{position:absolute;top:4px;right:4px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:7px;background:none;color:var(--mute);transition:background .16s,color .16s}.ib:hover,.ib[aria-expanded=true]{background:var(--hover);color:var(--ink)}.ib:disabled{opacity:.4;pointer-events:none}
+.cal{position:absolute;z-index:30;top:72px;width:290px;padding:12px;opacity:0;visibility:hidden;transform:translateY(-4px) scale(.97);transition:opacity .14s,transform .14s,visibility 0s .14s}.cal:focus{outline:0}.cal.L{left:0;transform-origin:80% 0}.cal.R{right:0;transform-origin:calc(100% - 20px) 0}
+.cal.up{top:auto;bottom:calc(100% - 20px);transform:translateY(4px) scale(.97);transform-origin:80% 100%}.cal.on{opacity:1;visibility:visible;transform:none;transition:opacity .22s var(--out),transform .22s var(--out),visibility 0s}
+.calh{display:flex;align-items:center;gap:2px;height:32px;margin-bottom:6px}.calh>span{flex:1;padding-left:9px;font-weight:600}.nav{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;transition:background .16s,opacity .16s}.nav:hover{background:var(--hover)}.nav.x{opacity:.35;cursor:default;background:none}
+.wk,.wkr{display:grid;grid-template-columns:repeat(7,38px)}.wk{font-size:13px;line-height:26px;color:var(--mute);text-align:center}
+.mask{overflow:hidden;width:266px;height:216px}.strip{display:flex;transition:transform .24s var(--io)}.mon{flex:0 0 266px;visibility:hidden;transition:visibility 0s .24s}.mon.on{visibility:visible;transition:none}
+.dc{height:36px;display:grid;place-items:center}.dc.in{background:var(--sel)}.dc.a{background:linear-gradient(90deg,transparent 50%,var(--sel) 50%)}.dc.z{background:linear-gradient(270deg,transparent 50%,var(--sel) 50%)}.dc.in.e0{border-radius:8px 0 0 8px}.dc.in.e6{border-radius:0 8px 8px 0}
+.d{position:relative;width:34px;height:34px;border:0;border-radius:8px;background:none;padding:0;font-variant-numeric:tabular-nums;transition:background .12s,color .12s}.d:hover{background:var(--hover)}.in .d:hover{background:color-mix(in srgb,var(--blue) 16%,transparent)}.d.s,.d.s:hover{background:var(--btn);color:var(--onb);font-weight:500}.d.t::after{content:"";position:absolute;left:15px;bottom:4px;width:4px;height:4px;border-radius:50%;background:var(--blue)}.d.s.t::after{background:currentColor}.d:disabled{color:var(--soft);opacity:.6;pointer-events:none;text-decoration:line-through}.d.b{visibility:hidden}.d:focus-visible{outline-offset:1px}.mask .d:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
+.calf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 0 0 9px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.dt{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px 26px}.how{border-collapse:collapse;font-size:13px;line-height:19px;width:100%}.how caption{text-align:left;color:var(--mute);padding-bottom:6px}.how th,.how td{padding:5px 0;border-top:1px solid var(--line);font-weight:400;text-align:left}.how th{width:44%}.how td{color:var(--mute)}
+.inp.code{letter-spacing:.03em;font-variant-numeric:tabular-nums}.parts{display:grid;grid-template-columns:1fr 2.4fr 1.4fr;gap:6px;margin:12px 0 16px;font-size:13px;color:var(--mute)}.bar{display:block;height:3px;border-radius:2px;background:var(--rule);overflow:hidden;margin-bottom:4px}.bar i{display:block;height:100%;background:var(--ink);transform-origin:0 0;transition:transform .16s var(--out),background .16s}.wr{color:var(--red-tx)}.wr .bar i{background:var(--red)}
+.inp.fill{animation:fill .28s var(--out)}.inp.fill.n2{animation-delay:.06s;animation-fill-mode:backwards}@keyframes fill{from{color:transparent;background:var(--sel)}}
+.grow{display:grid}.grow::after,.grow textarea{grid-area:1/1;padding:9px 12px;line-height:20px;min-height:80px;max-height:180px;height:auto;overflow-wrap:anywhere}.grow::after{content:attr(data-v) " ";white-space:pre-wrap;visibility:hidden;box-sizing:border-box;border:1px solid;overflow:hidden}.grow textarea{resize:none;display:block}
+.nl{display:flex;gap:12px}.nl .note{flex:1}.count{margin-top:5px;font-size:13px;line-height:19px;color:var(--mute);opacity:0;transition:opacity .16s;font-variant-numeric:tabular-nums;white-space:nowrap}.count.on{opacity:1}
+.file{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--field)}.file>div{flex:1;min-width:0}.fi{color:var(--mute);display:grid}.sub{font-size:13px;color:var(--mute)}.file .tag{transition:background .2s,color .2s}
+.pwr{display:flex;gap:8px}.pwr .wi{flex:1;min-width:0}.pwb{min-width:104px}.eye{display:grid}.eye path:last-child{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .16s var(--io)}.eye.on path:last-child{stroke-dashoffset:0}
+.ring{width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}.btn[aria-disabled=true]{cursor:default}
+.fm{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:40px}.fm>.rules{margin:0;padding:0 0 0 32px;border-top:0;border-left:1px solid var(--line);align-content:center;gap:12px}
+.slot{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:40px;padding:8px 12px;border-radius:10px;margin-bottom:16px;background:var(--field);color:var(--mute);transition:background .2s,color .2s}.slot.no{background:var(--red-bg);color:var(--red-tx)}.slot.ok{background:var(--green-bg);color:var(--green)}.lk{border:0;background:none;padding:2px;border-radius:4px;color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;animation:popIn .18s var(--out)}
+.g1,.g2{display:grid;gap:10px 18px;margin-bottom:10px}.g1{grid-template-columns:240px minmax(0,1fr)}.g2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.acts{display:flex;gap:8px;margin-top:12px}.save{min-width:124px}
+@media (max-width:1180px){.c7,.c10,.c12,.c14{grid-column:span 24}.fm{grid-template-columns:minmax(0,1fr);gap:0}.fm>.rules{margin-top:18px;padding:14px 0 0;border-left:0;border-top:1px solid var(--line);gap:6px}}
+@media (max-width:560px){.board{padding:24px 16px 32px}.rg .cal.R{top:172px}.two:not(.tight),.dt,.g1,.g2{grid-template-columns:minmax(0,1fr)}.spec{padding:20px 18px}.seg.q{grid-template-columns:1fr 1fr;height:76px}.seg.q i{width:calc((100% - 6px)/2);height:35px}.seg.q.p2 i{transform:translateY(100%)}.seg.q.p3 i{transform:translate(100%,100%)}.seg:not(.q){width:160px}}
+@media (prefers-reduced-motion:reduce){.k .note>span,.k .cal,.k .mon{transition:none!important}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Fields</h1><p>Type it the quick way. The field tidies it up, and says so in plain words when something is wrong.</p></div><button class="btn sec" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="cards">
+<section class="spec c12"><h2>Text field</h2><p class="what">For names, numbers and short words. The label always stays in view.</p>
+<div class="two"><div class="f"><div class="top"><label for="party">Party name</label><span class="req" aria-hidden="true">Required</span></div><input type="text" class="inp" id="party" value="{{ party.val }}" onInput="{{ party.onInput }}" onBlur="{{ party.onBlur }}" onFocus="{{ party.onFocus }}" onKeyDown="{{ party.onKeyDown }}" aria-invalid="{{ party.bad }}" aria-describedby="{{ party.by }}" aria-required="true" autocomplete="off" spellcheck="false"><div class="{{ party.nc }}"><span class="help" id="party-h">{{ party.help }}</span><span class="err" id="party-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ party.err }}</span></span></div></div><div class="f"><div class="top"><label for="email">Email for reports</label></div><input type="text" class="inp" id="email" value="{{ email.val }}" onInput="{{ email.onInput }}" onBlur="{{ email.onBlur }}" onFocus="{{ email.onFocus }}" onKeyDown="{{ email.onKeyDown }}" aria-invalid="{{ email.bad }}" aria-describedby="{{ email.by }}" autocomplete="off" spellcheck="false"><div class="{{ email.nc }}"><span class="help" id="email-h">{{ email.help }}</span><span class="err" id="email-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ email.err }}</span></span></div></div><div class="f"><div class="top"><label for="bank">Bank ledger</label></div><input type="text" class="inp" id="bank" value="{{ bank.val }}" onInput="{{ bank.onInput }}" onBlur="{{ bank.onBlur }}" onFocus="{{ bank.onFocus }}" onKeyDown="{{ bank.onKeyDown }}" aria-invalid="{{ bank.bad }}" aria-describedby="{{ bank.by }}" autocomplete="off" spellcheck="false" disabled="{{ yes }}"><div class="{{ bank.nc }}"><span class="help" id="bank-h">{{ bank.help }}</span><span class="err" id="bank-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ bank.err }}</span></span></div></div><div class="f"><div class="top"><label for="vno">Voucher number</label></div><input type="text" class="inp ro" id="vno" value="{{ vno.val }}" onInput="{{ vno.onInput }}" onBlur="{{ vno.onBlur }}" onFocus="{{ vno.onFocus }}" onKeyDown="{{ vno.onKeyDown }}" aria-invalid="{{ vno.bad }}" aria-describedby="{{ vno.by }}" autocomplete="off" spellcheck="false" readOnly="{{ yes }}"><div class="{{ vno.nc }}"><span class="help" id="vno-h">{{ vno.help }}</span><span class="err" id="vno-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ vno.err }}</span></span></div></div></div>
+<ul class="rules"><li><b>Mistakes</b> Show on leaving the field, never while you are still typing.</li><li><b>Fixed</b> The message goes the moment the words are right, over 140 ms.</li><li><b>Off</b> Faded, skipped by Tab, and the line below says why.</li><li><b>Read only</b> Grey with no border. You can still select and copy it.</li><li><b>No jumping</b> The line below is always there, so a message moves nothing.</li></ul></section>
+<section class="spec c12"><h2>Amount field</h2><p class="what">For rupees. Works as a small calculator too, so nobody reaches for another one.</p>
+<div class="two wide"><div class="f"><div class="top"><label for="amt">Amount</label><span class="req" aria-hidden="true">Required</span></div><div class="amt"><div class="{{ amt.segCls }}" role="radiogroup" aria-label="Paid or received" onKeyDown="{{ amt.segKey }}"><i aria-hidden="true"></i><sc-for list="{{ amt.sides }}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{ s.on }}" tabindex="{{ s.tab }}" onClick="{{ s.pick }}">{{ s.name }} <small>{{ s.dc }}</small></button></sc-for></div><input type="text" inputmode="text" class="{{ amt.cls }}" id="amt" value="{{ amt.val }}" onInput="{{ amt.onInput }}" onBlur="{{ amt.onBlur }}" onFocus="{{ amt.onFocus }}" onKeyDown="{{ amt.onKeyDown }}" aria-invalid="{{ amt.bad }}" aria-describedby="{{ amt.by }}" aria-required="true" autocomplete="off" spellcheck="false" placeholder="0.00"></div><div class="{{ amt.nc }}"><span class="help" id="amt-h">{{ amt.help }}</span><span class="err" id="amt-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ amt.err }}</span></span></div></div><div class="f"><div class="top"><label for="bill">Bill total</label></div><input type="text" inputmode="text" class="{{ bill.cls }}" id="bill" value="{{ bill.val }}" onInput="{{ bill.onInput }}" onBlur="{{ bill.onBlur }}" onFocus="{{ bill.onFocus }}" onKeyDown="{{ bill.onKeyDown }}" aria-invalid="{{ bill.bad }}" aria-describedby="{{ bill.by }}" autocomplete="off" spellcheck="false" placeholder="0.00"><div class="{{ bill.nc }}"><span class="help" id="bill-h">{{ bill.help }}</span><span class="err" id="bill-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ bill.err }}</span></span></div></div><div class="f"><div class="top"><label for="share">Share of rent</label></div><input type="text" inputmode="text" class="{{ share.cls }}" id="share" value="{{ share.val }}" onInput="{{ share.onInput }}" onBlur="{{ share.onBlur }}" onFocus="{{ share.onFocus }}" onKeyDown="{{ share.onKeyDown }}" aria-invalid="{{ share.bad }}" aria-describedby="{{ share.by }}" autocomplete="off" spellcheck="false" placeholder="0.00"><div class="{{ share.nc }}"><span class="help" id="share-h">{{ share.help }}</span><span class="err" id="share-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ share.err }}</span></span></div></div><div class="f"><div class="top"><label for="open">Opening balance</label></div><input type="text" inputmode="text" class="{{ open.cls }}" id="open" value="{{ open.val }}" onInput="{{ open.onInput }}" onBlur="{{ open.onBlur }}" onFocus="{{ open.onFocus }}" onKeyDown="{{ open.onKeyDown }}" aria-invalid="{{ open.bad }}" aria-describedby="{{ open.by }}" autocomplete="off" spellcheck="false" placeholder="0.00" disabled="{{ yes }}"><div class="{{ open.nc }}"><span class="help" id="open-h">{{ open.help }}</span><span class="err" id="open-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ open.err }}</span></span></div></div></div>
+<ul class="rules"><li><b>Commas</b> Go in as you type, and the caret stays beside the digit you were on.</li><li><b>Sums</b> Use + − * / and %. Enter or leaving the field works it out, and 1200+18% gives 1,416.00.</li><li><b>Side</b> Click it, use the arrow keys, or type D or C in the amount. The switch glides over in 200 ms.</li><li><b>Pasting</b> ₹1,84,500.00 Cr is cleaned up and sets the side.</li><li><b>Escape</b> Puts back the amount you started from.</li></ul></section>
+<section class="spec c10"><h2>Date field</h2><p class="what">For one date. Typing is quickest, the calendar is there when you need to look.</p>
+<div class="dt"><div><div class="f anc" onBlur="{{ cd.away }}"><div class="top"><label for="day">Voucher date</label><span class="req" aria-hidden="true">Required</span></div><div class="wi"><input type="text" class="inp" id="day" value="{{ day.val }}" onInput="{{ day.onInput }}" onBlur="{{ day.onBlur }}" onFocus="{{ day.onFocus }}" onKeyDown="{{ day.onKeyDown }}" aria-invalid="{{ day.bad }}" aria-describedby="{{ day.by }}" aria-required="true" autocomplete="off" spellcheck="false" placeholder="3/11 or today"><button type="button" class="ib" aria-label="Open calendar" aria-haspopup="dialog" aria-expanded="{{ day.open }}" onClick="{{ day.toggle }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1"></path><path d="M4 10.500h16"></path><path d="M8 3.500V7"></path><path d="M16 3.500V7"></path></svg></button></div><div class="{{ day.nc }}"><span class="help" id="day-h">{{ day.help }}</span><span class="err" id="day-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ day.err }}</span></span></div><div class="{{ cd.cls }}" role="dialog" aria-label="{{ cd.aria }}" tabindex="-1" ref="{{ cd.ref }}" onKeyDown="{{ cd.key }}"><sc-if value="{{ cd.live }}" hint-placeholder-val="{{ false }}">
+<div class="calh"><span aria-live="polite">{{ cd.title }}</span><button type="button" class="{{ cd.prevCls }}" aria-label="Month before" aria-disabled="{{ cd.atStart }}" onClick="{{ cd.prev }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg></button><button type="button" class="{{ cd.nextCls }}" aria-label="Next month" aria-disabled="{{ cd.atEnd }}" onClick="{{ cd.next }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg></button></div>
+<div class="wk" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+<div class="mask"><div class="strip" style="transform: {{ cd.shift }}"><sc-for list="{{ cd.months }}" as="m" hint-placeholder-count="1"><div class="{{ m.cls }}" role="grid" aria-label="{{ m.name }}"><sc-for list="{{ m.weeks }}" as="w" hint-placeholder-count="5"><div class="wkr" role="row"><sc-for list="{{ w.days }}" as="d" hint-placeholder-count="7"><div class="{{ d.cell }}" role="gridcell" aria-selected="{{ d.sel }}"><button type="button" class="{{ d.cls }}" tabindex="{{ d.tab }}" data-d="{{ d.id }}" disabled="{{ d.off }}" aria-label="{{ d.label }}" onClick="{{ d.pick }}" onMouseEnter="{{ d.hover }}">{{ d.n }}</button></div></sc-for></div></sc-for></div></sc-for></div></div>
+<div class="calf"><span>{{ cd.msg }}</span><button type="button" class="btn ghost sm" onClick="{{ cd.today }}">Today</button></div>
+</sc-if></div></div></div><table class="how"><caption>What you can type</caption><tbody><sc-for list="{{ how }}" as="h" hint-placeholder-count="4"><tr><th scope="row">{{ h.a }}</th><td>{{ h.b }}</td></tr></sc-for></tbody></table></div>
+<ul class="rules"><li><b>Year</b> Left out, it comes from the financial year. February is 2027, November is 2026.</li><li><b>Open</b> The calendar button or the down arrow. 220 ms to open, 140 to close. It opens upward if there is no room below.</li><li><b>Keys</b> Arrows move by day, Page Up and Page Down by month, Home and End by week. Enter picks, Escape goes back.</li><li><b>Months</b> Slide in from the side they sit on, over 240 ms, and you can keep pressing.</li><li><b>Outside the year</b> Days before 1 Apr 2026 and after 31 Mar 2027 are off.</li></ul></section>
+<section class="spec c14"><h2>Date range</h2><p class="what">For the period of a report or a statement. Most days one of the four choices is enough.</p>
+<div class="{{ quick.cls }}" role="radiogroup" aria-label="Quick choices" onKeyDown="{{ quick.key }}"><i aria-hidden="true"></i><sc-for list="{{ quick.list }}" as="q" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{ q.on }}" tabindex="{{ q.tab }}" onClick="{{ q.pick }}">{{ q.name }}</button></sc-for></div>
+<div class="anc rg" onBlur="{{ cr.away }}"><div class="two"><div class="f"><div class="top"><label for="ra">From</label></div><div class="wi"><input type="text" class="inp" id="ra" value="{{ ra.val }}" onInput="{{ ra.onInput }}" onBlur="{{ ra.onBlur }}" onFocus="{{ ra.onFocus }}" onKeyDown="{{ ra.onKeyDown }}" aria-invalid="{{ ra.bad }}" aria-describedby="{{ ra.by }}" autocomplete="off" spellcheck="false" placeholder="3/11 or today"><button type="button" class="ib" aria-label="Open calendar" aria-haspopup="dialog" aria-expanded="{{ ra.open }}" onClick="{{ ra.toggle }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1"></path><path d="M4 10.500h16"></path><path d="M8 3.500V7"></path><path d="M16 3.500V7"></path></svg></button></div><div class="{{ ra.nc }}"><span class="help" id="ra-h">{{ ra.help }}</span><span class="err" id="ra-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ ra.err }}</span></span></div></div><div class="f"><div class="top"><label for="rb">To</label></div><div class="wi"><input type="text" class="inp" id="rb" value="{{ rb.val }}" onInput="{{ rb.onInput }}" onBlur="{{ rb.onBlur }}" onFocus="{{ rb.onFocus }}" onKeyDown="{{ rb.onKeyDown }}" aria-invalid="{{ rb.bad }}" aria-describedby="{{ rb.by }}" autocomplete="off" spellcheck="false" placeholder="3/11 or today"><button type="button" class="ib" aria-label="Open calendar" aria-haspopup="dialog" aria-expanded="{{ rb.open }}" onClick="{{ rb.toggle }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1"></path><path d="M4 10.500h16"></path><path d="M8 3.500V7"></path><path d="M16 3.500V7"></path></svg></button></div><div class="{{ rb.nc }}"><span class="help" id="rb-h">{{ rb.help }}</span><span class="err" id="rb-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ rb.err }}</span></span></div></div></div><div class="{{ cr.cls }}" role="dialog" aria-label="{{ cr.aria }}" tabindex="-1" ref="{{ cr.ref }}" onKeyDown="{{ cr.key }}"><sc-if value="{{ cr.live }}" hint-placeholder-val="{{ false }}">
+<div class="calh"><span aria-live="polite">{{ cr.title }}</span><button type="button" class="{{ cr.prevCls }}" aria-label="Month before" aria-disabled="{{ cr.atStart }}" onClick="{{ cr.prev }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg></button><button type="button" class="{{ cr.nextCls }}" aria-label="Next month" aria-disabled="{{ cr.atEnd }}" onClick="{{ cr.next }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg></button></div>
+<div class="wk" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+<div class="mask"><div class="strip" style="transform: {{ cr.shift }}"><sc-for list="{{ cr.months }}" as="m" hint-placeholder-count="1"><div class="{{ m.cls }}" role="grid" aria-label="{{ m.name }}"><sc-for list="{{ m.weeks }}" as="w" hint-placeholder-count="5"><div class="wkr" role="row"><sc-for list="{{ w.days }}" as="d" hint-placeholder-count="7"><div class="{{ d.cell }}" role="gridcell" aria-selected="{{ d.sel }}"><button type="button" class="{{ d.cls }}" tabindex="{{ d.tab }}" data-d="{{ d.id }}" disabled="{{ d.off }}" aria-label="{{ d.label }}" onClick="{{ d.pick }}" onMouseEnter="{{ d.hover }}">{{ d.n }}</button></div></sc-for></div></sc-for></div></sc-for></div></div>
+<div class="calf"><span>{{ cr.msg }}</span><button type="button" class="btn ghost sm" onClick="{{ cr.today }}">Today</button></div>
+</sc-if></div></div>
+<ul class="rules"><li><b>Quick choices</b> Fill both dates at once. The year is the financial year, 1 Apr to 31 Mar.</li><li><b>Typing</b> If your own dates match a choice, the marker glides to it in 200 ms. If they match none, it fades away.</li><li><b>Keys</b> Left and right arrows move along the choices. In a date, the down arrow opens the calendar.</li><li><b>Calendar</b> Pick the first day, then the last. Days between fill in as you move.</li><li><b>Backwards</b> Two days picked in the wrong order are swapped. Typed that way, the field tells you.</li></ul></section>
+<section class="spec c10"><h2>GSTIN and PAN</h2><p class="what">Checked in full. Add a 2 at the end to see it fill in.</p>
+<div class="f"><div class="top"><label for="gst">GSTIN</label></div><input type="text" class="inp code" id="gst" value="{{ gst.val }}" onInput="{{ gst.onInput }}" onBlur="{{ gst.onBlur }}" onFocus="{{ gst.onFocus }}" onKeyDown="{{ gst.onKeyDown }}" aria-invalid="{{ gst.bad }}" aria-describedby="{{ gst.by }}" autocomplete="off" spellcheck="false" onCopy="{{ gst.onCopy }}"><div class="{{ gst.nc }}"><span class="help" id="gst-h">{{ gst.help }}</span><span class="err" id="gst-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ gst.err }}</span></span></div></div>
+<div class="parts" aria-hidden="true"><sc-for list="{{ parts }}" as="p" hint-placeholder-count="3"><div class="{{ p.cls }}"><span class="bar"><i style="transform: {{ p.fill }}"></i></span>{{ p.name }}</div></sc-for></div>
+<div class="two tight"><div class="f"><div class="top"><label for="st">State</label></div><input type="text" id="st" class="{{ st.cls }}" value="{{ st.val }}" readOnly="{{ yes }}" aria-describedby="st-h"><div class="note"><span class="help" id="st-h">{{ st.help }}</span></div></div><div class="f"><div class="top"><label for="pan">PAN</label></div><input type="text" class="{{ pan.cls }}" id="pan" value="{{ pan.val }}" onInput="{{ pan.onInput }}" onBlur="{{ pan.onBlur }}" onFocus="{{ pan.onFocus }}" onKeyDown="{{ pan.onKeyDown }}" aria-invalid="{{ pan.bad }}" aria-describedby="{{ pan.by }}" autocomplete="off" spellcheck="false" readOnly="{{ pan.lock }}" onCopy="{{ pan.onCopy }}"><div class="{{ pan.nc }}"><span class="help" id="pan-h">{{ pan.help }}</span><span class="err" id="pan-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ pan.err }}</span></span></div></div></div>
+<ul class="rules"><li><b>Typing</b> Capitals and spaces go in by themselves. Copying leaves the spaces out.</li><li><b>Check</b> State code, PAN shape, then the last character against the rest.</li><li><b>Filling in</b> State and PAN fade in over 280 ms. They clear if the GSTIN stops being right.</li><li><b>Wrong</b> The bar under the part to look at turns red, and the message names it.</li></ul></section>
+<section class="spec c7"><h2>Text area</h2><p class="what">For notes that need more than one line.</p>
+<div class="f"><div class="top"><label for="memo">Note on this entry</label></div><div class="grow" data-v="{{ memo.val }}"><textarea class="inp" id="memo" rows="1" value="{{ memo.val }}" onInput="{{ memo.onInput }}" onBlur="{{ memo.onBlur }}" aria-invalid="{{ memo.bad }}" aria-describedby="memo-h memo-e memo-c"></textarea></div><div class="nl"><div class="{{ memo.nc }}"><span class="help" id="memo-h">{{ memo.help }}</span><span class="err" id="memo-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ memo.err }}</span></span></div><span class="{{ memo.countCls }}" id="memo-c" aria-live="polite">{{ memo.count }}</span></div></div>
+<ul class="rules"><li><b>Growing</b> Starts at three lines and grows a line at a time to eight, then scrolls.</li><li><b>Count</b> Fades in when 40 characters are left, out of 200.</li><li><b>Too long</b> Nothing is cut off. You see how many to remove.</li><li><b>Enter</b> Adds a line here. It does not move to the next field.</li></ul></section>
+<section class="spec c7"><h2>Password field</h2><p class="what">For locked statements. Try balaji4417.</p>
+<div class="file"><span class="fi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.500h7l4 4V20.500H7z"></path><path d="M14 3.500V8h4"></path></svg></span><div><div>HDFC 4417 Nov 2026.pdf</div><div class="sub">{{ pw.size }}</div></div><span class="{{ pw.tagCls }}">{{ pw.tag }}</span></div>
+<form onSubmit="{{ pw.submit }}" noValidate="{{ yes }}"><div class="f"><div class="top"><label for="pw">Statement password</label></div><div class="pwr"><div class="wi"><input type="{{ pw.type }}" class="inp" ref="{{ pw.ref }}" id="pw" value="{{ pw.val }}" onInput="{{ pw.onInput }}" onBlur="{{ pw.onBlur }}" onFocus="{{ pw.onFocus }}" onKeyDown="{{ pw.onCaps }}" onKeyUp="{{ pw.onCaps }}" onMouseDown="{{ pw.onCaps }}" aria-invalid="{{ pw.bad }}" aria-describedby="{{ pw.by }}" autocomplete="off" autocapitalize="off" spellcheck="false" disabled="{{ pw.off }}"><button type="button" class="ib" aria-label="Show password" aria-pressed="{{ pw.shown }}" disabled="{{ pw.off }}" onMouseDown="{{ hold }}" onClick="{{ pw.flip }}"><span class="{{ pw.eyeCls }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"></path><path d="M12 9.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600"></path><path d="M4.500 4.500l15 15"></path></svg></span></button></div><button type="submit" class="btn sec pwb" aria-disabled="{{ pw.busy }}" onClick="{{ pw.press }}"><sc-if value="{{ pw.busy }}" hint-placeholder-val="{{ false }}"><span class="ring" aria-hidden="true"></span></sc-if>{{ pw.btn }}</button></div><div class="{{ pw.nc }}"><span class="help" id="pw-h">{{ pw.help }}</span><span class="err" id="pw-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ pw.err }}</span></span></div></div></form>
+<ul class="rules"><li><b>Show</b> The line across the eye draws in 160 ms. The caret stays where it was.</li><li><b>Wrong password</b> Your words stay and are selected, so you can type over them.</li><li><b>Opened</b> The password is cleared from the field at once.</li><li><b>Caps Lock</b> The line below follows the key as you press it.</li></ul></section>
+<section class="spec c24"><div class="fm"><div><h2>Short form</h2><p class="what">The fields working together, the way an entry screen uses them.</p>
+<form ref="{{ form.ref }}" onSubmit="{{ form.submit }}" onKeyDown="{{ form.key }}" noValidate="{{ yes }}" aria-label="New bank entry">
+<div class="{{ form.slot }}" role="status"><span>{{ form.msg }}</span><sc-for list="{{ form.fix }}" as="x" hint-placeholder-count="0"><button type="button" class="lk" onClick="{{ x.go }}">{{ x.name }}</button></sc-for></div>
+<div class="g1"><div class="f anc" onBlur="{{ cf.away }}"><div class="top"><label for="fd">Date</label><span class="req" aria-hidden="true">Required</span></div><div class="wi"><input type="text" class="inp" id="fd" value="{{ fd.val }}" onInput="{{ fd.onInput }}" onBlur="{{ fd.onBlur }}" onFocus="{{ fd.onFocus }}" onKeyDown="{{ fd.onKeyDown }}" aria-invalid="{{ fd.bad }}" aria-describedby="{{ fd.by }}" aria-required="true" autocomplete="off" spellcheck="false" placeholder="3/11 or today"><button type="button" class="ib" aria-label="Open calendar" aria-haspopup="dialog" aria-expanded="{{ fd.open }}" onClick="{{ fd.toggle }}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1"></path><path d="M4 10.500h16"></path><path d="M8 3.500V7"></path><path d="M16 3.500V7"></path></svg></button></div><div class="{{ fd.nc }}"><span class="help" id="fd-h">{{ fd.help }}</span><span class="err" id="fd-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ fd.err }}</span></span></div><div class="{{ cf.cls }}" role="dialog" aria-label="{{ cf.aria }}" tabindex="-1" ref="{{ cf.ref }}" onKeyDown="{{ cf.key }}"><sc-if value="{{ cf.live }}" hint-placeholder-val="{{ false }}">
+<div class="calh"><span aria-live="polite">{{ cf.title }}</span><button type="button" class="{{ cf.prevCls }}" aria-label="Month before" aria-disabled="{{ cf.atStart }}" onClick="{{ cf.prev }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"></path></svg></button><button type="button" class="{{ cf.nextCls }}" aria-label="Next month" aria-disabled="{{ cf.atEnd }}" onClick="{{ cf.next }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg></button></div>
+<div class="wk" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+<div class="mask"><div class="strip" style="transform: {{ cf.shift }}"><sc-for list="{{ cf.months }}" as="m" hint-placeholder-count="1"><div class="{{ m.cls }}" role="grid" aria-label="{{ m.name }}"><sc-for list="{{ m.weeks }}" as="w" hint-placeholder-count="5"><div class="wkr" role="row"><sc-for list="{{ w.days }}" as="d" hint-placeholder-count="7"><div class="{{ d.cell }}" role="gridcell" aria-selected="{{ d.sel }}"><button type="button" class="{{ d.cls }}" tabindex="{{ d.tab }}" data-d="{{ d.id }}" disabled="{{ d.off }}" aria-label="{{ d.label }}" onClick="{{ d.pick }}" onMouseEnter="{{ d.hover }}">{{ d.n }}</button></div></sc-for></div></sc-for></div></sc-for></div></div>
+<div class="calf"><span>{{ cf.msg }}</span><button type="button" class="btn ghost sm" onClick="{{ cf.today }}">Today</button></div>
+</sc-if></div></div><div class="f"><div class="top"><label for="fp">Party</label><span class="req" aria-hidden="true">Required</span></div><input type="text" class="inp" id="fp" value="{{ fp.val }}" onInput="{{ fp.onInput }}" onBlur="{{ fp.onBlur }}" onFocus="{{ fp.onFocus }}" onKeyDown="{{ fp.onKeyDown }}" aria-invalid="{{ fp.bad }}" aria-describedby="{{ fp.by }}" aria-required="true" autocomplete="off" spellcheck="false"><div class="{{ fp.nc }}"><span class="help" id="fp-h">{{ fp.help }}</span><span class="err" id="fp-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ fp.err }}</span></span></div></div></div>
+<div class="g2"><div class="f"><div class="top"><label for="fa">Amount</label><span class="req" aria-hidden="true">Required</span></div><div class="amt"><div class="{{ fa.segCls }}" role="radiogroup" aria-label="Paid or received" onKeyDown="{{ fa.segKey }}"><i aria-hidden="true"></i><sc-for list="{{ fa.sides }}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{ s.on }}" tabindex="{{ s.tab }}" onClick="{{ s.pick }}">{{ s.name }} <small>{{ s.dc }}</small></button></sc-for></div><input type="text" inputmode="text" class="{{ fa.cls }}" id="fa" value="{{ fa.val }}" onInput="{{ fa.onInput }}" onBlur="{{ fa.onBlur }}" onFocus="{{ fa.onFocus }}" onKeyDown="{{ fa.onKeyDown }}" aria-invalid="{{ fa.bad }}" aria-describedby="{{ fa.by }}" aria-required="true" autocomplete="off" spellcheck="false" placeholder="0.00"></div><div class="{{ fa.nc }}"><span class="help" id="fa-h">{{ fa.help }}</span><span class="err" id="fa-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ fa.err }}</span></span></div></div><div class="f"><div class="top"><label for="fg">Party GSTIN</label></div><input type="text" class="inp code" id="fg" value="{{ fg.val }}" onInput="{{ fg.onInput }}" onBlur="{{ fg.onBlur }}" onFocus="{{ fg.onFocus }}" onKeyDown="{{ fg.onKeyDown }}" aria-invalid="{{ fg.bad }}" aria-describedby="{{ fg.by }}" autocomplete="off" spellcheck="false" onCopy="{{ fg.onCopy }}"><div class="{{ fg.nc }}"><span class="help" id="fg-h">{{ fg.help }}</span><span class="err" id="fg-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ fg.err }}</span></span></div></div></div>
+<div class="f"><div class="top"><label for="fn">Narration</label></div><input type="text" class="inp" id="fn" value="{{ fn.val }}" onInput="{{ fn.onInput }}" onBlur="{{ fn.onBlur }}" onFocus="{{ fn.onFocus }}" onKeyDown="{{ fn.onKeyDown }}" aria-invalid="{{ fn.bad }}" aria-describedby="{{ fn.by }}" autocomplete="off" spellcheck="false"><div class="{{ fn.nc }}"><span class="help" id="fn-h">{{ fn.help }}</span><span class="err" id="fn-e" aria-live="polite"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"></path><path d="M12 7.500v5.500"></path><path d="M12 16.200v.1"></path></svg><span>{{ fn.err }}</span></span></div></div>
+<div class="acts"><button type="submit" class="{{ form.saveCls }}" aria-disabled="{{ form.busy }}"><sc-if value="{{ form.busy }}" hint-placeholder-val="{{ false }}"><span class="ring" aria-hidden="true"></span></sc-if>{{ form.save }}</button><button type="button" class="btn ghost" onClick="{{ form.clear }}">Clear</button></div>
+</form></div>
+<ul class="rules"><li><b>Enter</b> Finishes the field and moves to the next, with its words selected. On the last field it saves.</li><li><b>Mistakes</b> Never trap you. The field is marked and you move on.</li><li><b>Saving with mistakes</b> The line at the top lists them and the caret goes to the first one. Press a name to go to that field.</li><li><b>Fixing</b> Each name leaves the list as soon as its field is right.</li><li><b>Skipped</b> Enter passes over buttons, the side switch and fields that are off. Tab still reaches the buttons and the switch.</li><li><b>Saved</b> The form clears, the date stays, and the caret is on the date for the next entry.</li></ul></div></section>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2077}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+// Dates are whole day numbers in UTC, so no time zone can move them.
+const DAY = 864e5, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ymd = (y, m, d) => Date.UTC(y, m - 1, d) / DAY;
+const parts = (n) => { const t = new Date(n * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), w: t.getUTCDay() }; };
+const monthDays = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const TODAY = ymd(2026, 12, 1), FY0 = ymd(2026, 4, 1), FY1 = ymd(2027, 3, 31);
+const showDate = (n) => { const p = parts(n); return p.d + ' ' + MON[p.m - 1] + ' ' + p.y; };
+const clampDay = (n) => Math.min(FY1, Math.max(FY0, n));
+const monthIndex = (n) => { const p = parts(n); return (p.y - 2026) * 12 + p.m - 4; };
+// Reads what was typed. Gives { n } or { err }.
+function readDate(text) {
+const s = text.trim().toLowerCase(), help = 'Type it like 3/11 or 3 Nov 2026.';
+if (!s) return { err: 'Enter a date.' };
+if (s === 'today' || s === 't') return { n: TODAY };
+if (s === 'yesterday' || s === 'y') return { n: TODAY - 1 };
+let d, m, y, k;
+if ((k = s.match(/^(\d{1,2})$/))) { d = +k[1]; m = 12; }
+else if ((k = s.match(/^(\d{2})(\d{2})(\d{2}|\d{4})?$/)) || (k = s.match(/^(\d{1,2})[\/\-. ]+(\d{1,2})(?:[\/\-. ]+(\d{2}|\d{4}))?$/))) { d = +k[1]; m = +k[2]; y = k[3]; }
+else if ((k = s.match(/^(\d{1,2})[\/\-. ]*([a-z]{3,9})[\/\-., ]*(\d{2}|\d{4})?$/))) { d = +k[1]; m = FULL.findIndex((f) => f.toLowerCase().startsWith(k[2])) + 1; y = k[3]; }
+else return { err: help };
+if (m < 1 || m > 12) return { err: help };
+y = y ? (y.length === 2 ? 2000 + +y : +y) : m >= 4 ? 2026 : 2027;
+if (d < 1 || d > monthDays(y, m)) return { err: d < 1 ? help : FULL[m - 1] + ' ' + y + ' has ' + monthDays(y, m) + ' days.' };
+const n = ymd(y, m, d);
+if (n < FY0 || n > FY1) return { err: showDate(n) + ' is outside FY 2026-27.' };
+return { n };
+}
+// Indian grouping: last three digits, then pairs.
+const group = (i) => (i.length > 3 ? i.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + i.slice(-3) : i);
+const money = (v) => { const [a, b] = v.toFixed(2).split('.'); return group(a) + '.' + b; };
+const groupTyped = (s) => s.replace(/(\d+)(\.\d*)?/g, (_, a, b) => group(a.slice(0, 12)) + (b ? b.slice(0, 7) : ''));
+const cleanAmount = (s) => s.replace(/^\s*(?:\u20b9|rs\.?|inr)\s*/i, '').replace(/[x\u00d7]/gi, '*').replace(/\u00f7/g, '/').replace(/[\u2212\u2013]/g, '-').replace(/[^\d.+\-*\/%]/g, '');
+const isSum = (s) => /[+\-*\/%]/.test(s);
+// Small sums, no eval. "+18%" is 18% of the total so far; after * or / it is simply 0.18.
+function readAmount(text) {
+const s = text.replace(/[,\s]/g, '');
+if (!s) return { err: 'Enter an amount.' };
+const t = s.match(/\d+\.?\d*|\.\d+|[+\-*\/%]/g) || [];
+let i = 0, zero = false;
+const broken = { err: 'This sum is not finished.' };
+if (t.join('') !== s || /\.\d*\./.test(s)) return { err: 'Check the decimal point.' };
+const num = () => { const v = t[i]; if (v === undefined || !/\d/.test(v)) return null; i++; if (t[i] === '%') { i++; return { v: +v / 100, p: true }; } return { v: +v, p: false }; };
+const term = () => { let a = num(); if (!a) return null; while (t[i] === '*' || t[i] === '/') { const op = t[i++], b = num(); if (!b) return null; if (op === '/' && !b.v) zero = true; a = { v: op === '*' ? a.v * b.v : a.v / b.v, p: false }; } return a; };
+const first = term(); if (!first) return broken;
+let v = first.v;
+while (t[i] === '+' || t[i] === '-') { const op = t[i++], b = term(); if (!b) return broken; const x = b.p ? v * b.v : b.v; v = op === '+' ? v + x : v - x; }
+if (i < t.length) return broken;
+if (zero) return { err: 'A sum cannot divide by zero.' };
+v = Math.round(parseFloat((v * 100).toPrecision(15))) / 100;
+if (v < 0) return { err: 'This comes to less than zero.' };
+if (v >= 1e12) return { err: 'This amount is too large.' };
+return { v };
+}
+const AN = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const STATES = { '01': 'Jammu and Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra, Nagar Haveli, Daman and Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman and Nicobar', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other territory' };
+// Weights 1,2,1,2 over the first fourteen. Each product gives its quotient plus remainder by 36.
+function gstinCheck(s) { let sum = 0; for (let i = 0; i < 14; i++) { const p = AN.indexOf(s[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + (p % 36); } return AN[(36 - (sum % 36)) % 36]; }
+const alnum = (s, n) => s.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, n);
+const gstShow = (s) => [s.slice(0, 2), s.slice(2, 12), s.slice(12)].filter(Boolean).join(' ');
+const panShow = (s) => [s.slice(0, 5), s.slice(5, 9), s.slice(9)].filter(Boolean).join(' ');
+const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
+function readGstin(text) {
+const s = alnum(text, 15);
+if (s.length >= 2 && !STATES[s.slice(0, 2)]) return { err: 'The first two digits are not a state code.', at: 0 };
+if (s.length >= 12 && !PAN.test(s.slice(2, 12))) return { err: 'The PAN part should look like AAAAA0000A.', at: 1 };
+if (s.length < 15) return { err: s.length + ' of 15 characters typed.', at: s.length < 2 ? 0 : s.length < 12 ? 1 : 2 };
+if (s[12] === '0') return { err: 'The 13th character cannot be 0.', at: 2 };
+if (s[13] !== 'Z') return { err: 'The 14th character should be Z.', at: 2 };
+if (s[14] !== gstinCheck(s)) return { err: 'One character is mistyped, the last does not fit.', at: 2 };
+return { state: STATES[s.slice(0, 2)], pan: s.slice(2, 12) };
+}
+const QUICK = [['This month', ymd(2026, 12, 1), ymd(2026, 12, 31)], ['Last month', ymd(2026, 11, 1), ymd(2026, 11, 30)], ['This quarter', ymd(2026, 10, 1), ymd(2026, 12, 31)], ['This year', FY0, FY1]];
+const LIMIT = 200;
+
+class Component extends DCLogic {
+state = {
+dark: false,
+v: { party: 'Mahalaxmi Packaging', email: 'accounts@shreebalaji', bank: 'HDFC Bank 4417', vno: 'PAY/0118', amt: '1,84,500.00', bill: '1,200+18%', share: '500/0', open: '42,180.00', day: '30 Nov 2026', ra: '1 Nov 2026', rb: '30 Nov 2026', gst: '27 AAAAA0000A 1Z', pan: '', memo: 'Advance for cartons. Balance to be paid once the bill comes.', pw: '', fd: '1 Dec 2026', fp: '', fa: '', fg: '', fn: '' },
+bad: { email: true, share: true },
+side: { amt: 0, fa: 0 }, from: {}, flash: {},
+cal: { cd: null, cr: null, cf: null },
+pwShown: false, pwState: 'idle', pwWrong: false, caps: false,
+tried: false, saving: 'idle', saved: ''
+};
+last = {}; timers = {}; start = {};
+pops = { cd: { current: null }, cr: { current: null }, cf: { current: null } };
+formRef = { current: null }; pwRef = { current: null };
+componentWillUnmount() { Object.values(this.timers).forEach(clearTimeout); }
+componentDidUpdate() {
+if (this.wantCaret) { const { el, a, z } = this.wantCaret; this.wantCaret = null; el.setSelectionRange(a, z); requestAnimationFrame(() => el.isConnected && el.setSelectionRange(a, z)); }
+if (this.wantDay) { const w = this.wantDay; this.wantDay = null; const el = this.pops[w.c].current && this.pops[w.c].current.querySelector('[data-d="' + w.n + '"]'); if (el) el.focus({ preventScroll: true }); }
+if (this.wantId) { const el = this.byId(this.wantId); this.wantId = null; if (el) { el.focus(); el.select && el.select(); } }
+}
+byId = (id) => (this.formRef.current ? this.formRef.current.ownerDocument.getElementById(id) : null);
+
+// What each field must satisfy. Empty text means it is right.
+problem(k, v = this.state.v) {
+const s = (v[k] || '').trim();
+switch (k) {
+case 'party': return s ? '' : 'Enter the party name.';
+case 'fp': return s ? '' : 'Enter who it was paid to or came from.';
+case 'email': return !s || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(s) ? '' : 'This needs an ending, such as .com or .in.';
+case 'amt': case 'fa': { const r = readAmount(s); return r.err || (r.v ? '' : 'Enter an amount above zero.'); }
+case 'bill': case 'share': return s ? readAmount(s).err || '' : '';
+case 'day': case 'fd': case 'ra': return readDate(s).err || '';
+case 'rb': { const b = readDate(s), a = readDate(v.ra); return b.err || (!a.err && b.n < a.n ? 'This is before the first day.' : ''); }
+case 'gst': case 'fg': return s ? readGstin(s).err || '' : '';
+case 'pan': return !s || PAN.test(alnum(s, 10)) ? '' : 'A PAN looks like AAAAA0000A.';
+case 'memo': return s.length > LIMIT ? 'Remove ' + (s.length - LIMIT) + (s.length - LIMIT === 1 ? ' character.' : ' characters.') : '';
+default: return '';
+}
+}
+// The tidy form of what was typed.
+tidy(k, text) {
+if (['amt', 'bill', 'share', 'fa'].includes(k)) { const r = readAmount(text); return r.err ? text : money(r.v); }
+if (['day', 'fd', 'ra', 'rb'].includes(k)) { const r = readDate(text); return r.err ? text : showDate(r.n); }
+return k === 'memo' ? text : text.trim();
+}
+set = (k, text, more) => this.setState((s) => {
+const v = { ...s.v, [k]: text }, bad = { ...s.bad };
+for (const x of k === 'ra' ? ['ra', 'rb'] : [k]) if (bad[x] && !this.problem(x, v)) bad[x] = false;
+return { v, bad, from: { ...s.from, [k]: '' }, saved: k[0] === 'f' ? '' : s.saved, ...(more ? more(s) : null) };
+});
+finish = (k) => this.setState((s) => {
+const text = s.v[k], t = this.tidy(k, text), v = { ...s.v, [k]: t }, bad = { ...s.bad, [k]: !!this.problem(k, v) };
+if (k === 'ra' && v.rb) bad.rb = !!this.problem('rb', v);
+const sum = t !== text && isSum(text) && ['amt', 'bill', 'share', 'fa'].includes(k);
+return { v, bad, from: sum ? { ...s.from, [k]: text } : s.from, flash: sum ? { ...s.flash, [k]: (s.flash[k] || 0) + 1 } : s.flash };
+});
+// Rewrites the field with its separators and keeps the caret beside the same character.
+retype = (el, clean, show, sep) => {
+const left = clean(el.value.slice(0, el.selectionStart)).length, out = show(clean(el.value));
+let at = 0, seen = 0;
+while (at < out.length && seen < left) { if (!sep.test(out[at])) seen++; at++; }
+if (out !== el.value) el.value = out;
+if (el.ownerDocument.activeElement === el) el.setSelectionRange(at, at);
+return out;
+};
+// Backspace beside a separator removes the character behind it.
+hop = (e, sep) => {
+const el = e.target, a = el.selectionStart;
+if (a !== el.selectionEnd || e.ctrlKey || e.metaKey) return;
+if (e.key === 'Backspace' && a && sep.test(el.value[a - 1])) el.setSelectionRange(a - 1, a - 1);
+if (e.key === 'Delete' && el.value[a] && sep.test(el.value[a])) el.setSelectionRange(a + 1, a + 1);
+};
+base(k, help) {
+const { v, bad } = this.state, err = bad[k] ? this.problem(k) : '';
+if (err) this.last[k] = err;
+return { val: v[k], bad: !!err, err: this.last[k] || '', help, nc: 'note' + (err ? ' bad' : ''), by: k + (err ? '-e' : '-h'), onInput: (e) => this.set(k, e.target.value), onBlur: () => this.finish(k), onFocus: () => { this.start[k] = this.state.v[k]; }, onKeyDown: undefined };
+}
+amount(k, help) {
+const { v, side, from, flash } = this.state, b = this.base(k), comma = /,/, r = readAmount(v[k]);
+const setSide = (i) => this.setState((s) => ({ side: { ...s.side, [k]: i } }));
+const names = [['Paid', 'Dr'], ['Received', 'Cr']];
+return { ...b,
+help: v[k] && isSum(v[k]) && !r.err ? 'Comes to ' + money(r.v) + '. Press Enter.' : from[k] ? 'Worked out from ' + from[k] : help,
+cls: 'inp r' + (flash[k] ? ' w' + (flash[k] % 2) : ''),
+onInput: (e) => {
+const raw = e.target.value, letter = (raw.replace(/^\s*(â‚¹|rs\.?|inr)/i, '').match(/[cd]/i) || [''])[0].toLowerCase();
+if (letter && side[k] !== undefined) setSide(letter === 'c' ? 1 : 0);
+this.set(k, this.retype(e.target, cleanAmount, groupTyped, comma));
+},
+onKeyDown: (e) => {
+this.hop(e, comma);
+if (e.key === 'Enter') this.finish(k);
+if (e.key === 'Escape' && this.start[k] !== v[k]) { e.stopPropagation(); this.set(k, this.start[k]); }
+},
+segCls: 'seg p' + (side[k] || 0), segKey: (e) => this.segKey(e, 2, side[k], setSide),
+sides: names.map(([name, dc], i) => ({ name, dc, on: side[k] === i, tab: side[k] === i ? 0 : -1, pick: () => setSide(i) })) };
+}
+segKey(e, n, at, pick) {
+const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+if (!step) return;
+e.preventDefault();
+const i = (Math.max(at, 0) + step + n) % n; pick(i);
+e.currentTarget.querySelectorAll('[role=radio]')[i].focus();
+}
+code(k, n, show, help) {
+const b = this.base(k, help), gap = / /;
+return { ...b, onInput: (e) => this.set(k, this.retype(e.target, (s) => alnum(s, n), show, gap)), onKeyDown: (e) => this.hop(e, gap),
+onCopy: (e) => { const el = e.target; e.preventDefault(); e.clipboardData.setData('text/plain', el.value.slice(el.selectionStart, el.selectionEnd).replace(/ /g, '')); } };
+}
+
+// Calendar. One state per calendar: { on, n (day under the keys), k (field it fills), first (first day of a range) }.
+openCal(c, k) {
+clearTimeout(this.timers[c]);
+const r = readDate(this.state.v[k]), n = r.err ? TODAY : r.n;
+this.wantDay = { c, n };
+const f = this.byId(k), up = f.closest('.board').getBoundingClientRect().bottom - f.getBoundingClientRect().bottom < 380;
+this.setState((s) => ({ cal: { ...s.cal, [c]: { on: true, up, n, k, opener: k, first: null, hov: null } } }));
+}
+closeCal(c, back) {
+const now = this.state.cal[c]; if (!now || !now.on) return;
+if (back) this.wantId = now.opener;
+this.setState((s) => ({ cal: { ...s.cal, [c]: { ...s.cal[c], on: false } } }));
+clearTimeout(this.timers[c]);
+this.timers[c] = setTimeout(() => this.setState((s) => ({ cal: { ...s.cal, [c]: null } })), 160);
+}
+moveCal(c, n, focus) {
+n = clampDay(n);
+if (focus) this.wantDay = { c, n };
+this.setState((s) => ({ cal: { ...s.cal, [c]: { ...s.cal[c], n, hov: null } } }));
+}
+byMonth(n, step) {
+const p = parts(n), i = p.y * 12 + p.m - 1 + step, y = Math.floor(i / 12), m = (i % 12) + 1;
+return ymd(y, m, Math.min(p.d, monthDays(y, m)));
+}
+pickDay(c, n) {
+const q = this.state.cal[c]; if (!q || !q.on) return;
+if (c !== 'cr') { this.set(q.k, showDate(n)); this.closeCal(c, true); return; }
+if (q.k === 'ra') {
+this.set('ra', showDate(n));
+this.wantDay = { c, n };
+this.setState((s) => ({ cal: { ...s.cal, cr: { ...s.cal.cr, k: 'rb', first: n, n, hov: null } } }));
+return;
+}
+const a = q.first !== null ? { n: q.first } : readDate(this.state.v.ra);
+if (!a.err && n < a.n) { this.set('ra', showDate(n)); this.set('rb', showDate(a.n)); } else this.set('rb', showDate(n));
+this.closeCal(c, true);
+}
+calendar(c, side) {
+const q = this.state.cal[c], v = this.state.v, ref = this.pops[c];
+const away = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this.closeCal(c, false); };
+const cls = 'cal pop ' + (c === 'cr' ? (q && q.opener === 'rb' ? 'R' : 'L') : side) + (q && q.up ? ' up' : '') + (q && q.on ? ' on' : '');
+if (!q) return { cls, ref, away, live: false, aria: 'Calendar', key: undefined };
+const cur = monthIndex(q.n), range = c === 'cr';
+let a = null, z = null;
+if (range) {
+const ra = readDate(v.ra), rb = readDate(v.rb);
+if (q.first !== null) { const h = q.hov === null ? q.n : q.hov; a = Math.min(q.first, h); z = Math.max(q.first, h); }
+else if (!ra.err) { a = ra.n; z = rb.err || rb.n < ra.n ? ra.n : rb.n; }
+} else { const r = readDate(v[q.k]); if (!r.err) a = z = r.n; }
+const months = Array.from({ length: 12 }, (_, i) => {
+const y = 2026 + Math.floor((i + 3) / 12), m = ((i + 3) % 12) + 1, d1 = ymd(y, m, 1), len = monthDays(y, m), lead = (parts(d1).w + 6) % 7, weeks = [];
+for (let r = 0; r < Math.ceil((lead + len) / 7); r++) weeks.push({ days: Array.from({ length: 7 }, (_, col) => {
+const n = d1 - lead + r * 7 + col, inMonth = n >= d1 && n < d1 + len, out = n < FY0 || n > FY1, p = parts(n);
+const end = inMonth && (n === a || n === z), mid = inMonth && a !== null && n > a && n < z;
+return { n: p.d, id: inMonth || out ? n : '', off: !inMonth, sel: end || mid, tab: inMonth && n === q.n ? 0 : -1,
+cell: 'dc' + (mid ? ' in' : '') + (end && a !== z ? (n === a ? ' a' : ' z') : '') + (mid && (col === 0 || n === d1) ? ' e0' : '') + (mid && (col === 6 || n === d1 + len - 1) ? ' e6' : ''),
+cls: 'd' + (end ? ' s' : '') + (n === TODAY && inMonth ? ' t' : '') + (!inMonth && !out ? ' b' : ''),
+label: WD[p.w] + ' ' + p.d + ' ' + FULL[p.m - 1] + ' ' + p.y + (n === TODAY ? ', today' : ''),
+pick: () => this.pickDay(c, n), hover: range && q.first !== null ? () => this.setState((s) => ({ cal: { ...s.cal, cr: s.cal.cr && { ...s.cal.cr, hov: n } } })) : undefined };
+}) });
+return { cls: 'mon' + (i === cur ? ' on' : ''), name: FULL[m - 1] + ' ' + y, weeks };
+});
+const go = (step, focus) => { const to = cur + step; if (to < 0 || to > 11) return; this.moveCal(c, this.byMonth(q.n, step), focus); };
+return { cls, ref, away, live: true, aria: range ? 'Choose the first and last day' : 'Choose a date', months, title: months[cur].name, shift: 'translateX(' + cur * -266 + 'px)',
+atStart: cur === 0, atEnd: cur === 11, prevCls: 'nav' + (cur === 0 ? ' x' : ''), nextCls: 'nav' + (cur === 11 ? ' x' : ''),
+prev: () => go(-1), next: () => go(1),
+msg: range ? (q.k === 'ra' ? 'Pick the first day' : 'Pick the last day') : 'FY 2026-27',
+today: () => (range ? this.moveCal(c, TODAY, true) : this.pickDay(c, TODAY)),
+key: (e) => {
+if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeCal(c, true); return; }
+if (e.key === 'Enter') e.stopPropagation();
+if (!e.target.hasAttribute('data-d')) return;
+const wd = (parts(q.n).w + 6) % 7, step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -wd, End: 6 - wd }[e.key];
+if (step !== undefined) { e.preventDefault(); this.moveCal(c, q.n + step, true); }
+if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); go(e.key === 'PageUp' ? -1 : 1, true); }
+} };
+}
+date(k, c, help) {
+const b = this.base(k), q = this.state.cal[c], open = !!(q && q.on && q.opener === k), r = readDate(this.state.v[k]);
+return { ...b, help: r.err ? help : this.state.v[k] === showDate(r.n) ? WD[parts(r.n).w] : WD[parts(r.n).w] + ', ' + showDate(r.n), open,
+toggle: () => (open ? this.closeCal(c, true) : this.openCal(c, k)),
+onKeyDown: (e) => {
+if (e.key === 'ArrowDown') { e.preventDefault(); this.openCal(c, k); }
+if (e.key === 'Enter') this.finish(k);
+if (e.key === 'Escape' && open) { e.stopPropagation(); this.closeCal(c, true); }
+} };
+}
+
+// Password
+openFile = (e) => {
+e.preventDefault();
+const { pwState, v } = this.state; if (pwState === 'busy') return;
+if (pwState === 'open') { this.wantId = 'pw'; this.setState({ pwState: 'idle' }); return; }
+if (!v.pw) { this.last.pw = 'Enter the password.'; this.wantId = 'pw'; this.setState({ pwWrong: true }); return; }
+this.setState({ pwState: 'busy', pwWrong: false });
+this.timers.pw = setTimeout(() => {
+if (this.state.v.pw === 'balaji4417') { this.setState((s) => ({ pwState: 'open', pwShown: false, v: { ...s.v, pw: '' } })); return; }
+this.last.pw = 'That did not open it. Check with the client.'; this.wantId = 'pw';
+this.setState({ pwState: 'idle', pwWrong: true });
+}, 900);
+};
+flipPw = () => {
+const el = this.pwRef.current, a = el.selectionStart, z = el.selectionEnd, had = el.ownerDocument.activeElement === el;
+if (had) this.wantCaret = { el, a, z };
+this.setState((s) => ({ pwShown: !s.pwShown }));
+};
+
+// Short form
+FORM = [['fd', 'Date'], ['fp', 'Party'], ['fa', 'Amount'], ['fg', 'Party GSTIN']];
+advance = (e) => {
+if (e.key !== 'Enter' || e.defaultPrevented || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+const t = e.target; if (t.tagName !== 'INPUT' || t.getAttribute('aria-expanded') === 'true') return;
+const all = [...e.currentTarget.querySelectorAll('input:not([disabled]):not([readonly])')], next = all[all.indexOf(t) + 1];
+e.preventDefault();
+if (next) { next.focus(); next.select(); } else e.currentTarget.requestSubmit();
+};
+submit = (e) => {
+e.preventDefault();
+if (this.state.saving !== 'idle') return;
+const v = { ...this.state.v }; for (const k of ['fd', 'fp', 'fa', 'fg', 'fn']) v[k] = this.tidy(k, v[k]);
+const wrong = this.FORM.filter(([k]) => this.problem(k, v)), bad = { ...this.state.bad };
+for (const [k] of this.FORM) bad[k] = !!this.problem(k, v);
+if (wrong.length) { this.wantId = wrong[0][0]; this.setState({ v, bad, tried: true, saved: '' }); return; }
+this.setState({ v, bad, tried: false, saved: '', saving: 'wait' });
+this.timers.s = setTimeout(() => {
+this.setState({ saving: 'busy' });
+this.timers.s = setTimeout(() => {
+const paid = this.state.side.fa === 0;
+this.wantId = 'fd';
+this.setState((s) => ({ saving: 'idle', saved: 'Saved. ' + v.fa + (paid ? ' paid to ' : ' received from ') + v.fp + ' on ' + v.fd + '.', v: { ...s.v, fp: '', fa: '', fg: '', fn: '' }, bad: { ...s.bad, fp: false, fa: false, fg: false, fd: false }, from: { ...s.from, fa: '' }, side: { ...s.side, fa: 0 } }));
+}, 800);
+}, 150);
+};
+clear = () => { this.wantId = 'fd'; this.setState((s) => ({ tried: false, saved: '', v: { ...s.v, fd: '1 Dec 2026', fp: '', fa: '', fg: '', fn: '' }, bad: { ...s.bad, fd: false, fp: false, fa: false, fg: false }, from: { ...s.from, fa: '' }, side: { ...s.side, fa: 0 } })); };
+
+renderVals() {
+const { dark, v, bad, pwState, pwShown, pwWrong, caps, tried, saving, saved, side } = this.state;
+// GSTIN card. State and PAN come from the GSTIN whenever it is right.
+const g = readGstin(v.gst), raw = alnum(v.gst, 15), gst = this.code('gst', 15, gstShow, raw ? (g.err ? raw.length + ' of 15 characters' : 'Checked, all 15 fit') : 'Type or paste 15 characters');
+const pan = this.code('pan', 10, panShow, g.pan ? (v.pan && alnum(v.pan, 10) !== g.pan ? 'From the GSTIN, not ' + alnum(v.pan, 10) : 'From the GSTIN') : 'Or type it alone');
+if (g.pan) Object.assign(pan, { val: panShow(g.pan), bad: false, nc: 'note', by: 'pan-h', onInput: () => {}, onBlur: () => {} });
+pan.lock = !!g.pan; pan.cls = 'inp code' + (g.pan ? ' ro fill n2' : '');
+// Range
+const ra = readDate(v.ra), rb = readDate(v.rb), at = QUICK.findIndex((q) => q[1] === ra.n && q[2] === rb.n);
+const setQuick = (i) => this.setState((s) => ({ v: { ...s.v, ra: showDate(QUICK[i][1]), rb: showDate(QUICK[i][2]) }, bad: { ...s.bad, ra: false, rb: false } }));
+const days = !ra.err && !rb.err && rb.n >= ra.n ? rb.n - ra.n + 1 : 0;
+if (at >= 0) this.quickAt = at;
+const rTo = this.date('rb', 'cr', 'Type it or pick it'); if (days && v.rb === showDate(rb.n)) rTo.help += ', ' + days + (days === 1 ? ' day in all' : ' days in all');
+// Text area
+const left = LIMIT - v.memo.length, memo = this.base('memo', 'Shown on the voucher');
+Object.assign(memo, { count: left >= 0 ? left + ' left' : -left + ' too many', countCls: 'count' + (left <= 40 ? ' on' : '') });
+// Password
+if (pwWrong && !this.last.pw) this.last.pw = 'Enter the password.';
+const pw = { ...this.base('pw', pwState === 'open' ? 'Used once and not kept' : caps ? 'Caps Lock is on' : 'Often the customer ID'), bad: pwWrong, err: this.last.pw || '', nc: 'note' + (pwWrong ? ' bad' : ''), by: pwWrong ? 'pw-e' : 'pw-h',
+onInput: (e) => { const t = e.target.value; this.setState((s) => ({ v: { ...s.v, pw: t }, pwWrong: false })); }, onBlur: () => this.setState({ caps: false }),
+onCaps: (e) => { const c = e.getModifierState('CapsLock'); this.setState((s) => (s.caps === c ? null : { caps: c })); },
+type: pwShown ? 'text' : 'password', shown: pwShown, eyeCls: 'eye' + (pwShown ? ' on' : ''), flip: this.flipPw, ref: this.pwRef, off: pwState === 'open', busy: pwState === 'busy', submit: this.openFile, press: undefined,
+btn: { idle: 'Open file', busy: 'Opening', open: 'Start again' }[pwState], tag: pwState === 'open' ? 'Opened' : 'Locked', tagCls: 'tag ' + (pwState === 'open' ? 'g' : 'a'), size: pwState === 'open' ? '96 rows found' : '412 KB' };
+// Form
+const wrong = tried ? this.FORM.filter(([k]) => this.problem(k)) : [];
+const form = { ref: this.formRef, submit: this.submit, key: this.advance, clear: this.clear, busy: saving === 'busy', save: saving === 'busy' ? 'Saving' : 'Save entry', saveCls: 'btn save',
+slot: 'slot' + (wrong.length ? ' no' : saved ? ' ok' : ''), msg: wrong.length ? (wrong.length === 1 ? 'One thing to fix:' : wrong.length + ' things to fix:') : saved || (tried ? 'All fixed. Save when you are ready.' : 'New entry in HDFC Bank 4417'),
+fix: wrong.map(([k, name]) => ({ name, go: () => { const el = this.byId(k); el.focus(); el.select(); } })) };
+const led = (k) => (side[k] ? 'Debit bank, credit party' : 'Debit party, credit bank');
+return {
+root: 'k' + (dark ? ' dark' : ''), themeLabel: dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !dark })), yes: true, hold: (e) => e.preventDefault(),
+party: this.base('party', 'As it appears on their bill'), email: this.base('email', 'Reports go here every month'), bank: this.base('bank', 'Off while the statement is read'), vno: this.base('vno', 'Given by CA.AI'),
+amt: this.amount('amt', led('amt')), bill: this.amount('bill', 'Type an amount or a sum'), share: this.amount('share', 'Type an amount or a sum'), open: this.amount('open', 'Off, the year is closed'),
+day: this.date('day', 'cd', 'Any day in FY 2026-27'), cd: this.calendar('cd', 'L'), how: [['3/11', '3 Nov 2026'], ['3-11-26', '3 Nov 2026'], ['3/2', '3 Feb 2027'], ['today', '1 Dec 2026']].map(([a, b]) => ({ a, b })),
+ra: this.date('ra', 'cr', 'Type it or pick it'), rb: rTo, cr: this.calendar('cr', 'L'),
+quick: { cls: 'seg q p' + (at >= 0 ? at : this.quickAt || 0) + (at < 0 ? ' none' : ''), key: (e) => this.segKey(e, 4, at, setQuick), list: QUICK.map(([name], i) => ({ name, on: i === at, tab: i === Math.max(at, 0) ? 0 : -1, pick: () => setQuick(i) })) },
+gst, pan, st: { val: g.state || '', cls: 'inp ro' + (g.state ? ' fill' : ''), help: g.state ? 'Code ' + raw.slice(0, 2) : 'From the GSTIN' },
+parts: [['State', 0, 2], ['PAN', 2, 10], ['Last three', 12, 3]].map(([name, from, len], i) => ({ name, cls: bad.gst && g.at === i ? 'wr' : 'pt', fill: 'scaleX(' + Math.min(1, Math.max(0, (raw.length - from) / len)) + ')' })),
+memo, pw, form,
+fd: this.date('fd', 'cf', 'Any day in FY 2026-27'), cf: this.calendar('cf', 'L'), fp: this.base('fp', 'The other side of the entry'), fa: this.amount('fa', led('fa')), fg: this.code('fg', 15, gstShow, 'Optional'), fn: this.base('fn', 'Optional')
+};
+}
+}
+</script>
+</body>
+</html>

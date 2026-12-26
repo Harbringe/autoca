@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foundations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.pg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.a7{grid-column:span 7}.a5{grid-column:span 5}.spec{display:flex;flex-direction:column}.spec .rules{margin-top:auto}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 14px;margin-bottom:20px}.sw i{display:block;height:52px;border-radius:10px;border:1px solid var(--rule);margin-bottom:8px}.sw b{display:block;font-weight:500}.sw div>span{font-size:13px;color:var(--mute)}
+.ty{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 16px;align-items:baseline;margin-bottom:20px}.ty>span:nth-child(odd){font-size:13px;color:var(--mute)}
+.lane{display:grid;grid-template-columns:150px minmax(0,1fr) 64px;gap:16px;align-items:center;min-height:48px;border-top:1px solid var(--line)}.lane:last-of-type{margin-bottom:20px}.lane small{display:block;font-size:13px;color:var(--mute)}.lane .r{text-align:right;color:var(--mute);font-size:13px}.trk{height:32px;border-radius:8px;background:var(--field);padding:4px;container-type:inline-size}.trk i{display:block;width:24px;height:24px;border-radius:6px;background:var(--btn);transition-property:transform}.trk.go i{transform:translateX(calc(100cqw - 24px))}
+.lib{width:100%;border-collapse:collapse;margin-bottom:20px}.lib th{font-weight:400;font-size:13px;color:var(--mute);text-align:left;padding:0 12px 8px 0;border-bottom:1px solid var(--rule)}.lib td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}.lib td:first-child{font-weight:500}
+@media(max-width:1100px){.a7,.a5{grid-column:1/-1}.spec .rules{margin-top:0}}@media(max-width:640px){.board{padding:24px 16px 32px}.spec{padding:18px 16px}.sw{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:104px minmax(0,1fr) 52px;gap:10px}.ty{grid-template-columns:1fr;gap:2px}.ty>span:nth-child(even){margin-bottom:10px}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Foundations</h1><p>The few decisions every component is built from.</p></div><button class="btn sec" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="pg">
+<section class="spec a7"><h2>Colour</h2><p class="what">Grey does the work. Colour is saved for things that mean something.</p>
+<div class="sw"><sc-for list="{{ colours }}" as="c" hint-placeholder-count="8"><div><i style="background: {{ c.v }}"></i><b>{{ c.a }}</b><span>{{ c.b }}</span></div></sc-for></div>
+<ul class="rules"><li><b>One black button</b> The main step of a screen. In dark mode it is white.</li><li><b>Amber</b> Look at this. <b>Red</b> Only deleting and errors.</li><li><b>Never alone</b> A word always goes with a colour.</li></ul></section>
+<section class="spec a5"><h2>Type</h2><p class="what">Geist, in three weights.</p>
+<div class="ty"><span>Figure, 34</span><span class="num" style="font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -.035em">12,64,380<span style="color: var(--soft)">.25</span></span><span>Page title, 24</span><span style="font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Bank statements</span><span>Card title, 16</span><span style="font-size: 16px; font-weight: 600">What is left to do</span><span>Text, 14</span><span>Paid to Mahalaxmi Packaging</span><span>Small, 13</span><span style="font-size: 13px; color: var(--mute)">30 Nov 2026, HDFC Bank 4417</span></div>
+<ul class="rules"><li><b>Amounts</b> Right aligned, two decimals, digits of equal width.</li><li><b>Smallest</b> 13. Nothing in the app is smaller.</li></ul></section>
+<section class="spec a7"><h2>Motion</h2><p class="what">Quick and quiet. Press play, and press again halfway to see it turn round.</p>
+<div style="margin-bottom: 16px"><button class="btn sec" onClick="{{ play }}">Play</button></div>
+<sc-for list="{{ lanes }}" as="l" hint-placeholder-count="4"><div class="lane"><div>{{ l.a }}<small>{{ l.b }}</small></div><div class="{{ trk }}"><i style="transition-duration: {{ l.ms }}ms; transition-timing-function: {{ l.ease }}"></i></div><div class="r num">{{ l.ms }} ms</div></div></sc-for>
+<ul class="rules"><li><b>Purpose</b> It shows where something came from or what changed. Nothing moves for decoration.</li><li><b>Never in the way</b> You can type or click before it ends.</li><li><b>Less motion</b> If the computer asks for it, everything is instant.</li></ul></section>
+<section class="spec a5"><h2>What it is built with</h2><p class="what">The parts already in the app, restyled. Nothing to migrate.</p>
+<table class="lib"><thead><tr><th scope="col">Part</th><th scope="col">Used for</th></tr></thead><tbody><sc-for list="{{ libs }}" as="l" hint-placeholder-count="6"><tr><td>{{ l.a }}</td><td>{{ l.b }}</td></tr></sc-for></tbody></table>
+<ul class="rules"><li><b>Motion</b> Plain CSS. One small library is added only if a page proves it needs it.</li></ul></section>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+const C = [['Page', 'Behind the cards', 'var(--bg)'], ['Card', 'Where work happens', 'var(--card)'], ['Ink', 'Text and main button', 'var(--ink)'], ['Quiet', 'Labels and notes', 'var(--mute)'], ['Blue', 'Chosen, links, charts', 'var(--blue)'], ['Orange', 'Second chart line', 'var(--orange)'], ['Amber', 'Look at this', 'var(--amber-bg)'], ['Green', 'Ready, posted', 'var(--green-bg)']];
+const L = [['Hover', 'Buttons, rows', 160, 'cubic-bezier(.2,.8,.2,1)'], ['Closing', 'Menus, dialogs', 140, 'cubic-bezier(.5,0,.2,1)'], ['Gliding', 'Tabs, switches', 220, 'cubic-bezier(.2,.8,.2,1)'], ['Opening', 'Panels, sheets', 260, 'cubic-bezier(.2,.8,.2,1)']];
+const B = [['Radix and shadcn', 'Menus, dialogs, tabs, tick boxes'], ['Tailwind CSS', 'The colours and sizes here'], ['TanStack Table', 'Long lists, sorting, columns'], ['cmdk', 'Command box, ledger picker'], ['Recharts', 'Charts'], ['React Hook Form', 'Forms and their mistakes'], ['Lucide', 'Icons']];
+class Component extends DCLogic {
+state = { dark: false, go: false };
+renderVals() {
+const { dark, go } = this.state;
+return { root: 'k' + (dark ? ' dark' : ''), themeLabel: dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !dark })), play: () => this.setState({ go: !go }), trk: 'trk' + (go ? ' go' : ''), colours: C.map(([a, b, v]) => ({ a, b, v })), lanes: L.map(([a, b, ms, ease]) => ({ a, b, ms, ease })), libs: B.map(([a, b]) => ({ a, b })) };
+}
+}
+</script>
+</body>
+</html>

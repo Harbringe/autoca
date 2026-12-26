@@ -1,0 +1,304 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Basics.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Foundations",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Bills.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Bills, light",
+      "w": 1440,
+      "x": 0,
+      "y": 2040
+    },
+    "BillsDark.dc.html": {
+      "expand": "fill",
+      "h": 860,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Bills, dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 2040
+    },
+    "Buttons.dc.html": {
+      "expand": "fill",
+      "h": 520,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Buttons",
+      "w": 1440,
+      "x": 0,
+      "y": 2080
+    },
+    "Charts.dc.html": {
+      "expand": "fill",
+      "h": 3542,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Cards and charts",
+      "w": 1440,
+      "x": 0,
+      "y": 12333
+    },
+    "Choices.dc.html": {
+      "expand": "fill",
+      "h": 1945,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Choices and pickers",
+      "w": 1440,
+      "x": 3040,
+      "y": 2080
+    },
+    "Crisp.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "page": "options",
+      "title": "Option 2, Crisp",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Feedback.dc.html": {
+      "expand": "fill",
+      "h": 4299,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Messages and states",
+      "w": 1440,
+      "x": 1520,
+      "y": 7914
+    },
+    "Fields.dc.html": {
+      "expand": "fill",
+      "h": 2077,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Fields",
+      "w": 1440,
+      "x": 1520,
+      "y": 2080
+    },
+    "Gst.dc.html": {
+      "expand": "fill",
+      "h": 830,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "GST, light",
+      "w": 1440,
+      "x": 0,
+      "y": 3020
+    },
+    "GstDark.dc.html": {
+      "expand": "fill",
+      "h": 830,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "GST, dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 3020
+    },
+    "Home.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Dashboard, light",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "HomeDark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Dashboard, dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1044,
+      "page": "options",
+      "title": "Option 1, Soft",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Navigation.dc.html": {
+      "expand": "fill",
+      "h": 3352,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Navigation",
+      "w": 1440,
+      "x": 1520,
+      "y": 4277
+    },
+    "Night.dc.html": {
+      "expand": "fill",
+      "h": 994,
+      "page": "options",
+      "title": "Option 3, Night",
+      "w": 1440,
+      "x": 0,
+      "y": 1164
+    },
+    "Overlays.dc.html": {
+      "expand": "fill",
+      "h": 3440,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Menus, dialogs and panels",
+      "w": 1440,
+      "x": 0,
+      "y": 7914
+    },
+    "Plan.dc.html": {
+      "expand": "fill",
+      "h": 1960,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Pages to redesign",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Review.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Review, light",
+      "w": 1440,
+      "x": 0,
+      "y": 1020
+    },
+    "ReviewDark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Review, dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "Table.dc.html": {
+      "expand": "fill",
+      "h": 3517,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Tables",
+      "w": 1440,
+      "x": 0,
+      "y": 4277
+    },
+    "Trial.dc.html": {
+      "expand": "fill",
+      "h": 950,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Trial Balance, light",
+      "w": 1440,
+      "x": 0,
+      "y": 3970
+    },
+    "TrialDark.dc.html": {
+      "expand": "fill",
+      "h": 950,
+      "is_interactive": true,
+      "page": "crisp",
+      "title": "Trial Balance, dark",
+      "w": 1440,
+      "x": 1520,
+      "y": 3970
+    },
+    "Violet.dc.html": {
+      "expand": "fill",
+      "h": 974,
+      "page": "options",
+      "title": "Option 4, Violet",
+      "w": 1440,
+      "x": 1520,
+      "y": 1164
+    },
+    "Work.dc.html": {
+      "expand": "fill",
+      "h": 4191,
+      "is_interactive": true,
+      "page": "kit",
+      "title": "Bookkeeping pieces",
+      "w": 1440,
+      "x": 1520,
+      "y": 12333
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-26T09:07:45Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "kit",
+    "view": "canvas"
+  },
+  "notes": {},
+  "order": [
+    "Main.dc.html",
+    "Crisp.dc.html",
+    "Night.dc.html",
+    "Violet.dc.html",
+    "Home.dc.html",
+    "HomeDark.dc.html",
+    "Review.dc.html",
+    "ReviewDark.dc.html",
+    "Bills.dc.html",
+    "BillsDark.dc.html",
+    "Gst.dc.html",
+    "GstDark.dc.html",
+    "Trial.dc.html",
+    "TrialDark.dc.html",
+    "Plan.dc.html",
+    "Basics.dc.html",
+    "Buttons.dc.html",
+    "Fields.dc.html",
+    "Choices.dc.html",
+    "Table.dc.html",
+    "Navigation.dc.html",
+    "Overlays.dc.html",
+    "Feedback.dc.html",
+    "Charts.dc.html",
+    "Work.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "kit",
+      "name": "Pages and components"
+    },
+    {
+      "id": "crisp",
+      "name": "Crisp screens"
+    },
+    {
+      "id": "options",
+      "name": "First four options"
+    }
+  ],
+  "title": "CA.AI dashboard options"
+}

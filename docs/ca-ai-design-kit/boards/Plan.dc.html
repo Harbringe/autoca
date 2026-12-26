@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pages to redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.pg{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}.pg>*{grid-column:span 4}.pg>.w6{grid-column:span 6}.pg>.w12{grid-column:1/-1}
+.pl{list-style:none;margin:14px 0 0;padding:0}.pl li{display:flex;gap:12px;align-items:baseline;min-height:36px;padding:8px 0;border-top:1px solid var(--line)}.pl .no{width:22px;flex:none;color:var(--mute);font-size:13px}.pl .nm{font-weight:500}.pl small{display:block;font-size:13px;line-height:18px;color:var(--mute);font-weight:400}.pl .tag{margin-left:auto;flex:none}
+.cols{columns:2;column-gap:32px}.cols li{break-inside:avoid}.ord{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;margin:16px 0 0;padding:0;list-style:none}.ord b{display:block;font-weight:500}.ord .n{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.02em}.ord li>span{font-size:13px;line-height:19px;color:var(--mute)}
+@media(max-width:1100px){.pg>*,.pg>.w6{grid-column:1/-1}.ord{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.board{padding:24px 16px 32px}.spec{padding:18px 16px}.cols{columns:1}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Pages to redesign</h1><p>{{ total }} pages in the live app, taken from its code. Five already have a sample in the new look.</p></div><button class="btn sec" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="pg">
+<section class="spec w12"><h2>Suggested order</h2><p class="what" style="margin: 0">The daily work first, then what is built from it.</p><ol class="ord"><sc-for list="{{ order }}" as="o" hint-placeholder-count="6"><li><div class="n num">{{ o.n }}</div><b>{{ o.a }}</b><span>{{ o.b }}</span></li></sc-for></ol></section>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="7"><section class="{{ g.cls }}"><h2>{{ g.name }}</h2><p class="what" style="margin: 0">{{ g.what }}</p><ul class="{{ g.ul }}"><sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6"><li><span class="no num">{{ r.n }}</span><span class="nm">{{ r.a }}<small>{{ r.b }}</small></span><sc-if value="{{ r.done }}" hint-placeholder-val="{{ false }}"><span class="tag g">Sample drawn</span></sc-if></li></sc-for></ul></section></sc-for>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1960}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+const G = [
+['One client, daily work', 'What staff open every day.', 'w6', ['Overview|Where the books stand and what is left|1', 'Pipeline|Each month from papers to signature', 'Bank statements|Upload, missing periods, accounts', 'Review|Bank rows to check and post|1', 'Documents|Every file, with the viewer', 'Purchases & Sales|All bills', 'One bill|The paper beside the form|1', 'Day Book|Every entry by date', 'To fix|What stops sign-off', 'Import from Tally|Files, queue and checks']],
+['One client, the books', 'Used through the month and at its end.', 'w6', ['Books summary|The state of the books', 'Ledgers|List, and one ledger in full', 'Parties & rules|Parties found, and learned rules', 'Stock items|Items, godowns, count, making goods', 'Cheques|Printing and clearing', 'TDS|Deductions, 26Q and 24Q', 'Payroll|Staff, slips and dues', 'Assets|Register and depreciation', 'Sign-off|Checks, lock and numbering', 'Audit trail|Who changed what', 'Client profile|Details, team and settings']],
+['GST', 'Matching first, then the returns.', 'w6 two', ['GST home|Portal, periods and status', 'Purchase match|Books against GSTR-2B|1', 'Purchases, full year|Month by month', 'Sales for a month|Bills behind GSTR-1', 'Sales, full year|Month by month', 'E-invoices|Make and cancel', 'E-way bills|Trips and vehicles', 'GSTR-1|Working and filing', 'GSTR-1A|Changes after filing', 'GSTR-3B|Tax to pay', 'Challan|PMT-06', 'GSTR-9|The year', 'GSTR-9C|Against the accounts']],
+['Reports', 'One layout, filled twelve ways.', 'w6 two', ['Trial Balance||1', 'Profit & Loss|', 'Balance Sheet|', 'Financial statements|ICAI format', 'Group summary|', 'Budget|', 'Cost centres|', 'Payables|', 'Receivables|', 'Inventory|', 'GST tie-out|', 'Bank reconciliation|']],
+['The firm', 'Above any one client.', 'w6 two', ['Dashboard|Owner, senior and staff versions', 'Clients|The whole list', 'Pipeline|Every client by stage', 'Alerts|What needs someone', 'Staff|Who is doing what', 'All documents|Across clients', 'GST, all clients|Who is due', 'Bank, books and reports|One table per module, all clients', 'Support|Questions to us', 'One question|The conversation']],
+['Settings, sign in and paper', 'Seldom opened, easy to find.', 'w6 two', ['Team|People, roles and invitations', 'Firm|Name, details and plan', 'Preferences|Look, alerts and list sizes', 'Activity log|Everything done in the firm', 'Sign in|Email and password', 'Two step code|From the phone', 'Accept an invitation|New staff', 'Reset password|From the email link', 'Status pages|Not found, no access, coming soon', 'Print sheets|Bill, cheque, ledger and voucher']]];
+const O = [['Menu and page frame', 'Wraps every page, so it is first'], ['Overview', 'The client home'], ['Statements and Review', 'Upload to posted'], ['Bills', 'List, then one bill'], ['Day Book, Ledgers, Reports', 'One table, many pages'], ['GST, then the rest', 'Returns, firm, settings']];
+class Component extends DCLogic {
+state = { dark: false };
+renderVals() {
+const { dark } = this.state; let n = 0;
+const groups = G.map(([name, what, w, rows]) => ({ name, what, cls: 'spec ' + w.split(' ')[0], ul: 'pl' + (w.includes('two') ? ' cols' : ''), rows: rows.map(r => { const [a, b, d] = r.split('|'); return { n: ++n, a, b, done: !!d }; }) }));
+return { root: 'k' + (dark ? ' dark' : ''), themeLabel: dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !dark })), groups, total: n, order: O.map(([a, b], i) => ({ n: i + 1, a, b })) };
+}
+}
+</script>
+</body>
+</html>

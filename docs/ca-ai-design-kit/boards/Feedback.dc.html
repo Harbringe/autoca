@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Messages and states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.gd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.gd>.spec{grid-column:1/-1;display:flex;flex-direction:column}.dm{flex:1;min-width:0}@media(min-width:760px){.gd>.wide .rules{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 32px}.gd>.wide .rules.r4{grid-template-columns:repeat(4,minmax(0,1fr))}.gd>.wide .rules b{display:block}}
+@media(min-width:1240px){.gd>.c5{grid-column:span 5}.gd>.c7{grid-column:span 7}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tone-g{color:var(--green)}.tone-a{color:var(--amber)}.tone-b{color:var(--blue-tx)}.tone-r{color:var(--red-tx)}.m{color:var(--mute)}.s13{font-size:13px;line-height:19px}.f5{font-weight:500}
+.vh{position:absolute;right:0;top:0;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+.x{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mute);transition:background .14s,color .14s}.x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}.x .i{width:16px;height:16px}
+.lk{border:0;background:none;padding:4px 0;font-size:13px;line-height:20px;font-weight:500;color:var(--link);border-radius:4px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .14s}.lk:hover{text-decoration-color:currentColor}
+.ring{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;flex:none;animation:turn .8s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.draw{stroke-dasharray:24;animation:draw .28s .06s var(--io) backwards}@keyframes draw{from{stroke-dashoffset:24}}
+@keyframes fade{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(6px)}}.rise{animation:rise .22s var(--out)}
+.stage{position:relative;background:var(--bg);border-radius:12px;overflow:hidden}
+/* toast */
+.tw{display:flex;flex-wrap:wrap;gap:16px}.tb{flex:1 0 170px;display:flex;flex-direction:column;gap:8px}.tb .btn{justify-content:flex-start}.tw .stage{flex:999 1 400px;height:392px}
+.hint{position:absolute;left:24px;right:24px;top:24px;font-size:13px;line-height:19px;color:var(--mute)}
+.tv{position:absolute;right:0;bottom:0;width:min(408px,100%);max-height:100%;padding:14px;pointer-events:none;transition:transform .24s var(--io)}.tv.up{transform:translateY(-38px);max-height:calc(100% - 38px)}.tv.all{overflow:hidden auto;overscroll-behavior:contain}.tl{position:relative;pointer-events:auto}
+.t1{position:absolute;left:0;right:0;bottom:0;z-index:1;pointer-events:auto;transform-origin:50% 100%;transition:transform .24s var(--io),opacity .2s}.t1.gone{opacity:0}.t3>*{transition:opacity .2s}.t1.bk .t3>*{opacity:0}.t1.bk .t2,.t1.bk .t3{height:100%}.t1.lv{z-index:0}.t1.hid{opacity:0;visibility:hidden}.t2{touch-action:pan-y;user-select:none}
+.t3{position:relative;overflow:hidden;display:flex;gap:10px;align-items:flex-start;padding:12px 8px 12px 14px;border-radius:12px;background:var(--card);box-shadow:var(--s3);animation:tIn .24s var(--out)}.t3.out{opacity:0;transform:translateX(16px);animation:tOut .14s ease-in}
+@keyframes tIn{from{opacity:0;transform:translateY(12px)}}@keyframes tOut{from{opacity:1;transform:none}}
+.t3>.i{margin-top:1px}.tx{flex:1;min-width:0;overflow-wrap:anywhere}.tx.r0{animation:fade .2s}.tx.r1{animation:fade1 .2s}@keyframes fade1{from{opacity:0}}.tx .d{max-height:114px;overflow:auto}.t3 .x{margin:-6px 0}
+.tm{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--rule);transform-origin:left;transform:scaleX(0);animation:tm 6s linear}.tm.r1{animation-name:tm1}.tm.hold{animation-play-state:paused}@keyframes tm{from{transform:none}}@keyframes tm1{from{transform:none}}
+.tbar{position:absolute;right:14px;bottom:8px;width:min(380px,calc(100% - 28px));display:flex;align-items:center;gap:16px;height:32px;padding:0 4px;font-size:13px;color:var(--mute);animation:fade .2s}.tbar span{flex:1}
+/* notices */
+.nt{display:grid;grid-template-rows:1fr;transition:grid-template-rows .18s var(--io),opacity .12s}.nt.out{grid-template-rows:0fr;opacity:0}.nt>div{overflow:hidden;min-height:0}.nb{display:flex;gap:10px;align-items:flex-start;padding:12px 8px 12px 14px;border-radius:10px;background:var(--field);margin-bottom:10px}.nb.a{background:var(--amber-bg)}.nb.r{background:var(--red-bg)}.nb>.i{margin-top:1px}.nb .x{margin:-6px 0;outline-offset:-2px}.nb.a .m,.nb.r .m,.nb.a .x,.nb.r .x{color:var(--ink)}.nb .lk{outline-offset:-1px;color:inherit;text-decoration-color:currentColor}
+/* tags */
+.tags{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px 24px}.tags>div{display:grid;grid-template-columns:134px 1fr;gap:12px;align-items:center;font-size:13px;line-height:18px;color:var(--mute)}.tag .i{width:13px;height:13px;stroke-width:2.2}
+.swap{position:relative;overflow:hidden;height:24px;transition:width .2s var(--io),background .2s,color .2s}.ly{display:inline-flex;align-items:center;gap:6px;width:max-content}.ly.off{position:absolute;left:8px;top:2px;opacity:0}
+.on.up{animation:inUp .22s var(--out)}.off.up{animation:outUp .14s ease-in}.on.up2{animation:inUp2 .22s var(--out)}.off.up2{animation:outUp2 .14s ease-in}.on.dn{animation:inDn .22s var(--out)}.off.dn{animation:outDn .14s ease-in}
+@keyframes inUp{from{opacity:0;transform:translateY(12px)}}@keyframes inUp2{from{opacity:0;transform:translateY(12px)}}@keyframes outUp{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-12px)}}@keyframes outUp2{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-12px)}}@keyframes inDn{from{opacity:0;transform:translateY(-12px)}}@keyframes outDn{from{opacity:1;transform:none}to{opacity:0;transform:translateY(12px)}}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 104px 136px;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--line)}.line:last-child{border-bottom:0}.line .num{text-align:right}
+.box{border:1px solid var(--line);border-radius:12px;padding:2px 14px}
+/* counts */
+.cnt{position:relative;display:inline-flex;flex-direction:row-reverse;overflow:hidden;height:20px;transition:opacity .14s}.cnt.none{opacity:0}.dg{position:relative;overflow:hidden;width:.64em;height:20px;text-align:center;transition:width .2s var(--io)}.dg.gone{width:0}.dg span{display:block;width:.64em}.dg .off{position:absolute;left:0;top:0;opacity:0}
+.navi{display:flex;align-items:center;gap:11px;height:44px;padding:0 12px;border-radius:10px}.navi.cur{background:var(--field);font-weight:500}.navi .g{flex:1}.navi .cnt{font-size:13px;font-weight:400;color:var(--mute)}
+.tabs{display:flex;gap:4px;width:fit-content;padding:4px;border-radius:12px;background:var(--grey-bg)}.tab{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:9px;color:var(--mute)}.tab.cur{background:var(--card);color:var(--ink);font-weight:500;box-shadow:var(--s2)}.tab .cnt{color:var(--mute);font-weight:400}.pillc{display:inline-flex;padding:1px 7px;border-radius:7px;background:var(--blue-bg);color:var(--blue-tx);font-size:13px;font-weight:500;transition:opacity .14s,transform .14s}.pillc.none{opacity:0;transform:scale(.6)}
+.bell{position:relative}.dot{position:absolute;top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px var(--card);transition:transform .2s var(--out)}.dot.none{transform:scale(0);transition-duration:.14s}
+/* loading */
+.pan{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.g4,.g3{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}@media(min-width:600px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:920px){.g3{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1080px){.g4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ld{display:grid}.ld>*{grid-area:1/1;min-width:0;transition:opacity .2s}.ld .real.hide{opacity:0;visibility:hidden;transition:none}.ld .sk{display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .14s,visibility 0s .14s}.ld .sk.show{opacity:1;visibility:visible;transition:opacity .14s}
+.bn{display:block;height:10px;margin:5px 0;border-radius:5px;background:var(--rule);opacity:.7}.sk.show .bn,.sk.show .sq{animation:pulse 1.5s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}.sq{width:32px;height:32px;border-radius:8px;background:var(--rule);opacity:.7}
+.ls{display:flex;align-items:center;gap:12px;height:48px}.ls .sq0{width:32px;height:32px;border-radius:8px;background:var(--field);display:grid;place-items:center;font-size:13px;font-weight:500}.ls .g{flex:1;min-width:0}
+.when{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px 14px;margin-top:20px;font-size:13px;line-height:19px;color:var(--mute)}.when b{display:block;color:var(--ink);font-weight:500}
+/* progress */
+.bar{position:relative;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}.bar i{position:absolute;inset:0;background:var(--blue);border-radius:3px;transform-origin:left;transition:transform .25s linear}.bar .un{width:34%;right:auto;opacity:0;transform:translateX(-100%)}.bar .un.go{opacity:1;animation:slide 1.3s var(--io) infinite}@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(296%)}}
+.pt{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px;min-height:20px}.pt .m{white-space:nowrap}
+/* job */
+.gd .js{flex:1 0 auto;min-height:300px;padding:18px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}.js .fld{width:min(250px,100%)}
+.jc,.jp{position:absolute;right:16px;bottom:16px;background:var(--card);box-shadow:var(--s3);transform-origin:100% 100%;transition:opacity .22s var(--out),transform .24s var(--out),visibility 0s}.jc{width:min(320px,calc(100% - 32px));border-radius:12px;padding:12px 14px 8px}.jp{display:flex;align-items:center;gap:9px;height:40px;padding:0 14px 0 11px;border:0;border-radius:12px;font-weight:500}.jp:hover{background:var(--hover)}
+.jc.off,.jp.off{opacity:0;visibility:hidden;transition:opacity .14s,transform .14s ease-in,visibility 0s .14s}.jc.off{transform:scale(.82)}.jp.off{transform:scale(.92)}
+.jh{display:flex;align-items:center;gap:9px;margin-bottom:10px}.jh .g{flex:1;min-width:0}.jh .x{margin:-4px -6px -4px 0}.jf{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:30px;border-top:1px solid var(--line)}.jf:first-child{border-top:0}.jf .st{display:inline-flex;align-items:center;gap:5px;color:var(--mute)}.jf .st .i{width:14px;height:14px;stroke-width:2.2}
+.pie{width:20px;height:20px;fill:none;stroke-width:2.6;stroke-linecap:round}.pie .bg{stroke:var(--rule)}.pie .fg{stroke:var(--blue);transition:stroke-dashoffset .25s linear}.tk{width:20px;height:20px;border-radius:50%;background:var(--green-bg);color:var(--green);display:grid;place-items:center;animation:fade .2s}.tk svg{width:13px;height:13px;stroke-width:2.6}
+/* assistant */
+.as{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:52px;padding:8px 10px 8px 14px;border-radius:10px;background:var(--sel);margin-bottom:8px}.as .g{flex:1 1 190px;min-width:0}.as .bar{width:110px}.as.am{background:var(--amber-bg);color:var(--amber);margin:12px 0 0}.spk{color:var(--blue-tx)}.spk.go{animation:pulse 1.5s ease-in-out infinite}
+.ar{display:grid;grid-template-columns:52px minmax(0,1.1fr) minmax(0,1.1fr) 142px 96px;gap:12px;align-items:center;min-height:42px;padding:0 10px;border-bottom:1px solid var(--line);border-radius:0}.ar.hd{min-height:30px;font-size:13px;font-weight:500;color:var(--mute);border-color:var(--rule)}.ar:last-child{border-bottom:0}.ar .num{text-align:right}.ar.put{animation:put 1.1s ease-out}@keyframes put{0%,30%{background:var(--sel)}to{background:transparent}}.ar .rise{display:inline-block}
+@media(max-width:640px){.ar{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 4px}.ar.hd{display:none}.ar>:nth-child(1){grid-area:3/1}.ar>:nth-child(2){grid-area:1/1}.ar>:nth-child(3){grid-area:2/1}.ar>:nth-child(4){grid-area:2/2/4/3;align-self:center;text-align:right}.ar>:nth-child(5){grid-area:1/2}}
+/* autosave */
+.fld{display:block}.fld .lab{display:block;margin-bottom:6px}textarea.inp{height:92px;padding:9px 12px;resize:none;display:block}.sv{display:flex;align-items:center;gap:7px;height:28px;margin-top:6px;font-size:13px;color:var(--mute)}.sv .i{width:15px;height:15px}.sv .ring{width:13px;height:13px;border-width:1.7px}.sv>span{display:inline-flex;align-items:center;gap:7px;animation:fade .18s}
+.ck{display:flex;align-items:center;gap:9px;min-height:32px;margin-top:10px;font-size:14px}.ck input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+/* empty and errors */
+.es{height:300px;display:flex;flex-direction:column}.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;padding:0 8px}.mid h3{font-size:15px;line-height:22px;font-weight:600}.mid p{color:var(--mute);max-width:34ch;text-wrap:balance}.mid .btn{margin-top:14px}
+.art{width:112px;height:80px;fill:none;stroke:var(--ctl);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;margin-bottom:12px}.art .q{stroke:var(--rule)}.art .f{fill:var(--card)}.art .bl{stroke:var(--blue)}.art .gr{stroke:var(--green)}.art .or{stroke:var(--orange)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;height:32px;margin:-6px 0 6px}.top h3,.pan h3{font-size:14px;font-weight:600}
+.srch{display:flex;align-items:center;gap:9px}.net{display:grid;grid-template-rows:0fr;transition:grid-template-rows .14s ease-in}.net.show{grid-template-rows:1fr;transition:grid-template-rows .22s var(--out)}.net>div{overflow:hidden;min-height:0}.net p{display:flex;align-items:center;gap:9px;padding:10px 16px;font-size:13px;line-height:20px;font-weight:500;background:var(--amber-bg);color:var(--amber);transition:background .2s,color .2s}.net p.ok{background:var(--green-bg);color:var(--green)}.net .i{width:16px;height:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.big{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+@media(max-width:640px){.board{padding:24px 14px 32px}.spec{padding:18px 16px}.tw .stage{height:400px}.es{height:308px}.gd .js{min-height:372px}.tb{flex-direction:row;flex-wrap:wrap}.line{grid-template-columns:minmax(0,1fr) auto;padding:8px 0;gap:2px 12px}.line>:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.k .ring,.k .un.go,.k .spk.go,.k .tm,.k .sk .bn,.k .sk .sq{animation:none!important}.k .un.go{transform:none;width:100%;opacity:.45}.k .tm{display:none}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Messages and states</h1><p>How the app says what happened, what is going on and what to do next.</p></div><button class="btn sec flip" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="gd">
+
+<section class="spec c7" id="toast"><h2>Toast</h2><p class="what">A short answer to something you just did. For anything about the page itself, use a notice bar.</p>
+<div class="dm tw"><div class="tb"><button class="btn sec" ref="{{ trig.done }}" onClick="{{ say.done }}">Post 118 rows</button><button class="btn sec" ref="{{ trig.fail }}" onClick="{{ say.fail }}">Fetch GSTR-2B</button><button class="btn sec" ref="{{ trig.warn }}" onClick="{{ say.warn }}">Save a repeat bill</button><button class="btn sec" ref="{{ trig.info }}" onClick="{{ say.info }}">Refresh ledgers</button><button class="btn sec" ref="{{ trig.copy }}" onClick="{{ say.copy }}">Copy the GSTIN</button></div>
+<div class="stage"><sc-if value="{{ noToast }}" hint-placeholder-val="{{ false }}"><p class="hint">Press a button. Messages come up in the bottom right corner.</p></sc-if>
+<div class="{{ tvClass }}" ref="{{ tv }}" aria-live="polite" onMouseEnter="{{ syncHold }}" onMouseLeave="{{ syncHold }}" onFocus="{{ syncHold }}" onBlur="{{ syncHold }}"><div class="tl" style="height: {{ tlH }}">
+<sc-for list="{{ toasts }}" as="t" hint-placeholder-count="0"><sc-if value="{{ t.live }}" hint-placeholder-val="{{ false }}"><div class="{{ t.c1 }}" style="transform: {{ t.y }}; height: {{ t.hh }}" ref="{{ t.ref }}" role="{{ t.role }}" onKeyDown="{{ t.key }}"><div class="t2" onPointerDown="{{ t.down }}" onPointerMove="{{ t.move }}" onPointerUp="{{ t.up }}" onPointerCancel="{{ t.up }}"><div class="{{ t.c3 }}">{{ t.svg }}
+<div class="{{ t.cx }}"><div class="f5">{{ t.title }}</div><sc-if value="{{ t.desc }}" hint-placeholder-val="{{ true }}"><div class="m s13 d">{{ t.desc }}</div></sc-if><sc-if value="{{ t.act }}" hint-placeholder-val="{{ false }}"><button class="lk act" onClick="{{ t.doAct }}">{{ t.act }}</button></sc-if></div>
+<button class="x" aria-label="{{ t.closeLabel }}" onClick="{{ t.close }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<sc-if value="{{ t.timed }}" hint-placeholder-val="{{ false }}"><span class="{{ t.ct }}" aria-hidden="true"></span></sc-if></div></div></div></sc-if></sc-for></div></div>
+<sc-if value="{{ manyToasts }}" hint-placeholder-val="{{ false }}"><div class="tbar"><span>{{ toastCount }}</span><sc-if value="{{ canFold }}" hint-placeholder-val="{{ false }}"><button class="lk more" onClick="{{ foldToasts }}" aria-expanded="{{ unfolded }}">{{ foldLabel }}</button></sc-if><button class="lk clr" onClick="{{ clearToasts }}">Clear all</button></div></sc-if>
+</div></div>
+<ul class="rules"><li><b>Time</b> Done and information go after 6 s. The line shows the time left, and stops for every message while the pointer or keyboard is on one.</li><li><b>Stays</b> Failed and look at this stay until closed, and say what to do.</li><li><b>Several</b> The newest is nearest the corner, with one edge peeking behind it however many are waiting. Pointing at the stack or tabbing into it fans out every message, and the list scrolls once they no longer fit. The gap closes in 240 ms.</li><li><b>Same again</b> A repeat does not stack. Its time starts again.</li><li><b>Close</b> Press the cross, press Escape while on it, or swipe right past 80 px. The keyboard moves to the next message, then back to the button.</li></ul></section>
+
+<section class="spec c5" id="notice"><h2>Notice bar</h2><p class="what">Something true about this page. It sits above the content it is about.</p>
+<div class="dm" ref="{{ nBox }}" style="min-height: {{ nMin }}"><sc-for list="{{ notices }}" as="n" hint-placeholder-count="4"><sc-if value="{{ n.live }}" hint-placeholder-val="{{ true }}"><div class="{{ n.cls }}"><div><div class="{{ n.box }}" role="{{ n.role }}">{{ n.svg }}<div class="{{ n.cx }}"><div class="f5">{{ n.title }}</div><div class="m s13">{{ n.desc }}</div><sc-if value="{{ n.act }}" hint-placeholder-val="{{ false }}"><button class="lk" onClick="{{ n.fix }}">{{ n.act }}</button></sc-if></div><button class="x" ref="{{ n.ref }}" aria-label="{{ n.closeLabel }}" onClick="{{ n.close }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div></div></sc-if></sc-for>
+<sc-if value="{{ nGone }}" hint-placeholder-val="{{ false }}"><button class="btn sec sm" style="margin-bottom: 10px" ref="{{ nBack }}" onClick="{{ nReset }}">Show all four again</button></sc-if><div class="box"><div class="ls" style="height: 42px"><span class="g m">Opening balance</span><span class="num">3,12,450.00</span></div><div class="ls" style="height: 42px; border-top: 1px solid var(--line)"><span class="g m">Closing balance</span><span class="num">5,35,800.00</span></div></div></div>
+<ul class="rules"><li><b>Colour</b> Only the two that need you are tinted. Each has its own icon and its own words.</li><li><b>Close</b> Fades in 120 ms while the space closes in 180 ms.</li><li><b>Keyboard</b> After closing, the focus goes to the next bar.</li><li><b>Fixed</b> A problem turns into Done in the same place.</li></ul></section>
+
+<section class="spec c7" id="tags"><h2>Status tag</h2><p class="what">One word on where a row stands. Always a word and a shape, so it reads without colour.</p>
+<div class="dm"><div class="tags"><sc-for list="{{ tagSet }}" as="g" hint-placeholder-count="13"><div><span><span class="{{ g.cls }}">{{ g.svg }}{{ g.name }}</span></span><span>{{ g.why }}</span></div></sc-for></div>
+<div class="row" style="justify-content: space-between; margin: 22px 0 8px"><p class="m s13">A tag changing in its place</p><button class="btn sec sm step" onClick="{{ step }}">{{ stepLabel }}</button></div>
+<div class="box"><sc-for list="{{ swaps }}" as="w" hint-placeholder-count="3"><div class="line"><span class="f5">{{ w.name }}</span><span class="num">{{ w.amt }}</span><span><span class="{{ w.cls }}" style="width: {{ w.w }}"><span class="{{ w.ca }}" ref="{{ w.ra }}" aria-hidden="{{ w.ha }}">{{ w.sa }}{{ w.ta }}</span><span class="{{ w.cb }}" ref="{{ w.rb }}" aria-hidden="{{ w.hb }}">{{ w.sb }}{{ w.tb }}</span></span></span></div></sc-for></div></div>
+<ul class="rules"><li><b>Change</b> The old word lifts out in 140 ms, the new one rises in 220 ms. Width and colour glide in 200 ms.</li><li><b>Still</b> The column has a fixed width, so nothing beside it moves.</li><li><b>Red</b> Not used here. Late is amber, because red means delete or error.</li><li><b>Press</b> A tag is never a button.</li></ul></section>
+
+<section class="spec c5" id="counts"><h2>Count and unread dot</h2><p class="what">How many are waiting. A dot only says that something is new.</p>
+<div class="dm"><p class="lab">In the menu</p><div class="box" style="padding: 6px"><div class="navi cur"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span class="g">Review</span><span style="position: relative"><span class="vh">{{ cntText }}</span><span class="{{ cntClass }}" aria-hidden="true"><sc-if value="{{ over }}" hint-placeholder-val="{{ false }}"><span>+</span></sc-if><sc-for list="{{ digits }}" as="d" hint-placeholder-count="3"><span class="{{ d.cls }}"><span class="{{ d.ca }}">{{ d.a }}</span><span class="{{ d.cb }}">{{ d.b }}</span></span></sc-for></span></span></div>
+<div class="navi"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg><span class="g">New since you last looked</span><span class="{{ pillClass }}"><span class="vh">{{ cntText }}</span><span class="{{ cntClass }}" aria-hidden="true"><sc-if value="{{ over }}" hint-placeholder-val="{{ false }}"><span>+</span></sc-if><sc-for list="{{ digits }}" as="d" hint-placeholder-count="3"><span class="{{ d.cls }}"><span class="{{ d.ca }}">{{ d.a }}</span><span class="{{ d.cb }}">{{ d.b }}</span></span></sc-for></span></span></div></div>
+<p class="lab" style="margin: 18px 0 8px">On a filter</p><div class="tabs"><span class="tab cur">All waiting <span style="position: relative"><span class="vh">{{ cntText }}</span><span class="{{ cntClass }}" aria-hidden="true"><sc-if value="{{ over }}" hint-placeholder-val="{{ false }}"><span>+</span></sc-if><sc-for list="{{ digits }}" as="d" hint-placeholder-count="3"><span class="{{ d.cls }}"><span class="{{ d.ca }}">{{ d.a }}</span><span class="{{ d.cb }}">{{ d.b }}</span></span></sc-for></span></span></span><span class="tab">Posted</span></div><p class="lab" style="margin: 18px 0 8px">Change the number</p>
+<div class="row"><button class="btn sec sm" onClick="{{ less1 }}">Post 1</button><button class="btn sec sm" onClick="{{ more25 }}">Add 25</button><button class="btn sec sm" onClick="{{ more900 }}">Add 900</button><button class="btn sec sm" onClick="{{ none0 }}">Post all</button></div>
+<p class="lab" style="margin: 18px 0 8px">Unread dot</p>
+<div class="row"><button class="btn sec ic bell" aria-label="{{ bellLabel }}" onClick="{{ readAll }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4"></path></svg><span class="{{ dotClass }}"></span></button><button class="btn ghost sm newmsg" onClick="{{ newMsg }}">Send a new message</button><span class="m s13">{{ bellText }}</span></div></div>
+<ul class="rules"><li><b>Roll</b> Only the digits that changed move: up for more, down for fewer, in 220 ms.</li><li><b>Nothing left</b> The number fades out in 140 ms. A zero is never shown.</li><li><b>Large</b> Past 999 it says 999+. Screen readers hear the full number.</li><li><b>Dot</b> Opening the messages clears it.</li></ul></section>
+
+<section class="spec wide" id="loading"><h2>Loading</h2><p class="what">Grey shapes stand where the real thing will be, so nothing jumps when it arrives.</p>
+<div class="dm"><div class="row" style="margin-bottom: 14px"><button class="btn sec sm slow" onClick="{{ loadSlow }}">Load slowly</button><button class="btn sec sm fast" onClick="{{ loadFast }}">Load quickly</button><span class="m s13" role="status">{{ loadText }}</span></div>
+<div class="g4" aria-busy="{{ loadBusy }}">
+<div class="pan"><p class="lab">Card</p><div class="ld"><div class="{{ skC }}" aria-hidden="true"><span class="bn" style="width: 45%"></span><span class="bn" style="width: 70%; height: 18px; margin: 5px 0"></span><span class="bn" style="width: 58%"></span><span class="bn" style="width: 100%; height: 6px; margin: 13px 0 1px"></span></div><div class="{{ realC }}"><div class="m">Waiting in Review</div><div class="big num">160 rows</div><div class="m">118 are ready to post</div><div class="bar" style="margin-top: 14px"><i style="transform: scaleX(.74)"></i></div></div></div></div>
+<div class="pan"><p class="lab">Text</p><div class="ld"><div class="{{ skC }}" aria-hidden="true"><span class="bn" style="width: 52%"></span><span class="bn" style="width: 96%"></span><span class="bn" style="width: 78%"></span></div><div class="{{ realC }}"><div class="f5">Mahalaxmi Packaging</div><div class="m">Paid 1,84,500.00 on 30 Nov 2026 against two bills. The ledger now stands at nil.</div></div></div></div>
+<div class="pan"><p class="lab">List</p><div class="ld"><div class="{{ skC }}" aria-hidden="true"><div class="ls"><span class="sq"></span><span class="g"><span class="bn" style="width: 72%"></span></span><span class="bn" style="width: 64px"></span></div><div class="ls"><span class="sq"></span><span class="g"><span class="bn" style="width: 56%"></span></span><span class="bn" style="width: 64px"></span></div></div><div class="{{ realC }}"><div class="ls"><span class="sq0" aria-hidden="true">KA</span><span class="g">Kaveri Agencies</span><span class="num">46,200.00</span></div><div class="ls"><span class="sq0" aria-hidden="true">SH</span><span class="g">Sunrise Hardware</span><span class="num">8,940.00</span></div></div></div></div>
+<div class="pan"><p class="lab">Spinner</p><div class="ld" style="min-height: 88px; align-items: center"><div class="{{ spC }}" aria-hidden="true"><div class="row m" style="justify-content: center"><span class="ring"></span>Checking the GSTIN</div></div><div class="{{ realC }}"><div class="row" style="justify-content: center; gap: 8px"><svg class="i tone-g" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>The GSTIN is active</div></div></div></div></div>
+<div class="when"><p><b>Under 200 ms</b>Show nothing. A flash is worse than a short wait.</p><p><b>You know the shape</b>Grey shapes, for cards, text and lists.</p><p><b>One small answer</b>A spinner with words, in a button or a line.</p><p><b>Longer than 5 s</b>A progress bar, or a job in the corner.</p></div></div>
+<ul class="rules"><li><b>Match</b> The grey shapes take the same space as what replaces them.</li><li><b>Swap</b> Shapes fade out in 140 ms as the real thing fades in over 200 ms.</li><li><b>Quick</b> Load quickly takes 120 ms, so no grey shapes appear.</li></ul></section>
+
+<section class="spec c5" id="progress"><h2>Progress</h2><p class="what">A number when there is one. An honest wait when there is not.</p>
+<div class="dm"><p class="lab">Known</p><div class="pt"><span class="f5 num">{{ pgText }}</span><span class="m">{{ pgLeft }}</span></div><div class="bar" role="progressbar" aria-label="Rows read" aria-valuemin="0" aria-valuemax="118" aria-valuenow="{{ pgN }}"><i style="transform: {{ pgX }}"></i></div>
+<div class="row" style="margin-top: 14px"><button class="btn sec sm pg" onClick="{{ pgGo }}">{{ pgBtn }}</button></div>
+<p class="lab" style="margin-top: 26px">Unknown</p><div class="pt"><span class="f5" role="status">{{ unText }}</span></div><div class="bar" role="progressbar" aria-label="Fetching from the GST portal"><i class="{{ unC }}"></i><i style="transform: {{ unX }}"></i></div>
+<div class="row" style="margin-top: 14px"><button class="btn sec sm un1" onClick="{{ unGo }}">{{ unBtn }}</button></div></div>
+<ul class="rules"><li><b>Time left</b> Worked out from the rows read in the last 2 s. It waits for four readings first.</li><li><b>Stuck</b> If no row comes for 1.5 s, the time left goes and the words say so. Row 82 shows this.</li><li><b>Stop</b> Keeps what is read. Carry on starts from the same row.</li><li><b>Unknown</b> No percentage is made up. The bar moves only while work is going on.</li></ul></section>
+
+<section class="spec c7" id="job"><h2>Background job</h2><p class="what">Long work sits in the corner while you carry on. It never blocks the page or takes the keyboard from you.</p>
+<div class="dm stage js"><button class="btn sec jgo" disabled="{{ jBusy }}" ref="{{ jGo }}" onClick="{{ jStart }}">Read 3 statements</button><label class="fld"><span class="lab">Narration, so you can type meanwhile</span><input class="inp" type="text" placeholder="Being payment for boxes"></label>
+<div class="{{ jcC }}" role="group" aria-label="Reading statements"><div class="jh"><sc-if value="{{ jDone }}" hint-placeholder-val="{{ true }}"><span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="draw" d="M5 12l5 5 9-10"></path></svg></span></sc-if><sc-if value="{{ jBusy }}" hint-placeholder-val="{{ false }}"><svg class="pie" viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9"></circle><circle class="fg" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ jOff }}" transform="rotate(-90 12 12)"></circle></svg></sc-if><span class="g f5 num">{{ jTitle }}</span><button class="x" ref="{{ jFoldRef }}" aria-label="{{ jXLabel }}" onClick="{{ jX }}">{{ jXs }}</button></div>
+<div><sc-for list="{{ jFiles }}" as="f" hint-placeholder-count="3"><div class="jf"><span>{{ f.name }}</span><span class="st num"><sc-if value="{{ f.ok }}" hint-placeholder-val="{{ true }}"><svg class="i tone-g" viewBox="0 0 24 24" aria-hidden="true"><path class="draw" d="M5 12l5 5 9-10"></path></svg></sc-if>{{ f.st }}</span></div></sc-for></div></div>
+<button class="{{ jpC }}" ref="{{ jPill }}" onClick="{{ jOpen }}" aria-label="{{ jpLabel }}"><sc-if value="{{ jDone }}" hint-placeholder-val="{{ true }}"><span class="tk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="draw" d="M5 12l5 5 9-10"></path></svg></span></sc-if><sc-if value="{{ jBusy }}" hint-placeholder-val="{{ false }}"><svg class="pie" viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9"></circle><circle class="fg" cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ jOff }}" transform="rotate(-90 12 12)"></circle></svg></sc-if><span class="num">{{ jShort }}</span></button>
+<span class="vh" role="status">{{ jSay }}</span></div>
+<ul class="rules"><li><b>Fold</b> Shrinks into the corner in 140 ms and leaves a small button. Press that to open it again in 240 ms.</li><li><b>Finish</b> The ring becomes a tick that draws itself in 280 ms. If it was folded, it stays folded.</li><li><b>Close</b> The cross comes only when the work is over. Before that you can only fold it.</li><li><b>Keyboard</b> Folding moves the focus to the small button, and opening moves it back.</li></ul></section>
+
+<section class="spec c7" id="assist"><h2>Assistant at work</h2><p class="what">Rows fill in one at a time, so you can follow it and step in.</p>
+<div class="dm"><div class="as"><svg class="{{ spk }}" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4l1.700 4.800L16.500 10.500l-4.800 1.700L10 17l-1.700-4.800L3.500 10.500l4.800-1.700zM18 15l.9 2.100L21 18l-2.100.9L18 21l-.9-2.100L15 18l2.100-.9z"></path></svg><span class="g" role="status">{{ aText }}</span><span class="bar" role="progressbar" aria-label="Rows filled in" aria-valuemin="0" aria-valuemax="6" aria-valuenow="{{ aN }}"><i style="transform: {{ aX }}"></i></span><span class="row" style="gap: 4px"><sc-if value="{{ aRun }}" hint-placeholder-val="{{ false }}"><button class="btn ghost sm" onClick="{{ aPause }}">{{ aPauseL }}</button></sc-if><button class="btn sec sm amain" onClick="{{ aMain }}">{{ aMainL }}</button></span></div>
+<div class="ar hd" aria-hidden="true"><span>Date</span><span>Party</span><span>Ledger</span><span>Stage</span><span class="num">Amount</span></div>
+<div role="list"><sc-for list="{{ aRows }}" as="r" hint-placeholder-count="6"><div class="{{ r.cls }}" role="listitem"><span class="m">{{ r.date }}</span><span class="f5">{{ r.party }}</span><span><sc-if value="{{ r.put }}" hint-placeholder-val="{{ true }}"><span class="rise">{{ r.ledger }}</span></sc-if><sc-if value="{{ r.read }}" hint-placeholder-val="{{ false }}"><span class="m">Choosing</span></sc-if><sc-if value="{{ r.blank }}" hint-placeholder-val="{{ false }}"><span class="m">Not chosen</span></sc-if></span><span><sc-if value="{{ r.put }}" hint-placeholder-val="{{ true }}"><span class="{{ r.tc }}">{{ r.svg }}{{ r.tn }}</span></sc-if><sc-if value="{{ r.wait }}" hint-placeholder-val="{{ false }}"><span class="m s13">{{ r.waitText }}</span></sc-if><sc-if value="{{ r.need }}" hint-placeholder-val="{{ false }}"><span class="tag b"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Needs a ledger</span></sc-if></span><span class="num">{{ r.amt }}</span></div></sc-for></div>
+<div class="as am"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"></path></svg><span class="g">Today's limit is reached. 42 rows wait until tomorrow, or choose their ledgers yourself.</span></div></div>
+<ul class="rules"><li><b>Placed</b> The row turns pale blue for a moment and clears in 1.1 s. Nothing scrolls or moves.</li><li><b>Not sure</b> It still gives its best guess, marked Check. Nothing is posted.</li><li><b>Pause</b> Holds the waiting rows. Resume goes on from the same row.</li><li><b>Stop</b> Works at once. Filled rows stay and the rest are yours to choose.</li><li><b>Cannot go on</b> The bar is amber, as shown, and says when it starts again.</li></ul></section>
+
+<section class="spec c5" id="save"><h2>Autosave line</h2><p class="what">For notes and drafts that save as you type. It sits right under the field.</p>
+<div class="dm"><label class="fld"><span class="lab">Note for the senior CA</span><textarea class="inp" onInput="{{ svType }}" ref="{{ svRef }}" aria-describedby="svline" placeholder="Type here to see it save"></textarea></label>
+<div class="sv" id="svline" role="status"><sc-if value="{{ sv.idle }}" hint-placeholder-val="{{ true }}"><span>Saves as you type</span></sc-if><sc-if value="{{ sv.busy }}" hint-placeholder-val="{{ false }}"><span><span class="ring" aria-hidden="true"></span>Saving</span></sc-if><sc-if value="{{ sv.ok }}" hint-placeholder-val="{{ false }}"><span><svg class="i tone-g" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{ sv.text }}</span></sc-if><sc-if value="{{ sv.bad }}" hint-placeholder-val="{{ false }}"><span><svg class="i tone-r" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v5M12 16h.01"></path></svg><span class="tone-r f5">Could not save</span><button class="lk" onClick="{{ svRetry }}">Try again</button></span></sc-if></div>
+<label class="ck"><input type="checkbox" checked="{{ svFail }}" onChange="{{ svFlip }}">Make saving fail</label>
+<p class="lab" style="margin: 20px 0 6px">What each one looks like</p>
+<div class="box"><div class="ls" style="height: 40px"><span class="row m s13" style="gap: 7px"><span class="ring" style="width: 13px; height: 13px; border-width: 1.7px; animation: none" aria-hidden="true"></span>Saving</span></div><div class="ls" style="height: 40px; border-top: 1px solid var(--line)"><span class="row m s13" style="gap: 7px"><svg class="i tone-g" style="width: 15px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Saved just now</span></div><div class="ls" style="height: 40px; border-top: 1px solid var(--line)"><span class="row s13 tone-r f5" style="gap: 7px"><svg class="i" style="width: 15px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v5M12 16h.01"></path></svg>Could not save</span></div></div></div>
+<ul class="rules"><li><b>When</b> 600 ms after you stop typing. Typing again waits again.</li><li><b>Saved</b> Just now for 5 s, then the time.</li><li><b>Failed</b> Your words stay in the field. Press Try again, or keep typing.</li><li><b>Space</b> The line keeps its height, so nothing moves.</li></ul></section>
+
+<section class="spec wide" id="empty"><h2>Empty states</h2><p class="what">Say why it is empty and give one next step. Three reasons, three different messages.</p>
+<div class="dm g3">
+<div class="pan es"><div class="top"><h3>Bank statements</h3><sc-if value="{{ e1b }}" hint-placeholder-val="{{ false }}"><button class="lk" ref="{{ eR.a }}" onClick="{{ e1Off }}">Remove it</button></sc-if></div>
+<sc-if value="{{ e1a }}" hint-placeholder-val="{{ true }}"><div class="mid rise"><svg class="art" viewBox="0 0 112 80" aria-hidden="true"><path class="q" d="M22 74h68"></path><path class="q" d="M30 18h30l12 12v38H30z"></path><path class="f" d="M40 8h28l12 12v42H40z"></path><path d="M68 8v12h12"></path><path class="q" d="M48 30h24M48 38h24M48 46h14"></path><path class="bl f" d="M80 48a11 11 0 1 0 0 22 11 11 0 0 0 0-22M80 54v10M75 59h10"></path></svg><h3>No statements yet</h3><p>Add a bank statement and its rows come here to review.</p><button class="btn" ref="{{ eR.b }}" onClick="{{ e1On }}">Add a statement</button></div></sc-if>
+<sc-if value="{{ e1b }}" hint-placeholder-val="{{ false }}"><div class="rise"><div class="ls"><span class="sq0" aria-hidden="true">HD</span><span class="g">HDFC Bank 4417<br><span class="m s13">1 Nov to 30 Nov 2026</span></span><span class="tag">118 rows</span></div></div></sc-if></div>
+<div class="pan es"><label class="srch"><span class="vh">Search parties</span><input class="inp" type="text" value="{{ q }}" ref="{{ eR.q }}" onChange="{{ qSet }}" onKeyDown="{{ qKey }}" placeholder="Search parties"></label>
+<sc-if value="{{ qNone }}" hint-placeholder-val="{{ true }}"><div class="mid rise"><svg class="art" viewBox="0 0 112 80" aria-hidden="true"><path class="q" d="M18 14h56M18 28h34M18 42h30M18 56h38M18 70h60"></path><path class="f" d="M66 22a18 18 0 1 0 0 36 18 18 0 0 0 0-36"></path><path d="M79 53l14 14"></path><path class="or" d="M61 35l10 10M71 35l-10 10"></path></svg><h3>No party matches {{ qShow }}</h3><p>Check the spelling, or clear the search to see all six.</p><button class="btn sec" onClick="{{ qClear }}">Clear the search</button></div></sc-if>
+<div style="margin-top: 8px"><sc-for list="{{ found }}" as="p" hint-placeholder-count="0"><div class="ls" style="height: 37px">{{ p.n }}</div></sc-for></div></div>
+<div class="pan es"><div class="top"><h3>{{ e3Title }}</h3><sc-if value="{{ e3b }}" hint-placeholder-val="{{ false }}"><button class="lk" ref="{{ eR.c }}" onClick="{{ e3Off }}">Back to Review</button></sc-if></div>
+<sc-if value="{{ e3a }}" hint-placeholder-val="{{ true }}"><div class="mid rise"><svg class="art" viewBox="0 0 112 80" aria-hidden="true"><path class="q" d="M22 74h68"></path><path class="q" d="M26 58h60v10H26zM30 48h52v10H30z"></path><path class="f" d="M34 10h44v38H34z"></path><path class="q" d="M42 20h14M42 28h10"></path><path class="gr" d="M58 32l6 6 12-14"></path></svg><h3>All 160 rows are posted</h3><p>12 bills are waiting next.</p><button class="btn" ref="{{ eR.d }}" onClick="{{ e3On }}">Go to bills</button></div></sc-if>
+<sc-if value="{{ e3b }}" hint-placeholder-val="{{ false }}"><div class="rise"><div class="ls"><span class="g">Mahalaxmi Packaging</span><span class="num">1,84,500.00</span></div><div class="ls"><span class="g">Kaveri Agencies</span><span class="num">46,200.00</span></div><div class="ls"><span class="g">Sunrise Hardware</span><span class="num">8,940.00</span></div><p class="m s13" style="padding-top: 8px">and 9 more</p></div></sc-if></div></div>
+<ul class="rules"><li><b>One step</b> One button only. Solid when it moves the work on, outlined when it only clears a search.</li><li><b>Nothing found</b> Repeats what you typed, so a slip is easy to see. Escape also clears it.</li><li><b>Motion</b> Fades up 6 px in 220 ms, once. The drawing itself never moves.</li></ul></section>
+
+<section class="spec wide" id="errors"><h2>Errors</h2><p class="what">Say what happened, what is safe and what to do. Only the part that failed is replaced.</p>
+<div class="dm g3">
+<div style="display: grid; gap: 14px; grid-template-rows: 1fr auto"><div class="pan" style="min-height: 176px"><div class="top"><h3>Money in and out</h3><sc-if value="{{ c.ok }}" hint-placeholder-val="{{ false }}"><button class="lk" ref="{{ cR.b }}" onClick="{{ cBreak }}">Fail again</button></sc-if></div>
+<sc-if value="{{ c.bad }}" hint-placeholder-val="{{ true }}"><div class="rise"><div class="row" style="flex-wrap: nowrap; align-items: flex-start" role="alert"><svg class="i tone-r" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v5M12 16h.01"></path></svg><div><div class="f5">This card could not be loaded</div><div class="m s13">The rest of the page is working.</div></div></div><button class="btn sec sm" style="margin: 14px 0 0 28px; min-width: 92px" ref="{{ cR.a }}" onClick="{{ cTry }}"><sc-if value="{{ c.busy }}" hint-placeholder-val="{{ false }}"><span class="ring" style="width: 13px; height: 13px" aria-hidden="true"></span></sc-if>{{ c.label }}</button></div></sc-if>
+<sc-if value="{{ c.ok }}" hint-placeholder-val="{{ false }}"><div class="two rise"><div><div class="m s13">Received</div><div class="big num">6,42,000.00</div></div><div><div class="m s13">Paid</div><div class="big num">4,18,650.00</div></div></div></sc-if></div>
+<div class="pan row" style="flex-wrap: nowrap; align-items: flex-start"><svg class="i m" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z"></path></svg><div><div class="f5">Not available</div><div class="m s13">You are not on this client. Ask your senior CA to add you.</div></div></div></div>
+<div class="pan es"><sc-if value="{{ g.bad }}" hint-placeholder-val="{{ true }}"><div class="mid rise" role="alert"><svg class="art" viewBox="0 0 112 80" aria-hidden="true"><path class="f" d="M20 10h72v56H20z"></path><path class="q" d="M20 22h72M28 16h.01M34 16h.01M40 16h.01"></path><path d="M34 46h12M66 46h12"></path><path class="or" d="M52 40l8 12M60 40l-8 12"></path></svg><h3>This page could not be opened</h3><p>The server did not answer. What you saved before is safe.</p><div class="row" style="justify-content: center"><button class="btn" style="min-width: 112px" ref="{{ gR.a }}" onClick="{{ gTry }}"><sc-if value="{{ g.busy }}" hint-placeholder-val="{{ false }}"><span class="ring" aria-hidden="true"></span></sc-if>{{ g.label }}</button><button class="btn sec" onClick="{{ gHome }}">Go to dashboard</button></div></div></sc-if>
+<sc-if value="{{ g.ok }}" hint-placeholder-val="{{ false }}"><div class="rise"><div class="top"><h3>{{ g.title }}</h3><button class="lk" ref="{{ gR.b }}" onClick="{{ gBreak }}">Fail again</button></div><div class="ls"><span class="g">{{ g.l1 }}</span><span class="num">{{ g.v1 }}</span></div><div class="ls"><span class="g">{{ g.l2 }}</span><span class="num">{{ g.v2 }}</span></div></div></sc-if></div>
+<div class="pan es" style="padding: 0; overflow: hidden"><div class="{{ netC }}" role="status"><div><p class="{{ netP }}">{{ netS }}{{ netText }}</p></div></div><div style="padding: 16px; flex: 1; display: flex; flex-direction: column"><h3 style="margin-bottom: 4px">Day Book</h3><div class="ls"><span class="g">Vertex Retail Pvt Ltd</span><span class="num">96,000.00</span></div><div class="ls"><span class="g">MSEDCL</span><span class="num">12,380.00</span></div><p class="m s13" style="margin: 6px 0 auto">You can still read this page while offline.</p><button class="btn sec sm" style="align-self: flex-start" onClick="{{ netFlip }}">{{ netBtn }}</button></div></div></div>
+<ul class="rules r4"><li><b>Try again</b> Shown only when it can help. A page you are not allowed to see has no such button.</li><li><b>While trying</b> The button turns to Trying at the same width, and a second press is ignored.</li><li><b>Offline</b> The bar opens in 220 ms. When you are back it turns green, says so for 1.6 s and closes in 140 ms. The button here only pretends.</li><li><b>Keyboard</b> When it works, the focus goes to the first control of what loaded.</li></ul></section>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4299}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+const IC = { ok: 'M5 12l5 5 9-10', info: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 11v5M12 8h.01', warn: 'M12 4l9 16H3zM12 10v4M12 17h.01', bad: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M9.500 9.500l5 5M14.500 9.500l-5 5' };
+const KIND = { done: ['g', IC.ok], info: ['b', IC.info], warn: ['a', IC.warn], fail: ['r', IC.bad] };
+const TAGS = {
+'Needs a ledger': ['b', 'M12 5v14M5 12h14', 'No ledger is chosen'],
+'Suggested': ['', 'M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', 'The assistant chose, you decide'],
+'Check': ['a', 'M12 5v9M12 18.500h.01', 'Look at it before posting'],
+'Ready': ['g', 'M9 5l8 7-8 7z', 'Can be posted now'],
+'Posted': ['g', IC.ok, 'It is in the books'],
+'Signed off': ['g', 'M2 12l5 5 8-10M11 16l1 1 9-10', 'The senior CA has approved'],
+'Matched': ['g', 'M5 9h14M5 15h14', 'Same in books and 2B'],
+'Amount differs': ['a', 'M5 9h14M5 15h14M16 5L8 19', 'In both, with different amounts'],
+'Not in books': ['b', 'M6 4h12v16H6zM12 9v6M9 12h6', 'In 2B, no bill entered'],
+'Not in 2B': ['a', 'M6 4h12v16H6zM9 12h6', 'Bill entered, not in 2B'],
+'Due in 6 days': ['', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v4l3 2', 'There is still time'],
+'Late': ['a', 'M12 7v6l4 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16', 'The due date has passed'],
+'Draft': ['', 'M5 19l1-4L16 5l3 3L9 18z', 'Only you can see it']
+};
+const tagC = (n) => 'tag' + (TAGS[n][0] ? ' ' + TAGS[n][0] : '');
+const PATHS = [['Mahalaxmi Packaging', '1,84,500.00', ['Suggested', 'Ready', 'Posted', 'Signed off']], ['Ramesh K', '25,000.00', ['Needs a ledger', 'Suggested', 'Ready', 'Posted']], ['Kaveri Agencies', '46,200.00', ['Not in books', 'Draft', 'Amount differs', 'Matched']]];
+const SAY = {
+done: { kind: 'done', title: 'Posted 118 rows', desc: 'HDFC Bank 4417, up to 30 Nov 2026', act: 'Undo', after: { kind: 'info', title: '118 rows are back in Review', desc: 'Nothing is posted.' } },
+fail: { kind: 'fail', title: 'GSTR-2B was not fetched', desc: 'The portal has logged you out. Log in, then fetch again.', act: 'Log in', after: { kind: 'done', title: 'Logged in', desc: 'GSTR-2B for Nov 2026 is fetched.' } },
+warn: { kind: 'warn', title: 'Bill 1182 is entered twice', desc: 'Mahalaxmi Packaging, 28 Nov 2026. Delete one before you post.' },
+info: { kind: 'info', title: 'Ledger list refreshed', desc: '214 ledgers from Tally' },
+copy: { kind: 'done', title: 'GSTIN copied' }
+};
+const NOTES = [
+{ kind: 'info', title: 'GSTR-2B for Nov 2026 comes on 14 Dec', desc: 'You can match bills after that.' },
+{ kind: 'warn', title: '3 days are missing', desc: 'This statement has no rows from 12 to 14 Nov 2026.' },
+{ kind: 'fail', title: 'This statement does not add up', desc: 'The closing balance is out by 2,400.00.', act: 'Correct row 46' },
+{ kind: 'done', title: 'Read up to 30 Nov 2026', desc: 'All 118 rows of HDFC Bank 4417.' }
+];
+const FIXED = { kind: 'done', title: 'This statement adds up', desc: 'Row 46 is corrected.' };
+const AR = [['30 Nov', 'Mahalaxmi Packaging', 'Mahalaxmi Packaging', '1,84,500.00', 'Suggested'], ['29 Nov', 'MSEDCL', 'Electricity charges', '12,380.00', 'Suggested'], ['28 Nov', 'Ramesh K', 'Staff advance', '25,000.00', 'Check'], ['27 Nov', 'Kaveri Agencies', 'Kaveri Agencies', '46,200.00', 'Suggested'], ['26 Nov', 'Vertex Retail Pvt Ltd', 'Vertex Retail Pvt Ltd', '96,000.00', 'Suggested'], ['25 Nov', 'Sunrise Hardware', 'Repairs', '8,940.00', 'Suggested']];
+const PARTIES = ['Kaveri Agencies', 'Mahalaxmi Packaging', 'MSEDCL', 'Ramesh K', 'Sunrise Hardware', 'Vertex Retail Pvt Ltd'];
+const FILES = [['HDFC Bank 4417, Sep', 40], ['HDFC Bank 4417, Oct', 32], ['HDFC Bank 4417, Nov', 46]];
+const GAP = 10, PEEK = 14, STAY = 6000;
+const svg = (d, c = 'i') => React.createElement('svg', { className: c, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, React.createElement('path', { d }));
+const R = () => React.createRef();
+class Component extends DCLogic {
+timers = new Set();
+trig = { done: R(), fail: R(), warn: R(), info: R(), copy: R() }; tv = R(); nBox = R(); nBack = R(); jFoldRef = R(); jPill = R(); jGo = R(); svRef = R();
+eR = { a: R(), b: R(), c: R(), d: R(), q: R() }; cR = { a: R(), b: R() }; gR = { a: R(), b: R() };
+nRefs = NOTES.map(R); sRefs = PATHS.map(() => [R(), R()]);
+tid = 0; clocks = {}; held = false;
+state = {
+dark: false, ts: [], all: false, hold: false,
+ns: NOTES.map((n) => ({ ...n, live: true, out: false })), nMin: 'auto',
+sw: PATHS.map(() => ({ at: 0, a: 0, b: 0, on: 0, k: '', w: 'auto' })),
+n: 160, digs: [0, 6, 1].map((d) => ({ a: d, b: d, on: 0, k: '' })), unread: true,
+load: 'real', pg: 46, pgS: 'stop', left: '', un: 'idle',
+j: 118, jS: 'done', jV: 'card', jSay: '',
+an: 3, aS: 'stop', aPut: -1,
+sv: 'idle', svAt: '', svFail: false,
+e1: false, e3: false, q: 'Kavri', cs: 'bad', gs: 'bad', net: 'on'
+};
+later(fn, ms) { const id = setTimeout(() => { this.timers.delete(id); fn(); }, ms); this.timers.add(id); return id; }
+stop(id) { clearTimeout(id); this.timers.delete(id); }
+focus(ref) { this.later(() => ref.current && ref.current.focus(), 0); }
+componentDidMount() { this.say('fail'); this.say('done'); this.measure(); if (document.fonts) document.fonts.ready.then(() => { if (!this.dead) this.measure(); }); this.onSize = () => this.measure(); window.addEventListener('resize', this.onSize); }
+componentWillUnmount() { this.dead = true; this.timers.forEach(clearTimeout); window.removeEventListener('resize', this.onSize); }
+componentDidUpdate() { this.measure(); }
+measure() {
+let ch = false;
+const bk = this.layout().bk; const ts = this.state.ts.map((t) => { if (bk[t.id]) return t; const h = t.live && t.ref.current ? t.ref.current.offsetHeight : t.h; if (h !== t.h) { ch = true; return { ...t, h }; } return t; });
+const sw = this.state.sw.map((s, i) => { const e = this.sRefs[i][s.on].current, w = e ? e.offsetWidth + 17 + 'px' : s.w; if (w !== s.w) { ch = true; return { ...s, w }; } return s; });
+if (ch) this.setState({ ts, sw });
+}
+/* toast */
+say = (name) => {
+const m = SAY[name], old = this.state.ts.find((t) => t.live && !t.out && t.title === m.title && t.kind === m.kind);
+const id = old ? old.id : ++this.tid;
+this.setState((s) => {
+if (old) return { ts: s.ts.map((t) => (t.id === old.id ? { ...t, rep: 1 - t.rep } : t)) };
+return { ts: [...(s.ts.some((t) => t.live) ? s.ts : []), { ...m, id, from: name, live: true, out: false, rep: 0, h: 0, y: 0, ref: R() }] };
+}, () => { this.clock(id, m.kind, true); this.toEnd(); });
+};
+toEnd = () => { const v = this.tv.current; if (v && this.state.all) v.scrollTop = v.scrollHeight; };
+clock(id, kind, fresh) {
+const c = this.clocks[id] || (this.clocks[id] = { left: STAY });
+this.stop(c.t); c.t = 0; if (fresh) c.left = STAY;
+if (kind === 'warn' || kind === 'fail') return;
+if (!this.held) { c.at = performance.now(); c.t = this.later(() => this.drop(id), c.left); }
+}
+syncHold = () => { this.later(() => {
+const v = this.tv.current; if (!v) return;
+const held = v.matches(':hover') || !!v.querySelector(':focus-visible') || !!this.drag;
+if (held === this.held) return; this.held = held; this.setState({ hold: held });
+this.state.ts.forEach((t) => { if (!t.live || t.out) return; const c = this.clocks[t.id]; if (held) { if (c.t) { this.stop(c.t); c.t = 0; c.left -= performance.now() - c.at; } } else this.clock(t.id, t.kind); });
+}, 0); };
+drop = (id) => {
+const t = this.state.ts.find((x) => x.id === id); if (!t || t.out) return;
+this.stop(this.clocks[id].t); const el = t.ref.current;
+if (el && el.contains(document.activeElement)) {
+const o = this.state.ts.filter((x) => x.live && !x.out && x.id !== id && this.seen(x)), nx = o.find((x) => x.id > id) || o[o.length - 1];
+const to = nx && nx.ref.current ? nx.ref.current.querySelector('.x') : this.trig[t.from].current; if (to) to.focus();
+}
+const lay = this.layout();
+this.setState((s) => ({ ts: s.ts.map((x) => (x.id === id ? { ...x, out: true, y: lay.y[id] || 0, sc: lay.s[id] || 1 } : x)) }));
+this.later(() => { delete this.clocks[id]; this.setState((s) => { const ts = s.ts.map((x) => (x.id === id ? { ...x, live: false } : x)), any = ts.some((x) => x.live); return { ts: any ? ts : [], all: ts.filter((x) => x.live && !x.out).length > 3 && s.all }; }, this.syncHold); }, 140);
+};
+clear = () => { const l = this.state.ts.filter((t) => t.live && !t.out), last = l[l.length - 1]; l.forEach((t) => this.drop(t.id)); if (last) this.trig[last.from].current.focus(); };
+act = (t) => { const inside = t.ref.current.contains(document.activeElement); this.setState((s) => ({ ts: s.ts.map((x) => (x.id === t.id ? { ...x, act: '', ...x.after, rep: 1 - x.rep } : x)) }), () => { this.clock(t.id, t.after.kind, true); if (inside) t.ref.current.querySelector('.x').focus(); this.syncHold(); }); };
+seen(t) { const l = this.state.ts.filter((x) => x.live && !x.out); return this.state.all || this.state.hold || l.indexOf(t) >= l.length - 3; }
+layout() { const l = this.state.ts.filter((t) => t.live && !t.out), open = this.state.all || this.state.hold, y = {}, s = {}, bk = {}, gone = {}, top = l.length ? l[l.length - 1].h : 0; let at = 0;
+for (let i = l.length - 1; i >= 0; i--) { const k = l.length - 1 - i, id = l[i].id;
+if (open) { y[id] = at; s[id] = 1; at += l[i].h + GAP; } else { y[id] = Math.min(k, 1) * PEEK; s[id] = k ? 0.95 : 1; bk[id] = k > 0; gone[id] = k > 1; } }
+return { y, s, bk, gone, top, h: open ? Math.max(0, at - GAP) : top + (l.length > 1 ? PEEK : 0), n: l.length }; }
+down = (e, t) => { if (e.button || e.target.closest('button') || t.out) return; const el = e.currentTarget; this.drag = { x: e.clientX, at: performance.now(), el, dx: 0 }; try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+move = (e) => { const d = this.drag; if (!d) return; const dx = e.clientX - d.x; d.dx = dx; d.el.style.transition = 'none'; d.el.style.transform = `translateX(${dx > 0 ? dx : dx * 0.15}px)`; d.el.style.opacity = dx > 0 ? Math.max(0.3, 1 - dx / 320) : 1; };
+up = (e, t) => { const d = this.drag; if (!d) return; this.drag = null; const go = e.type === 'pointerup' && d.dx > 80; d.el.style.transition = go ? 'transform .14s ease-in, opacity .14s' : 'transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s'; if (go) { d.el.style.transform = 'translateX(110%)'; d.el.style.opacity = 0; this.drop(t.id); } else { d.el.style.transform = ''; d.el.style.opacity = ''; } this.syncHold(); };
+/* notices */
+nClose = (i) => { if (this.state.ns[i].out) return; const ns = this.state.ns, o = ns.map((n, k) => k).filter((k) => k !== i && ns[k].live && !ns[k].out), nx = o.find((k) => k > i), to = nx === undefined ? o[o.length - 1] : nx, h = this.nBox.current;
+const nMin = this.state.nMin === 'auto' ? h.scrollHeight + 'px' : this.state.nMin;
+if (to !== undefined) this.nRefs[to].current.focus();
+this.setState({ nMin, ns: ns.map((n, k) => (k === i ? { ...n, out: true } : n)) });
+this.later(() => this.setState((s) => ({ ns: s.ns.map((n, k) => (k === i ? { ...n, live: false } : n)) }), () => { if (to === undefined) this.nBack.current.focus(); }), 180); };
+nReset = () => this.setState({ nMin: 'auto', ns: NOTES.map((n) => ({ ...n, live: true, out: false })) }, () => this.nRefs[0].current.focus());
+nFix = (i) => this.setState((s) => ({ ns: s.ns.map((n, k) => (k === i ? { ...n, act: '', ...FIXED, fixed: true } : n)) }), () => this.nRefs[i].current.focus());
+/* tags */
+step = () => this.setState((s) => { const end = s.sw[0].at === 3; return { sw: s.sw.map((w) => { const at = end ? 0 : w.at + 1, on = 1 - w.on; return { ...w, at, on, [on ? 'b' : 'a']: at, k: on ? 'up' : 'up2' }; }) }; });
+/* counts */
+count = (f) => this.setState((s) => { const n = Math.max(0, f(s.n)); if (n === s.n) return null; const show = Math.min(n, 999), dir = n > s.n ? 'up' : 'dn'; if (n === 0) return { n }; return { n, digs: s.digs.map((d, i) => { const v = Math.floor(show / 10 ** i) % 10, cur = d.on ? d.b : d.a; if (v === cur || (i && show < 10 ** i)) return { ...d, k: '' }; const on = 1 - d.on; return { on, a: on ? cur : v, b: on ? v : cur, k: dir }; }) }; });
+/* loading */
+loadIt = (ms) => { this.stop(this.l1); this.stop(this.l2); this.setState({ load: 'blank', took: ms }); this.l1 = this.later(() => this.setState({ load: 'sk' }), 200); this.l2 = this.later(() => { this.stop(this.l1); this.setState({ load: 'real' }); }, ms); };
+/* progress */
+pgGo = () => { const s = this.state; if (s.pgS === 'run' || s.pgS === 'slow') { this.stop(this.pt); this.setState({ pgS: 'stop', left: '' }); return; } const at = s.pgS === 'done' ? 0 : s.pg; this.smp = []; this.pi = 0; this.lastRow = performance.now(); this.stall = 0; this.setState({ pg: at, pgS: 'run', left: '' }); this.pt = this.later(this.pgTick, 250); };
+pgTick = () => { const now = performance.now(); let n = this.state.pg;
+if (n === 82 && this.stall < 10) { this.stall++; if (now - this.lastRow > 1500) this.setState({ pgS: 'slow', left: '' }); this.pt = this.later(this.pgTick, 250); return; }
+const add = [3, 1, 2, 4, 2, 3, 1, 3][this.pi++ % 8]; n = Math.min(n < 82 ? 82 : 118, n + add); if (now - this.lastRow > 1500) this.smp = []; this.lastRow = now; this.smp = [...this.smp, [now, n]].filter((x) => now - x[0] <= 2000);
+let left = ''; if (this.smp.length >= 4) { const a = this.smp[0], z = this.smp[this.smp.length - 1], sec = ((118 - n) * (z[0] - a[0])) / (z[1] - a[1]) / 1000; left = sec > 5 ? `About ${Math.ceil(sec / 5) * 5} seconds left` : 'A few seconds left'; }
+if (n === 118) { this.setState({ pg: n, pgS: 'done', left: '' }); return; } this.setState({ pg: n, pgS: 'run', left }); this.pt = this.later(this.pgTick, 250); };
+unGo = () => { if (this.state.un === 'run') { this.stop(this.ut); this.setState({ un: 'idle' }); return; } this.setState({ un: 'run' }); this.ut = this.later(() => this.setState({ un: 'done' }), 3200); };
+/* job */
+jStart = () => { if (this.state.jS === 'run') return; this.setState({ j: 0, jS: 'run', jV: 'card', jSay: 'Reading 3 statements' }); this.jt = this.later(this.jTick, 300); };
+jTick = () => { const n = Math.min(118, this.state.j + [5, 3, 6, 4, 2, 5][Math.floor(this.state.j / 3) % 6]); if (n === 118) { this.setState({ j: n, jS: 'done', jSay: '3 statements are read' }); return; } this.setState({ j: n }); this.jt = this.later(this.jTick, 200); };
+jX = () => { if (this.state.jS === 'run') this.setState({ jV: 'pill' }, () => this.focus(this.jPill)); else this.setState({ jV: 'none' }, () => this.focus(this.jGo)); };
+/* assistant */
+aMain = () => { const s = this.state.aS; if (s === 'run' || s === 'pause') { this.stop(this.at); this.setState({ aS: 'stop' }); return; } if (s === 'done') { this.setState({ an: 0, aS: 'run', aPut: -1 }); } else this.setState({ aS: 'run', aPut: -1 }); this.at = this.later(this.aTick, 800); };
+aPause = () => { if (this.state.aS === 'run') { this.stop(this.at); this.setState({ aS: 'pause' }); } else { this.setState({ aS: 'run' }); this.at = this.later(this.aTick, 800); } };
+aTick = () => { const an = this.state.an + 1; if (an < 6) this.at = this.later(this.aTick, 800); this.setState({ an, aPut: an - 1, aS: an === 6 ? 'done' : 'run' }); };
+/* autosave */
+svType = () => { this.stop(this.sd); this.stop(this.sg); this.sd = this.later(this.svRun, 600); };
+svRun = () => { this.stop(this.sd); this.stop(this.sg); this.setState({ sv: 'busy' }); this.sd = this.later(() => { if (this.state.svFail) { this.setState({ sv: 'bad' }); return; } this.setState({ sv: 'ok', svAt: '' }); const at = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); this.sg = this.later(() => this.setState({ svAt: at }), 5000); }, 700); };
+/* errors */
+retry(key, refs, to) { if (this.state[key] !== 'bad') return; this.setState({ [key]: 'busy' }); this.later(() => { if (this.state[key] !== 'busy') return; const inside = refs.a.current === document.activeElement; this.setState({ [key]: to }, () => { if (inside) refs.b.current.focus(); }); }, 1000); }
+netFlip = () => { this.stop(this.nt); if (this.state.net === 'off') { this.setState({ net: 'back' }); this.nt = this.later(() => this.setState({ net: 'on' }), 1600); } else this.setState({ net: 'off' }); };
+renderVals() {
+const s = this.state, lay = this.layout(), run = s.jS === 'run';
+const say = {}; Object.keys(SAY).forEach((k) => { say[k] = () => this.say(k); });
+let acc = 0;
+const needN = 6 - s.an, many = lay.n > 1, term = s.q.trim(), found = PARTIES.filter((p) => p.toLowerCase().includes(term.toLowerCase()));
+const pgRun = s.pgS === 'run' || s.pgS === 'slow', loading = s.load !== 'real';
+return {
+root: 'k' + (s.dark ? ' dark' : ''), themeLabel: s.dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !s.dark })),
+trig: this.trig, say, tv: this.tv, syncHold: this.syncHold, noToast: lay.n === 0, tvClass: 'tv' + (many ? ' up' : '') + (s.all || s.hold ? ' all' : ''), tlH: lay.h + 'px', manyToasts: many, toastCount: lay.n + ' messages', canFold: false, unfolded: String(s.all), foldLabel: s.all ? 'Show fewer' : `Show ${lay.n - 3} more`, foldToasts: () => this.setState({ all: !s.all }, this.toEnd), clearToasts: this.clear,
+toasts: s.ts.map((t) => { const timed = t.kind === 'done' || t.kind === 'info', hid = !t.out && !this.seen(t); return { live: t.live, ref: t.ref, role: timed ? 'status' : 'alert', title: t.title, desc: t.desc, act: t.act, timed: timed && !t.out, svg: svg(KIND[t.kind][1], 'i tone-' + KIND[t.kind][0]), y: `translateY(${-(t.out ? t.y : lay.y[t.id] || 0)}px) scale(${t.out ? (t.sc || 1) : (lay.s[t.id] || 1)})`, hh: lay.bk[t.id] && !t.out ? lay.top + 'px' : 'auto', c1: 't1' + (hid ? ' hid' : '') + (lay.bk[t.id] && !t.out ? ' bk' : '') + (lay.gone[t.id] && !t.out ? ' gone' : '') + (t.out ? ' lv' : ''), c3: 't3' + (t.out ? ' out' : ''), cx: 'tx' + (t.rep ? ' r1' : ' r0'), ct: 'tm r' + t.rep + (s.hold ? ' hold' : ''), closeLabel: 'Close: ' + t.title, close: () => this.drop(t.id), doAct: () => this.act(t), key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.drop(t.id); } }, down: (e) => this.down(e, t), move: this.move, up: (e) => this.up(e, t) }; }),
+nBox: this.nBox, nBack: this.nBack, nMin: s.nMin, nReset: this.nReset, nGone: s.ns.every((n) => !n.live),
+notices: s.ns.map((n, i) => ({ live: n.live, title: n.title, desc: n.desc, act: n.act, role: n.kind === 'fail' ? 'alert' : 'status', cls: 'nt' + (n.out ? ' out' : ''), box: 'nb' + (n.kind === 'warn' ? ' a' : n.kind === 'fail' ? ' r' : ''), svg: svg(KIND[n.kind][1], 'i tone-' + KIND[n.kind][0]), cx: 'tx' + (n.fixed ? ' r1' : ''), ref: this.nRefs[i], closeLabel: 'Close: ' + n.title, close: () => this.nClose(i), fix: () => this.nFix(i) })),
+tagSet: Object.keys(TAGS).map((n) => ({ name: n, cls: tagC(n), svg: svg(TAGS[n][1]), why: TAGS[n][2] })),
+step: this.step, stepLabel: s.sw[0].at === 3 ? 'Back to the start' : 'Next step',
+swaps: PATHS.map((p, i) => { const w = s.sw[i], a = p[2][w.a], b = p[2][w.b]; return { name: p[0], amt: p[1], cls: tagC(p[2][w.at]) + ' swap', w: w.w, ta: a, tb: b, sa: svg(TAGS[a][1]), sb: svg(TAGS[b][1]), ca: `ly ${w.on ? 'off' : 'on'} ${w.k}`, cb: `ly ${w.on ? 'on' : 'off'} ${w.k}`, ha: String(!!w.on), hb: String(!w.on), ra: this.sRefs[i][0], rb: this.sRefs[i][1] }; }),
+cntText: s.n + ' waiting', cntClass: 'cnt num' + (s.n ? '' : ' none'), pillClass: 'pillc' + (s.n ? '' : ' none'), over: s.n > 999,
+digits: s.digs.map((d, i) => ({ a: d.a, b: d.b, cls: 'dg' + (i && Math.min(s.n || 1, 999) < 10 ** i ? ' gone' : ''), ca: (d.on ? 'off ' : 'on ') + d.k, cb: (d.on ? 'on ' : 'off ') + d.k })),
+less1: () => this.count((n) => n - 1), more25: () => this.count((n) => n + 25), more900: () => this.count((n) => n + 900), none0: () => this.count(() => 0),
+bellLabel: s.unread ? 'Messages, one is new' : 'Messages, nothing new', bellText: s.unread ? 'One is new' : 'All read', dotClass: 'dot' + (s.unread ? '' : ' none'), readAll: () => this.setState({ unread: false }), newMsg: () => this.setState({ unread: true }),
+loadSlow: () => this.loadIt(1800), loadFast: () => this.loadIt(120), loadBusy: String(loading), loadText: s.load === 'real' ? 'Loaded' : 'Loading', skC: 'sk' + (s.load === 'sk' ? ' show' : ''), spC: 'sk' + (s.load === 'sk' ? ' show' : ''), realC: 'real' + (loading ? ' hide' : ''),
+pgN: s.pg, pgX: `scaleX(${s.pg / 118})`, pgText: s.pgS === 'done' ? '118 rows are read' : s.pgS === 'stop' ? `Stopped at ${s.pg} of 118 rows` : `Reading ${s.pg} of 118 rows`, pgLeft: s.pgS === 'slow' ? 'This row is slow' : s.left, pgBtn: pgRun ? 'Stop' : s.pgS === 'done' ? 'Read again' : 'Carry on', pgGo: this.pgGo,
+unText: { idle: 'Not started', run: 'Fetching GSTR-2B from the portal', done: 'GSTR-2B for Nov 2026 is here' }[s.un], unC: 'un' + (s.un === 'run' ? ' go' : ''), unX: s.un === 'done' ? 'none' : 'scaleX(0)', unBtn: { idle: 'Fetch GSTR-2B', run: 'Stop', done: 'Fetch again' }[s.un], unGo: this.unGo,
+jBusy: run, jDone: !run, jGo: this.jGo, jStart: this.jStart, jOff: 100 - (s.j / 118) * 100, jTitle: run ? `Reading ${s.j} of 118 rows` : '3 statements are read', jShort: run ? `${s.j} of 118` : 'All read', jpLabel: run ? 'Reading statements. Show the details' : '3 statements are read. Show the details', jcC: 'jc' + (s.jV === 'card' ? '' : ' off'), jpC: 'jp' + (s.jV === 'pill' ? '' : ' off'), jX: this.jX, jXLabel: run ? 'Fold into the corner' : 'Close', jXs: svg(run ? 'M6 12h12' : 'M6 6l12 12M18 6L6 18'), jFoldRef: this.jFoldRef, jPill: this.jPill, jOpen: () => this.setState({ jV: 'card' }, () => this.focus(this.jFoldRef)), jSay: s.jSay,
+jFiles: FILES.map((f) => { const d = Math.max(0, Math.min(f[1], s.j - acc)); acc += f[1]; return { name: f[0], ok: d === f[1], st: d === f[1] ? f[1] + ' rows' : d ? `${d} of ${f[1]}` : 'Waiting' }; }),
+spk: 'i spk' + (s.aS === 'run' ? ' go' : ''), aN: s.an, aX: `scaleX(${s.an / 6})`, aRun: s.aS === 'run' || s.aS === 'pause', aPause: this.aPause, aPauseL: s.aS === 'pause' ? 'Resume' : 'Pause', aMain: this.aMain, aMainL: { run: 'Stop', pause: 'Stop', stop: 'Carry on', done: 'Start over' }[s.aS],
+aText: { run: `Choosing ledgers, ${s.an} of 6 rows`, pause: `Paused. ${needN} ${needN === 1 ? 'row is' : 'rows are'} waiting`, stop: `Stopped. ${s.an} filled, ${needN} left`, done: 'All 6 rows are filled. Please check them' }[s.aS],
+aRows: AR.map((r, i) => { const put = i < s.an, read = i === s.an && s.aS === 'run', on = s.aS === 'run' || s.aS === 'pause'; return { date: r[0], party: r[1], ledger: r[2], amt: r[3], tn: r[4], tc: tagC(r[4]), svg: svg(TAGS[r[4]][1]), put, read, blank: !put && !read, wait: !put && on, need: !put && !on, waitText: read ? 'Reading' : 'Waiting', cls: 'ar' + (i === s.aPut ? ' put' : '') }; }),
+svType: this.svType, svRetry: () => { this.svRef.current.focus(); this.setState({ svFail: false }, this.svRun); }, svRef: this.svRef, svFail: s.svFail, svFlip: () => this.setState({ svFail: !s.svFail }), sv: { idle: s.sv === 'idle', busy: s.sv === 'busy', ok: s.sv === 'ok', bad: s.sv === 'bad', text: s.svAt ? 'Saved at ' + s.svAt : 'Saved just now' },
+eR: this.eR, e1a: !s.e1, e1b: s.e1, e1On: () => this.setState({ e1: true }, () => this.eR.a.current.focus()), e1Off: () => this.setState({ e1: false }, () => this.eR.b.current.focus()),
+q: s.q, qShow: '"' + (term.length > 18 ? term.slice(0, 18) + '...' : term) + '"', qSet: (e) => this.setState({ q: e.target.value }), qKey: (e) => { if (e.key === 'Escape' && s.q) { e.preventDefault(); this.setState({ q: '' }); } }, qClear: () => { this.setState({ q: '' }); this.eR.q.current.focus(); }, qNone: !found.length, found: found.map((n) => ({ n })),
+e3a: !s.e3, e3b: s.e3, e3Title: s.e3 ? 'Bills' : 'Review', e3On: () => this.setState({ e3: true }, () => this.eR.c.current.focus()), e3Off: () => this.setState({ e3: false }, () => this.eR.d.current.focus()),
+cR: this.cR, gR: this.gR, c: { bad: s.cs !== 'ok', busy: s.cs === 'busy', ok: s.cs === 'ok', label: s.cs === 'busy' ? 'Trying' : 'Try again' }, cTry: () => this.retry('cs', this.cR, 'ok'), cBreak: () => this.setState({ cs: 'bad' }, () => this.cR.a.current.focus()),
+g: { bad: s.gs === 'bad' || s.gs === 'busy', busy: s.gs === 'busy', ok: s.gs === 'ok' || s.gs === 'home', label: s.gs === 'busy' ? 'Trying' : 'Try again', ...(s.gs === 'home' ? { title: 'Dashboard', l1: 'Rows waiting', v1: '160', l2: 'Bills waiting', v2: '12' } : { title: 'Trial Balance', l1: 'Total debit', v1: '24,86,300.00', l2: 'Total credit', v2: '24,86,300.00' }) }, gTry: () => this.retry('gs', this.gR, 'ok'), gHome: () => this.setState({ gs: 'home' }, () => this.gR.b.current.focus()), gBreak: () => this.setState({ gs: 'bad' }, () => this.gR.a.current.focus()),
+netFlip: this.netFlip, netC: 'net' + (s.net === 'on' ? '' : ' show'), netP: s.net === 'off' ? '' : 'ok', netS: svg(s.net === 'off' ? 'M4 4l16 16M5 12.500a10 10 0 0 1 4-2.400M19 12.500a10 10 0 0 0-5.500-2.900M8.500 16a5 5 0 0 1 6-.8M12 19.500h.01' : IC.ok), netText: s.net === 'off' ? 'You are offline. Changes will not save until you are back.' : 'You are back online', netBtn: s.net === 'off' ? 'Come back online' : 'Go offline'
+};
+}
+}
+</script>
+</body>
+</html>

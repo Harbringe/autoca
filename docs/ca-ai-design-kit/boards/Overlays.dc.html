@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menus, dialogs and panels</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.k select{cursor:pointer}.k select[data-open]{border-color:var(--blue)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.sel .i{transition:rotate .2s var(--io)}.sel select[data-open]~.i{rotate:180deg}
+.pick{position:fixed;inset:auto;margin:0;border:0;padding:0;width:max-content;max-width:340px;overflow:hidden;display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-radius:12px;box-shadow:var(--s3);font-size:14px;line-height:20px;font-weight:400;text-align:left;transform-origin:top left;animation:popIn .2s var(--out)}.pick.up{transform-origin:bottom left}.pick.out{animation:popOut .14s var(--io) forwards;pointer-events:none}
+.pick-f{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);color:var(--mute);flex:none}.pick-f input{flex:1;min-width:0;height:40px;border:0;padding:0;background:none;color:var(--ink)}.k .pick-f input:focus{outline:0}.pick-f input::placeholder{color:var(--mute);opacity:1}
+.pick-l{position:relative;overflow-y:auto;overscroll-behavior:contain;max-height:262px;padding:5px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}.k .pick-l:focus{outline:0}.pick-l p{padding:10px;color:var(--mute);font-size:13px}
+.pick-o{display:flex;align-items:center;gap:12px;min-height:36px;padding:7px 10px;border-radius:8px;cursor:default;user-select:none}.pick-o span{flex:1;min-width:0}.pick-o.hi{background:var(--hover)}.pick-o svg{color:var(--blue)}
+.gr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:16px}
+.gr>.spec{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;margin-bottom:16px}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}
+.rules{align-content:start}.c12 .what,.c8 .what{max-width:none}.rules.wide{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:6px 32px}
+.i{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.stage{position:relative;background:var(--bg);border-radius:12px;isolation:isolate;min-width:0}
+.stage.clip{overflow:hidden}
+.page{position:absolute;inset:0;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.bar{display:flex;align-items:center;gap:10px;min-height:32px}.bar h3{flex:1;font-size:15px;line-height:20px;font-weight:600;outline:0}
+.sub{display:block;font-size:13px;line-height:18px;font-weight:400;color:var(--mute)}
+.sheetcard{background:var(--card);border-radius:12px;box-shadow:var(--s1)}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px 6px 16px;border-top:1px solid var(--line)}.row:first-child{border-top:0}
+.grow{flex:1;min-width:0}.strong{font-weight:500}
+.note{font-size:13px;line-height:18px;color:var(--mute);display:flex;align-items:center;gap:10px;min-height:32px}
+.txt{border:0;background:none;padding:2px 4px;border-radius:6px;font-size:13px;font-weight:500;color:var(--link)}.txt:hover{background:var(--hover)}
+.key{font-size:13px;color:var(--mute);margin-left:auto;padding-left:16px;white-space:nowrap}
+.kb{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;border:1px solid var(--rule);font-size:13px;line-height:18px;color:var(--mute);background:var(--card);white-space:nowrap}
+/* one rule for everything that opens: the finished look here, where it comes from in starting-style, where it goes in .out */
+.ov{transition:opacity .2s var(--out),transform .2s var(--out)}
+@starting-style{.ov{opacity:0;transform:scale(.95)}}
+.ov.out{opacity:0;transform:scale(.98);transition-duration:.14s;pointer-events:none}
+.scrim{position:absolute;inset:0;background:var(--scrim);border-radius:inherit;z-index:5;transition:opacity .22s}
+@starting-style{.scrim{opacity:0}}
+.scrim.out{opacity:0;transition-duration:.14s;pointer-events:none}
+.float{position:absolute;left:0;top:0;z-index:8;outline:0}
+.glide{position:absolute;left:5px;right:5px;top:0;border-radius:8px;background:color-mix(in srgb,var(--ink) 7%,var(--card));transition:transform .12s var(--io),height .12s var(--io),background .12s;pointer-events:none}
+.glide.bad{background:var(--red-bg)}
+.mnu{width:226px}.mnu .item{position:relative;outline:0}.mnu .item:hover{background:none}.mnu [role=menu]{outline:0}
+.mnu .item .i{color:var(--mute)}.item.del,.mnu .item.del .i{color:var(--red-tx)}
+.sep{height:1px;background:var(--line);margin:5px 6px}
+.sub-m{position:absolute;width:206px;z-index:2}
+.more{border:0;background:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute);transition:background .14s,color .14s}.more:hover,.more[aria-expanded=true]{background:var(--hover);color:var(--ink)}
+.more[aria-disabled=true]{opacity:.4;cursor:default;background:none}
+.fig{border:0;background:none;padding:2px 0;border-radius:4px;text-decoration:underline dotted var(--ctl);text-underline-offset:5px;text-decoration-thickness:1.5px;transition:color .14s}.fig:hover,.fig[aria-expanded=true]{color:var(--link)}
+.made{width:300px;max-width:calc(100% - 16px);padding:14px 16px 12px}.moves{transition:opacity .2s var(--out),transform .2s var(--out),translate .2s var(--io)}
+.sum{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:5px 0}.sum.tot{border-top:1px solid var(--rule);margin-top:5px;padding-top:9px;font-weight:600}
+.x{border:0;background:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--mute);margin:-4px -6px -4px 0;flex:none}.x:hover{background:var(--hover);color:var(--ink)}
+.rail{position:absolute;left:0;top:0;bottom:0;width:56px;background:var(--side);border-radius:12px 0 0 12px;border-right:1px solid var(--line);padding:12px 8px;display:grid;gap:4px;align-content:start}
+.rail button{width:40px;height:40px;border:0;border-radius:10px;background:none;display:grid;place-items:center;color:var(--mute);transition:background .14s,color .14s}.rail button:hover{color:var(--ink);background:var(--hover)}.rail button[aria-current]{background:var(--card);color:var(--ink);box-shadow:var(--s2)}.k.dark .rail button[aria-current]{background:var(--hover)}
+.tip{background:var(--btn);color:var(--onb);border-radius:8px;padding:6px 10px;font-size:13px;line-height:20px;max-width:196px;width:max-content;display:flex;gap:10px;transition:opacity .12s,transform .12s var(--out)}
+.tip.moves{transition:opacity .12s,transform .12s var(--out),translate .12s var(--io)}.tip i{font-style:normal;opacity:.72}
+@starting-style{.tip{opacity:0;transform:scale(.97)}}
+.tip.out{opacity:0;transform:none;transition-duration:.1s}
+.off{opacity:.55;cursor:default}.btn.off:hover{background:var(--btn)}.btn.bad.off:hover{background:var(--red)}.po{min-width:124px}.rm{min-width:158px}.btn.off:active{transform:none}
+.dlg{position:absolute;z-index:8;left:0;right:0;top:0;bottom:0;margin:auto;height:fit-content;width:calc(100% - 32px);max-width:456px;max-height:calc(100% - 32px);background:var(--card);border-radius:16px;box-shadow:var(--s3);outline:0;display:flex;flex-direction:column;transition-duration:.24s}
+.dh{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px}.dh h3{flex:1;font-size:16px;line-height:24px;font-weight:600}
+.db{overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 18px;border-top:1px solid var(--line);display:grid;gap:14px;outline-offset:-2px}
+.df{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line);min-height:69px}
+.df .grow{line-height:18px}.swapin{transition:opacity .2s,transform .2s var(--out)}@starting-style{.swapin{opacity:0;transform:translateY(8px)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.f label{display:block;font-size:13px;line-height:18px;color:var(--mute);margin-bottom:6px}.f textarea.inp{height:64px;padding:9px 12px;resize:none;display:block}
+.inp[aria-invalid=true]{border-color:var(--red)}.err{font-size:13px;line-height:18px;color:var(--red-tx);margin-top:6px}
+.sel{position:relative;display:block}.sel select{appearance:none;padding-right:34px}.sel .i{position:absolute;right:11px;top:12px;width:16px;height:16px;color:var(--mute);pointer-events:none}
+.fresh{animation:fresh 1.4s var(--io)}@keyframes fresh{from,40%{background:var(--sel)}}
+.cb{padding:0 20px 18px;display:grid;gap:14px;color:var(--mute)}.cb b{font-weight:500;color:var(--ink)}
+.gs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule);border-radius:10px}.gs>div{padding:11px 14px 12px}.gs>div+div{border-left:1px solid var(--rule)}.gs ul{list-style:none;margin:6px 0 0;padding:0;font-size:13px;line-height:18px;display:grid;gap:5px}
+.say{border-radius:10px;padding:10px 14px;font-size:13px;line-height:19px}.say.a{background:var(--amber-bg);color:var(--amber)}.say.r{background:var(--red-bg);color:var(--red-tx)}
+.ring{width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:turn .7s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);cursor:pointer}.chk input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.lst{width:100%;border-collapse:separate;border-spacing:0;position:relative}.lst th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;height:38px;padding:0 14px 0 0;border-bottom:1px solid var(--rule);white-space:nowrap}.lst td{height:46px;padding:0 14px 0 0;border-bottom:1px solid var(--line);white-space:nowrap}.lst tr:last-child td{border-bottom:0}.lst th:first-child,.lst td:first-child{padding-left:16px}.lst .r{text-align:right}.lst tbody tr{cursor:pointer;transition:background .12s}.lst tbody tr:hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.lst button{border:0;background:none;padding:4px 0;font-weight:500;border-radius:4px;text-align:left}
+.at{position:absolute;left:0;right:0;top:38px;height:46px;background:var(--sel);transition:transform .16s var(--io),opacity .16s;pointer-events:none}@starting-style{.at{opacity:0}}
+.panel{position:absolute;z-index:6;right:0;top:0;bottom:0;max-width:100%;background:var(--card);box-shadow:var(--s3);display:flex;flex-direction:column;outline:0;transition:transform .26s var(--out)}
+@starting-style{.panel{transform:translateX(100%)}}
+.panel.out{transform:translateX(100%);transition-duration:.14s;pointer-events:none}
+.edge{position:absolute;left:-5px;top:0;bottom:0;width:11px;cursor:col-resize;touch-action:none;z-index:2;outline:0!important}.edge::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:3px;background:var(--blue);opacity:0;transition:opacity .14s}.edge:hover::after,.edge.on::after,.edge:focus-visible::after{opacity:1}
+.ph{display:flex;align-items:center;gap:4px;padding:12px 16px 12px 20px;border-bottom:1px solid var(--line)}
+.pb{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 20px;display:grid;gap:14px;align-content:start}
+.big{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}
+.sa{animation:sa .18s var(--out)}.sb{animation:sb .18s var(--out)}@keyframes sa{from{opacity:.2;transform:translateY(var(--d))}}@keyframes sb{from{opacity:.2;transform:translateY(var(--d))}}
+.dc{border:1px solid var(--line);border-radius:10px;padding:6px 14px}.dc .sum+.sum{border-top:1px solid var(--line)}
+.app{position:absolute;inset:0;display:flex}.app nav{width:190px;flex:none;background:var(--side);border-radius:12px 0 0 12px;padding:16px 10px;display:grid;gap:2px;align-content:start}.app nav b{font-size:16px;font-weight:600;padding:0 10px 12px}.app nav .nv{white-space:nowrap;display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;color:var(--mute)}.app nav .nv.on{background:var(--card);color:var(--ink);font-weight:500;box-shadow:var(--s2)}
+.app main{flex:1;min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}
+.find{display:flex;align-items:center;gap:9px;height:40px;padding:0 8px 0 12px;border-radius:10px;border:1px solid var(--rule);background:var(--card);color:var(--mute);min-width:220px;transition:border-color .16s}.find:hover{border-color:var(--ctl)}
+.cmd{top:66px;bottom:auto;margin:0 auto;max-width:540px;overflow:hidden;max-height:none;transition-duration:.2s;transform-origin:50% 0}
+.cmd .q{display:flex;align-items:center;gap:11px;padding:0 16px;height:52px;border-bottom:1px solid var(--line);color:var(--mute)}.cmd input{flex:1;min-width:0;border:0;background:none;height:50px;outline:0;color:var(--ink);font-size:15px}.cmd input::placeholder{color:var(--mute);opacity:1}
+.cmd input:focus-visible{outline:0}
+.cmd .step{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 6px;border:0;border-radius:8px;background:var(--blue-bg);color:var(--blue-tx);font-size:13px;font-weight:500;white-space:nowrap;flex:none}.cmd .step .i{width:14px;height:14px}
+.cl{max-height:348px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}.cl>div{position:relative;padding:5px}
+.gh{font-size:13px;line-height:18px;color:var(--mute);padding:9px 10px 5px}.op{position:relative;cursor:pointer}.op:hover{background:none}.op .i{color:var(--mute)}
+.op mark{background:none;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.cf{display:flex;flex-wrap:wrap;gap:8px 16px;padding:10px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}.cf span{display:flex;align-items:center;gap:6px}
+.phone{position:absolute;inset:16px 0;margin:auto;width:296px;background:var(--bg);border-radius:26px;overflow:hidden;box-shadow:0 0 0 1px var(--rule),0 0 0 7px var(--card),0 0 0 8px var(--rule)}
+.phone .row{width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;min-height:62px;padding:8px 14px}.phone .row:first-child{border-top:0}.phone .row:focus-visible{outline-offset:-3px;border-radius:12px}
+.sht{position:absolute;z-index:8;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;outline:0;transform:translateY(var(--dy));transition:transform .28s var(--out);box-shadow:var(--s3)}
+@starting-style{.sht{transform:translateY(100%)}}
+.sht.drag{transition:none}.sht.out{transform:translateY(100%);transition:transform .16s var(--io);pointer-events:none}
+.phone .scrim{opacity:var(--fade)}@starting-style{.phone .scrim{opacity:0}}.phone .scrim.drag{transition:none}.phone .scrim.out{opacity:0}
+.grab{touch-action:none;cursor:grab;padding:8px 16px 10px;user-select:none}.grab:active{cursor:grabbing}.grab>i{display:block;width:36px;height:4px;border-radius:2px;background:var(--ctl);margin:0 auto 10px}
+.opt{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;cursor:pointer}.opt input{width:18px;height:18px;margin:0;accent-color:var(--blue)}.opt:hover{background:var(--hover)}
+.narrowonly{display:none}
+@media(max-width:1100px){.gr>.spec{grid-column:1/-1}}
+@media(max-width:960px){.lst th:nth-child(2),.lst td:nth-child(2){display:none}}
+@media(max-width:720px){.board{padding:24px 16px 28px}.spec{padding:18px 16px}.wideonly{display:none!important}.narrowonly{display:table-cell}.app nav{display:none}.find{min-width:0}.dlg.full{width:100%;max-width:none;height:100%;max-height:none;border-radius:12px}.panel{width:100%!important}.mnu .key,.op .key,.cf{display:none}.edge{display:none}.st{flex-wrap:wrap;row-gap:4px;padding:10px 12px 10px 16px}.st .grow{flex-basis:170px}.page{padding:12px}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Menus, dialogs and panels</h1><p>Everything that opens over a screen, and how it gets out of the way.</p></div><button class="btn sec" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="gr">
+
+<section class="spec c5"><h2>Dropdown menu</h2><p class="what">Things to do with one row. Press the three dots on any row.</p>
+<div class="stage" style="min-height: 444px" ref="{{ mStage }}"><div class="page">
+<div class="bar"><h3 tabindex="-1" data-home="1">HDFC Bank 4417<span class="sub">Paid out, November 2026</span></h3></div>
+<div class="sheetcard"><sc-for list="{{ mRows }}" as="r" hint-placeholder-count="5"><div class="row"><div class="grow"><div class="strong">{{ r.party }}</div><div class="sub"><span class="wideonly">30 Nov 2026, </span>{{ r.line }}</div></div><sc-if value="{{ r.asked }}" hint-placeholder-val="{{ false }}"><span class="tag a">Asked</span></sc-if><span class="num">{{ r.amt }}</span><button class="more" data-more="{{ r.id }}" aria-label="{{ r.moreLabel }}" aria-haspopup="menu" aria-expanded="{{ r.exp }}" onClick="{{ r.open }}" onKeyDown="{{ r.key }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"></path></svg></button></div></sc-for></div>
+<div class="note" style="margin-top: auto"><span role="status">{{ mSaid }}</span><sc-if value="{{ mUndo }}" hint-placeholder-val="{{ false }}"><button class="txt" onClick="{{ undoDel }}">Undo</button></sc-if></div>
+</div>
+<sc-if value="{{ menuUp }}" hint-placeholder-val="{{ false }}"><div class="{{ menuCls }}" ref="{{ mBox }}" style="translate: {{ mPos }}; transform-origin: {{ mOrg }}" onBlur="{{ mBlur }}">
+<sc-if value="{{ mGlide }}" hint-placeholder-val="{{ false }}"><div class="{{ mGlideCls }}" style="transform: translateY({{ mGlideY }}px); height: 36px"></div></sc-if>
+<div role="menu" aria-label="{{ mLabel }}" tabindex="-1" ref="{{ mList }}" onKeyDown="{{ mKey }}"><sc-for list="{{ mItems }}" as="it" hint-placeholder-count="5"><sc-if value="{{ it.sep }}" hint-placeholder-val="{{ false }}"><div class="sep" role="separator"></div></sc-if><button class="{{ it.cls }}" data-it="{{ it.id }}" role="{{ it.role }}" aria-checked="{{ it.checked }}" aria-haspopup="{{ it.pop }}" aria-expanded="{{ it.exp }}" tabindex="-1" onClick="{{ it.run }}" onMouseEnter="{{ it.over }}" onFocus="{{ it.focus }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ it.icon }}"></path></svg><span>{{ it.label }}</span><sc-if value="{{ it.keys }}" hint-placeholder-val="{{ false }}"><span class="key">{{ it.keys }}</span></sc-if><sc-if value="{{ it.pop }}" hint-placeholder-val="{{ false }}"><svg class="i" style="margin-left: auto; width: 15px; height: 15px" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"></path></svg></sc-if></button></sc-for></div>
+<sc-if value="{{ subUp }}" hint-placeholder-val="{{ false }}"><div class="{{ subCls }}" style="{{ subPos }}" role="menu" aria-label="Move to" ref="{{ sBox }}" onKeyDown="{{ sKey }}" onMouseEnter="{{ sHold }}"><sc-if value="{{ sGlide }}" hint-placeholder-val="{{ false }}"><div class="glide" style="transform: translateY({{ sGlideY }}px); height: 36px"></div></sc-if><sc-for list="{{ ledgers }}" as="l" hint-placeholder-count="4"><button class="item" role="menuitemradio" aria-checked="{{ l.on }}" tabindex="-1" onClick="{{ l.run }}" onMouseEnter="{{ l.over }}" onFocus="{{ l.focus }}"><span class="grow">{{ l.name }}</span><sc-if value="{{ l.tick }}" hint-placeholder-val="{{ false }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></button></sc-for></div></sc-if>
+</div></sc-if>
+</div>
+<ul class="rules"><li><b>Opens</b> Grows from the dots in 200 ms and closes in 140 ms. With no room below, it opens upward.</li><li><b>Keyboard</b> Up and Down move, a letter jumps to its item, Right opens the side menu and Left closes it.</li><li><b>Closing</b> Escape, Tab or a click outside. The focus goes back to the dots.</li><li><b>Ticked choice</b> The menu stays open so you see the change behind it.</li><li><b>Keys shown</b> They also work from the dots, without opening the menu.</li></ul></section>
+
+<section class="spec c4"><h2>Popover</h2><p class="what">A small card about one thing on the screen. Press an underlined figure.</p>
+<div class="stage" style="min-height: 444px" ref="{{ pStage }}"><div class="page">
+<div class="bar"><h3>GST for November 2026<span class="sub">Shree Balaji Traders</span></h3></div>
+<div class="sheetcard" style="padding: 16px"><div class="sub">To pay</div><button class="fig num big" data-fig="pay" aria-haspopup="dialog" aria-expanded="{{ figs.payX }}" onClick="{{ figs.pay }}">84,250.00</button>
+<div style="margin-top: 12px; border-top: 1px solid var(--line); padding-top: 6px"><div class="sum"><span>Tax on sales</span><button class="fig num" data-fig="sales" aria-haspopup="dialog" aria-expanded="{{ figs.salesX }}" onClick="{{ figs.sales }}">2,48,600.00</button></div><div class="sum"><span>Credit from bills</span><button class="fig num" data-fig="credit" aria-haspopup="dialog" aria-expanded="{{ figs.creditX }}" onClick="{{ figs.credit }}">1,64,350.00</button></div></div></div>
+<div class="sheetcard" style="padding: 14px 16px"><div class="sum"><span>GSTR-1</span><span class="tag g">Filed 10 Dec 2026</span></div><div class="sum"><span>GSTR-3B</span><span class="tag a">Due 20 Dec 2026</span></div></div>
+<div class="note" role="status" style="margin-top: auto">{{ pSaid }}</div>
+</div>
+<sc-if value="{{ popUp }}" hint-placeholder-val="{{ false }}"><div class="{{ popCls }}" ref="{{ pBox }}" role="dialog" aria-labelledby="ov-pt" tabindex="-1" style="translate: {{ pPos }}; transform-origin: {{ pOrg }}" onBlur="{{ pBlur }}" onKeyDown="{{ pKey }}">
+<div style="display: flex; gap: 8px; margin-bottom: 6px"><h3 id="ov-pt" class="grow" style="font-size: 14px; font-weight: 600">{{ fig.title }}</h3><button class="x" aria-label="Close" onClick="{{ pClose }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<sc-for list="{{ fig.lines }}" as="l" hint-placeholder-count="2"><div class="sum"><span>{{ l.n }}</span><span class="num">{{ l.v }}</span></div></sc-for>
+<div class="sum tot"><span>{{ fig.total }}</span><span class="num">{{ fig.sum }}</span></div>
+<button class="txt" style="margin: 8px 0 0 -4px" onClick="{{ pGo }}">{{ fig.go }}</button>
+</div></sc-if>
+</div>
+<ul class="rules"><li><b>Opens</b> Grows from the figure in 200 ms, closes in 140 ms.</li><li><b>Another figure</b> The same card glides there in 200 ms and changes what it says.</li><li><b>Keyboard</b> Enter opens it and the focus goes in. Tabbing past the end closes it.</li><li><b>Closing</b> Escape, the cross, the figure again, or a click outside.</li><li><b>Edges</b> Near a side it moves in, so all of it stays on the screen.</li></ul></section>
+
+<section class="spec c3"><h2>Tooltip</h2><p class="what">The name of an icon, or why a button is off. Never the only place for a fact.</p>
+<div class="stage" style="min-height: 444px" ref="{{ tStage }}" onKeyDown="{{ tKey }}">
+<div class="rail"><sc-for list="{{ rail }}" as="n" hint-placeholder-count="7"><button aria-label="{{ n.name }}" aria-current="{{ n.cur }}" data-tip="{{ n.name }}" onClick="{{ n.pick }}" onMouseEnter="{{ n.over }}" onMouseLeave="{{ tLeave }}" onFocus="{{ n.focus }}" onBlur="{{ tLeave }}"><svg class="i" style="width: 19px; height: 19px" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ n.icon }}"></path></svg></button></sc-for></div>
+<div class="page" style="left: 56px"><div class="bar"><h3>{{ railName }}<span class="sub">30 Nov 2026</span></h3></div>
+<div class="sheetcard" style="padding: 14px 16px"><div class="strong">Ramesh K</div><div class="sub">Not placed yet</div><div class="num" style="margin: 10px 0 14px; font-size: 16px; font-weight: 500">22,990.00</div><button class="btn sm off" aria-disabled="true" aria-describedby="ov-why" data-tip="post" onMouseEnter="{{ offOver }}" onMouseLeave="{{ tLeave }}" onFocus="{{ offFocus }}" onBlur="{{ tLeave }}">Post entry</button><span id="ov-why" hidden="{{ yes }}">Pick a ledger first, then you can post it.</span></div><div class="sheetcard" style="padding: 14px 16px"><div class="strong">MSEDCL</div><div class="sub">Electricity</div><div class="num" style="margin-top: 10px; font-size: 16px; font-weight: 500">18,240.00</div></div></div>
+<sc-if value="{{ tipUp }}" hint-placeholder-val="{{ false }}"><div class="{{ tipCls }}" ref="{{ tBox }}" role="tooltip" style="translate: {{ tPos }}; transform-origin: {{ tOrg }}" onMouseEnter="{{ tHold }}" onMouseLeave="{{ tLeave }}"><span>{{ tip.text }}</span><sc-if value="{{ tip.keys }}" hint-placeholder-val="{{ false }}"><i>{{ tip.keys }}</i></sc-if></div></sc-if>
+</div>
+<ul class="rules"><li><b>First one</b> Waits 500 ms, then fades in over 120 ms.</li><li><b>Neighbours</b> No wait. It glides to the next icon in 120 ms.</li><li><b>Keyboard</b> Shows at once on focus. Escape hides it.</li><li><b>Pointer</b> You can move onto it to read or copy.</li><li><b>Off button</b> Still takes focus, so everyone can learn why.</li></ul></section>
+
+<section class="spec c6"><h2>Dialog</h2><p class="what">A short job that needs your full attention. Press Add bill, type something, then try to close it.</p>
+<div class="stage clip" style="min-height: 520px"><div class="page" inert="{{ dInert }}">
+<div class="bar"><h3 tabindex="-1" data-home="1">Bills<span class="sub">{{ billCount }}</span></h3><button class="btn sm" onClick="{{ dOpen }}">Add bill</button></div>
+<div class="sheetcard"><sc-for list="{{ bills }}" as="b" hint-placeholder-count="6"><div class="{{ b.cls }}" style="padding-right: 16px"><div class="grow"><div class="strong">{{ b.party }}</div><div class="sub">{{ b.no }}, {{ b.date }}</div></div><span class="num">{{ b.amt }}</span></div></sc-for></div></div>
+<sc-if value="{{ dUp }}" hint-placeholder-val="{{ false }}"><div class="{{ dScrim }}" onMouseDown="{{ hold }}" onClick="{{ dTry }}"></div>
+<form class="{{ dCls }}" ref="{{ dBox }}" role="dialog" aria-modal="true" aria-labelledby="ov-dt" tabindex="-1" novalidate="{{ yes }}" onKeyDown="{{ dKey }}" onSubmit="{{ dSave }}">
+<div class="dh"><h3 id="ov-dt">Add a purchase bill<span class="sub">Shree Balaji Traders</span></h3><button type="button" class="x" aria-label="Close" onClick="{{ dTry }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="db" ref="{{ dBody }}"><div class="f" style="margin-top: 12px"><label for="ov-party">Party</label><input class="inp" id="ov-party" autocomplete="off" value="{{ form.party }}" aria-invalid="{{ bad.party }}" aria-describedby="ov-party-e" onChange="{{ on.party }}"><div class="err" id="ov-party-e" hidden="{{ bad.partyOk }}">Type the party's name.</div></div>
+<div class="two"><div class="f"><label for="ov-no">Bill number</label><input class="inp" id="ov-no" autocomplete="off" value="{{ form.no }}" onChange="{{ on.no }}"></div><div class="f"><label for="ov-date">Bill date</label><input class="inp num" id="ov-date" autocomplete="off" value="{{ form.date }}" onChange="{{ on.date }}"></div></div>
+<div class="two"><div class="f"><label for="ov-amt">Amount before GST</label><input class="inp num" style="text-align: right" id="ov-amt" inputmode="decimal" autocomplete="off" value="{{ form.amt }}" aria-invalid="{{ bad.amt }}" aria-describedby="ov-amt-e" onChange="{{ on.amt }}"><div class="err" id="ov-amt-e" hidden="{{ bad.amtOk }}">Type an amount above zero.</div></div><div class="f"><label for="ov-rate">GST rate</label><span class="sel"><select class="inp" id="ov-rate" value="{{ form.rate }}" onChange="{{ on.rate }}"><option value="0">No GST</option><option value="5">5%</option><option value="18">18%</option></select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></div></div>
+<div class="f"><label for="ov-led">Ledger</label><span class="sel"><select class="inp" data-find="1" id="ov-led" value="{{ form.led }}" onChange="{{ on.led }}"><option>Purchases</option><option>Packing material</option><option>Repairs</option><option>Office expenses</option><option>Computer expenses</option><option>Electricity</option><option>Freight inward</option><option>Furniture</option><option>Machinery</option><option>Printing and stationery</option><option>Shop rent</option><option>Telephone charges</option></select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></div>
+<div class="f"><label for="ov-nar">Narration</label><textarea class="inp" id="ov-nar" value="{{ form.nar }}" onChange="{{ on.nar }}"></textarea></div></div>
+<sc-if value="{{ dPlain }}" hint-placeholder-val="{{ true }}"><div class="df"><div class="grow"><span class="sub">Bill total</span><span class="num strong">{{ dTotal }}</span></div><button type="button" class="btn ghost" onClick="{{ dTry }}">Cancel</button><button type="submit" class="btn">Save bill</button></div></sc-if>
+<sc-if value="{{ dAsk }}" hint-placeholder-val="{{ false }}"><div class="df"><div class="grow strong swapin" role="alert">Throw away what you typed?</div><button type="button" class="btn ghost" onClick="{{ dDrop }}">Throw away</button><button type="button" class="btn" data-keep="1" onClick="{{ dKeep }}">Keep editing</button></div></sc-if>
+</form></sc-if>
+</div>
+<ul class="rules"><li><b>Opens</b> Grows from 95% in 240 ms while the screen behind dims. Closes in 140 ms.</li><li><b>Keyboard</b> The first field is ready to type in. Tab stays inside the dialog and goes round.</li><li><b>Long content</b> Only the middle scrolls. The heading, the total and the buttons stay put.</li><li><b>Typed changes</b> Escape, the cross, Cancel or a click outside asks first. With nothing typed, it just closes.</li><li><b>Missing details</b> Save marks the fields in place and goes to the first one.</li></ul></section>
+
+<section class="spec c6"><h2>Confirm</h2><p class="what">Asked before a big step. Post is the plain one. Remove is the stronger one, because it deletes.</p>
+<div class="stage clip" style="min-height: 520px" ref="{{ cStage }}"><div class="page" inert="{{ cInert }}">
+<div class="bar"><h3 tabindex="-1" data-home="1">Bank statements<span class="sub">HDFC Bank 4417</span></h3></div>
+<div class="sheetcard"><sc-for list="{{ stmts }}" as="s" hint-placeholder-count="4"><div class="row st" style="min-height: 64px"><div class="grow"><div class="strong">{{ s.name }}</div><div class="sub">{{ s.line }}</div></div><sc-if value="{{ s.canPost }}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{ s.post }}">Post 118 ready</button></sc-if><button class="btn ghost sm" aria-label="{{ s.rmLabel }}" onClick="{{ s.remove }}">Remove</button></div></sc-for></div>
+<div class="note"><span role="status">{{ cSaid }}</span><sc-if value="{{ cBackUp }}" hint-placeholder-val="{{ false }}"><button class="txt" onClick="{{ cPutBack }}">Start again</button></sc-if></div>
+<label class="chk" style="margin-top: auto; width: fit-content"><input type="checkbox" checked="{{ cFail }}" onChange="{{ cFailFlip }}">Pretend the connection fails</label></div>
+<sc-if value="{{ cUp }}" hint-placeholder-val="{{ false }}"><div class="{{ cScrim }}" onMouseDown="{{ hold }}" onClick="{{ cClose }}"></div>
+<div class="{{ cCls }}" ref="{{ cBox }}" role="alertdialog" aria-modal="true" aria-labelledby="ov-ct" aria-describedby="ov-cd" tabindex="-1" onKeyDown="{{ cKey }}">
+<div class="dh" style="padding-bottom: 8px"><h3 id="ov-ct">{{ cTitle }}</h3></div>
+<div class="cb" id="ov-cd">
+<sc-if value="{{ isPost }}" hint-placeholder-val="{{ false }}"><p><b class="num">118 rows</b> go to the Day Book. The <b class="num">42 rows</b> with no ledger stay in Review. You can undo this until the month is signed off.</p></sc-if>
+<sc-if value="{{ isRemove }}" hint-placeholder-val="{{ false }}"><div class="gs"><div><b>What goes</b><ul><li>The statement for November</li><li>All 160 bank rows</li><li>{{ goesPosted }}</li></ul></div><div><b>What stays</b><ul><li>The PDF, in Documents</li><li>Ledgers and rules you made</li><li>All other months</li></ul></div></div><div class="f"><label for="ov-why2">Why are you removing it?</label><input class="inp" id="ov-why2" autocomplete="off" value="{{ why }}" onChange="{{ whyOn }}"></div><p style="font-size: 13px; margin-top: -6px">{{ whyHelp }}</p></sc-if>
+<sc-if value="{{ isBlocked }}" hint-placeholder-val="{{ false }}"><div class="say a">This month is signed off by Aarti Kulkarni. Ask them to reopen it, then remove the statement.</div></sc-if>
+<sc-if value="{{ cErr }}" hint-placeholder-val="{{ false }}"><div class="say r swapin" role="alert">{{ cErrText }}</div></sc-if></div>
+<div class="df"><button class="btn ghost" disabled="{{ cBusy }}" data-first="{{ keepFirst }}" onClick="{{ cClose }}">{{ cNo }}</button><sc-if value="{{ cYes }}" hint-placeholder-val="{{ true }}"><button class="{{ cYesCls }}" aria-disabled="{{ cYesOff }}" data-first="{{ yesFirst }}" onClick="{{ cGo }}"><sc-if value="{{ cSpin }}" hint-placeholder-val="{{ false }}"><span class="ring" aria-hidden="true"></span></sc-if>{{ cYesText }}</button></sc-if></div>
+</div></sc-if>
+</div>
+<ul class="rules"><li><b>Words</b> The title is the question. The button repeats the action, never just Yes or OK.</li><li><b>Plain</b> The main button has the focus, so Enter goes ahead.</li><li><b>Deleting</b> Lists what goes and what stays. The focus starts on the reason, and Enter there does not delete.</li><li><b>Working</b> It cannot be closed or pressed twice. If it fails, it stays open and says what happened.</li><li><b>Not allowed</b> Try October. It says who can help, and offers no delete button.</li></ul></section>
+
+<section class="spec c12"><h2>Side panel</h2><p class="what">One entry in full, without losing your place in the list. Press a row, then use the Up and Down keys.</p>
+<div class="stage clip" style="min-height: 506px" ref="{{ lStage }}" onKeyDown="{{ lKey }}"><div class="page">
+<div class="bar"><h3 tabindex="-1" data-home="1">Review<span class="sub">HDFC Bank 4417, November 2026</span></h3></div>
+<div class="sheetcard" style="position: relative; overflow: hidden"><sc-if value="{{ atOn }}" hint-placeholder-val="{{ false }}"><div class="at" style="transform: translateY({{ atY }}px)"></div></sc-if>
+<table class="lst"><thead><tr><th scope="col">Party</th><th scope="col" class="wideonly">Date</th><th scope="col" class="wideonly">Ledger</th><th scope="col" class="wideonly">Stage</th><th scope="col" class="r wideonly">Paid</th><th scope="col" class="r wideonly">Received</th><th scope="col" class="r narrowonly">Amount</th></tr></thead><tbody><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8"><tr onClick="{{ r.open }}"><td><button data-row="{{ r.i }}" tabindex="{{ r.tab }}" aria-expanded="{{ r.on }}">{{ r.party }}</button></td><td class="wideonly">{{ r.date }}</td><td class="wideonly">{{ r.led }}</td><td class="wideonly"><span class="{{ r.tag }}">{{ r.stage }}</span></td><td class="r num wideonly">{{ r.out }}</td><td class="r num wideonly">{{ r.inn }}</td><td class="r num narrowonly">{{ r.amt }}</td></tr></sc-for></tbody></table></div></div>
+<sc-if value="{{ lUp }}" hint-placeholder-val="{{ false }}"><section class="{{ lCls }}" ref="{{ lBox }}" aria-label="{{ cur.label }}" style="width: {{ lW }}px">
+<div class="{{ edgeCls }}" role="separator" aria-orientation="vertical" aria-label="Panel width" aria-valuemin="320" aria-valuemax="{{ lMax }}" aria-valuenow="{{ lW }}" tabindex="0" onPointerDown="{{ eDown }}" onPointerMove="{{ eMove }}" onPointerUp="{{ eUp }}" onPointerCancel="{{ eUp }}" onDoubleClick="{{ eReset }}" onKeyDown="{{ eKey }}"></div>
+<div class="ph"><span class="grow sub num" aria-live="polite">{{ cur.of }}</span><button class="more" aria-label="Previous entry" aria-disabled="{{ cur.first }}" onClick="{{ lPrev }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button><button class="more" aria-label="Next entry" aria-disabled="{{ cur.last }}" onClick="{{ lNext }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><button class="more" aria-label="Close" onClick="{{ lClose }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="pb"><div class="{{ swapCls }}" style="--d: {{ swapD }}; display: grid; gap: 14px"><div><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px"><h3 style="font-size: 16px; font-weight: 600">{{ cur.party }}</h3><span class="{{ cur.tag }}">{{ cur.stage }}</span></div><div class="big num" style="margin-top: 6px">{{ cur.amt }}</div><div class="sub">{{ cur.way }} on {{ cur.date }}. {{ cur.nar }}</div></div>
+<div class="f"><label for="ov-pl">Ledger</label><span class="sel"><select class="inp" data-find="1" id="ov-pl" value="{{ cur.pick }}" disabled="{{ cur.posted }}" onChange="{{ cur.set }}"><option value="">Pick a ledger</option><sc-for list="{{ cur.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o }}">{{ o }}</option></sc-for></select><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></div>
+<div><div class="lab" style="margin-bottom: 6px">The entry</div><div class="dc"><div class="sum"><span>{{ cur.dr }}</span><span class="num">{{ cur.amt }} Dr</span></div><div class="sum"><span>{{ cur.cr }}</span><span class="num">{{ cur.amt }} Cr</span></div></div></div></div></div>
+<div class="df"><span class="grow sub">{{ cur.help }}</span><button class="{{ cur.postCls }}" aria-disabled="{{ cur.postOff }}" onClick="{{ lPost }}">{{ cur.postText }}</button></div>
+</section></sc-if>
+</div>
+<ul class="rules wide"><li><b>Opens</b> Slides in from the right in 260 ms, closes in 140 ms. The list stays live beside it.</li><li><b>Next row</b> The panel stays. The new entry slides in from the way you moved, in 180 ms.</li><li><b>Keyboard</b> Enter opens it. Up and Down change the row. Tab goes into the panel, Escape closes it.</li><li><b>Width</b> Drag the left edge, or focus it and press Left and Right. Double click to go back to 400.</li><li><b>Post</b> Posts this one and moves to the next. With no ledger, Post is off and says why.</li><li><b>Phone</b> It fills the screen, and the arrows at the top move between entries.</li></ul></section>
+
+<section class="spec c8"><h2>Command box</h2><p class="what">Go anywhere or do anything by typing. Try tb for Trial Balance, bkst for Bank statements, or &gt; for actions only.</p>
+<div class="stage clip" style="min-height: 560px" ref="{{ kStage }}" onKeyDown="{{ kStageKey }}"><div class="app" inert="{{ kInert }}">
+<nav aria-label="Example menu"><b>CA.AI</b><sc-for list="{{ kNav }}" as="n" hint-placeholder-count="7"><span class="{{ n.cls }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ n.icon }}"></path></svg>{{ n.name }}</span></sc-for></nav>
+<main><div class="bar"><h3 tabindex="-1" data-home="1">{{ kPage }}<span class="sub">{{ kClient }}</span></h3><button class="find" onClick="{{ kOpen }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 4 4"></path></svg><span class="grow" style="text-align: left">Search</span><span class="kb wideonly">Ctrl K</span></button></div>
+<div class="sheetcard"><sc-for list="{{ kRows }}" as="r" hint-placeholder-count="6"><div class="row" style="padding-right: 16px"><div class="grow"><div class="strong">{{ r.a }}</div><div class="sub">{{ r.b }}</div></div><span class="num">{{ r.c }}</span></div></sc-for></div><div class="note" role="status" style="margin-top: auto">{{ kSaid }}</div></main></div>
+<sc-if value="{{ kUp }}" hint-placeholder-val="{{ false }}"><div class="{{ kScrim }}" onMouseDown="{{ hold }}" onClick="{{ kClose }}"></div>
+<div class="{{ kCls }}" role="dialog" aria-modal="true" aria-label="Search screens, clients and actions">
+<div class="q"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 4 4"></path></svg><sc-if value="{{ kStep }}" hint-placeholder-val="{{ false }}"><button class="step" tabindex="-1" aria-label="{{ kStepBack }}" onMouseDown="{{ hold }}" onClick="{{ kBack }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>{{ kStep }}</button></sc-if><input ref="{{ kInput }}" role="combobox" aria-expanded="true" aria-controls="ov-kl" aria-activedescendant="{{ kActive }}" aria-autocomplete="list" aria-label="{{ kLabel }}" placeholder="{{ kHint }}" autocomplete="off" spellcheck="false" value="{{ kq }}" onChange="{{ kType }}" onKeyDown="{{ kKey }}"></div>
+<div class="cl" ref="{{ kList }}" id="ov-kl" role="listbox" aria-label="Results" onMouseDown="{{ hold }}"><div><sc-if value="{{ kGlide }}" hint-placeholder-val="{{ true }}"><div class="glide" style="transform: translateY({{ kGlideY }}px); height: 38px"></div></sc-if>
+<sc-for list="{{ kGroups }}" as="g" hint-placeholder-count="3"><div role="group" aria-label="{{ g.name }}"><div class="gh" aria-hidden="true">{{ g.name }}</div><sc-for list="{{ g.items }}" as="o" hint-placeholder-count="3"><div class="item op" style="min-height: 38px" role="option" id="{{ o.dom }}" aria-selected="{{ o.sel }}" onMouseMove="{{ o.over }}" onClick="{{ o.run }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ o.icon }}"></path></svg><span><sc-for list="{{ o.bits }}" as="b" hint-placeholder-count="1"><sc-if value="{{ b.hit }}" hint-placeholder-val="{{ false }}"><mark>{{ b.t }}</mark></sc-if><sc-if value="{{ b.miss }}" hint-placeholder-val="{{ true }}">{{ b.t }}</sc-if></sc-for></span><sc-if value="{{ o.keys }}" hint-placeholder-val="{{ false }}"><span class="key">{{ o.keys }}</span></sc-if></div></sc-for></div></sc-for>
+<sc-if value="{{ kNone }}" hint-placeholder-val="{{ false }}"><div style="padding: 26px 16px 28px; text-align: center" role="status"><div class="strong">{{ kNoneText }}</div><div class="sub" style="margin-top: 2px">Check the spelling, or type fewer letters.</div></div></sc-if></div></div>
+<div class="cf"><span><span class="kb">Up</span><span class="kb">Down</span>move</span><span><span class="kb">Enter</span>{{ kEnter }}</span><sc-if value="{{ kStep }}" hint-placeholder-val="{{ false }}"><span><span class="kb">Backspace</span>back</span></sc-if><sc-if value="{{ kTop }}" hint-placeholder-val="{{ true }}"><span><span class="kb">&gt;</span>actions only</span></sc-if><span><span class="kb">Esc</span>close</span></div>
+</div></sc-if>
+</div>
+<ul class="rules wide"><li><b>Opens</b> Ctrl K inside this area, or the Search button. In 200 ms, and you can type at once.</li><li><b>Empty</b> The last three things you used come first. They also stay in their own group below, so nothing moves.</li><li><b>Matching</b> Finds part of a name, with or without spaces, the first letters of its words, or three or more letters in order, so bkst finds Bank statements. Matched letters are marked.</li><li><b>Steps</b> Post entries, Upload bank statement and Add bill then ask which client. The open client is first, so Enter twice is enough. Backspace goes back.</li><li><b>Actions only</b> Start with &gt; to leave out screens and clients.</li><li><b>Keyboard</b> The first result is always picked, so Enter works. Up and Down go round at the ends.</li><li><b>Keys shown</b> They run the same thing without the box, from anywhere in this area.</li><li><b>Closing</b> Escape or a click outside. The focus goes back to where it was.</li></ul></section>
+
+<section class="spec c4"><h2>Phone sheet</h2><p class="what">On a phone, menus and small dialogs rise from the bottom, near the thumb. Press a row.</p>
+<div class="stage" style="min-height: 560px"><div class="phone"><div class="page" inert="{{ hInert }}" style="padding: 18px 12px 12px"><div class="bar" style="padding: 0 6px"><h3 tabindex="-1" data-home="1">Review<span class="sub">30 Nov 2026</span></h3></div><div class="sheetcard"><sc-for list="{{ hRows }}" as="r" hint-placeholder-count="6"><button class="row" onClick="{{ r.open }}"><span class="grow"><span class="strong" style="display: block">{{ r.party }}</span><span class="sub">{{ r.led }}</span></span><span class="num">{{ r.amt }}</span></button></sc-for></div></div>
+<sc-if value="{{ hUp }}" hint-placeholder-val="{{ false }}"><div class="{{ hScrim }}" style="--fade: {{ hFade }}" onMouseDown="{{ hold }}" onClick="{{ hClose }}"></div>
+<div class="{{ hCls }}" ref="{{ hBox }}" role="dialog" aria-modal="true" aria-labelledby="ov-ht" tabindex="-1" style="--dy: {{ hDy }}px" onKeyDown="{{ hKey }}">
+<div class="grab" onPointerDown="{{ gDown }}" onPointerMove="{{ gMove }}" onPointerUp="{{ gUp }}" onPointerCancel="{{ gCancel }}"><i></i><div style="display: flex; align-items: flex-start; gap: 8px"><h3 id="ov-ht" class="grow" style="font-size: 16px; font-weight: 600">{{ hTitle }}<span class="sub num">{{ hAmt }} paid. Which ledger?</span></h3><button class="x" style="width: 40px; height: 40px" aria-label="Close" onClick="{{ hClose }}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></div>
+<div role="radiogroup" aria-labelledby="ov-ht"><sc-for list="{{ hOpts }}" as="o" hint-placeholder-count="4"><label class="opt"><input type="radio" name="ov-hl" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.name }}</span></label></sc-for></div>
+<div style="padding: 12px 16px 18px"><button class="btn" style="width: 100%; height: 44px" onClick="{{ hSave }}">Use this ledger</button></div></div></sc-if>
+</div></div>
+<ul class="rules"><li><b>Opens</b> Rises in 280 ms and leaves in 160 ms.</li><li><b>Drag</b> It follows the finger. Past 90 px or a quick flick closes it, less and it slides back.</li><li><b>Without dragging</b> The cross, Escape or a tap outside also close it.</li><li><b>Keyboard</b> Tab stays inside. The focus returns to the row.</li></ul></section>
+
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3440}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+// Dropdowns: every select on a board opens this list, never the browser's own. data-find adds a search.
+if (!window.pickOn) { window.pickOn = true; let P = null;
+const svg = (d, w) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
+const shut = (back) => { if (!P) return; const q = P; P = null; q.sel.removeAttribute('data-open'); q.sel.removeAttribute('aria-expanded'); removeEventListener('scroll', q.scr, true); if (back && q.sel.isConnected) q.sel.focus({ preventScroll: true }); q.box.classList.add('out'); setTimeout(() => q.box.remove(), 140); };
+const open = (sel, first = '') => {
+if (P) { const same = P.sel === sel; shut(true); if (same) return; }
+const find = sel.hasAttribute('data-find') || sel.options.length > 8, all = [...sel.options].filter((o) => o.value !== '').map((o) => ({ v: o.value, t: o.text })), box = document.createElement('div'), name = sel.getAttribute('aria-label') || (sel.labels[0] ? sel.labels[0].firstChild.textContent.trim() : 'Choices'), id = 'pk' + Math.random().toString(36).slice(2, 7); let hi = 0, now = all;
+box.className = 'pick'; box.setAttribute('popover', 'manual'); box.innerHTML = (find ? `<div class="pick-f">${svg('M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.500 4.500', 1.8)}<input role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="${id}" autocomplete="off" spellcheck="false" placeholder="Search"></div>` : '') + `<div class="pick-l" role="listbox" id="${id}" tabindex="-1"></div>`;
+const list = box.querySelector('.pick-l'), inp = box.querySelector('input'), act = inp || list; list.setAttribute('aria-label', name); if (inp) inp.setAttribute('aria-label', 'Search, ' + name);
+const mark = (i, see) => { hi = i; [...list.querySelectorAll('.pick-o')].forEach((e, n) => { e.classList.toggle('hi', n === i); if (n === i) { act.setAttribute('aria-activedescendant', e.id); if (see) { if (e.offsetTop < list.scrollTop) list.scrollTop = e.offsetTop - 5; else if (e.offsetTop + e.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = e.offsetTop + e.offsetHeight - list.clientHeight + 5; } } }); };
+const take = (o) => { if (!o) return; const s = sel; shut(true); if (s.value === o.v) return; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.v); s.dispatchEvent(new Event('change', { bubbles: true })); };
+const draw = () => { const q = inp ? inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : []; now = all.filter((o) => q.every((w) => o.t.toLowerCase().includes(w))); list.replaceChildren(...now.map((o, i) => { const e = document.createElement('div'), n = document.createElement('span'), on = o.v === sel.value; e.className = 'pick-o'; e.id = id + '-' + i; e.setAttribute('role', 'option'); e.setAttribute('aria-selected', String(on)); n.textContent = o.t; e.append(n); if (on) e.insertAdjacentHTML('beforeend', svg('M5 12l5 5 9-10', 2)); e.onpointermove = () => hi !== i && mark(i); e.onclick = () => take(o); return e; })); if (!now.length) { list.innerHTML = '<p>Nothing with that name.</p>'; act.removeAttribute('aria-activedescendant'); } else mark(Math.max(0, q.length ? 0 : now.findIndex((o) => o.v === sel.value)), true); };
+const put = () => { const r = sel.getBoundingClientRect(), k = r.width / sel.offsetWidth || 1, h = box.offsetHeight * k, up = r.bottom + 6 + h > innerHeight - 8 && r.top - 6 - h > 8; box.style.minWidth = Math.max(sel.offsetWidth, find ? 220 : 0) + 'px'; box.style.scale = k; box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth * k - 8)) + 'px'; box.style.top = (up ? r.top - 6 - h : r.bottom + 6) + 'px'; box.classList.toggle('up', up); };
+box.onmousedown = (e) => { e.stopPropagation(); if (e.target !== inp) e.preventDefault(); }; box.onclick = (e) => { e.preventDefault(); e.stopPropagation(); }; box.addEventListener('focusout', (e) => { if (P && P.box === box && !box.contains(e.relatedTarget)) shut(); }); if (inp) inp.oninput = (e) => { e.stopPropagation(); draw(); put(); };
+let typed = '', at = 0; box.onkeydown = (e) => { const n = now.length, go = { ArrowDown: hi + 1, ArrowUp: hi - 1, ...(inp ? {} : { Home: 0, End: n - 1 }) }[e.key]; e.stopPropagation(); if (go != null) { e.preventDefault(); if (n) mark((go + n) % n, true); } else if (e.key === 'Enter' || (!inp && e.key === ' ')) { e.preventDefault(); take(now[hi]); } else if (e.key === 'Escape') { e.preventDefault(); shut(true); } else if (e.key === 'Tab') { e.preventDefault(); take(now[hi]) || shut(true); } else if (!inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey) { typed = e.timeStamp - at < 700 ? typed + e.key.toLowerCase() : e.key.toLowerCase(); at = e.timeStamp; const i = now.findIndex((o) => o.t.toLowerCase().startsWith(typed)); if (i >= 0) mark(i, true); } };
+sel.parentElement.append(box); if (box.showPopover) box.showPopover(); if (inp) inp.value = first; draw(); put(); const scr = (e) => { if (box.contains(e.target)) return; const r = sel.getBoundingClientRect(), a = e.target.getBoundingClientRect ? e.target.getBoundingClientRect() : { top: 0, bottom: innerHeight }; if (r.bottom < a.top + 8 || r.top > a.bottom - 8) shut(true); else put(); }; P = { sel, box, scr }; sel.setAttribute('data-open', ''); sel.setAttribute('aria-expanded', 'true'); act.focus({ preventScroll: true }); addEventListener('scroll', scr, true); };
+const mine = (e) => e.target.matches && e.target.matches('.k select') && !e.target.disabled;
+document.addEventListener('mousedown', (e) => { if (mine(e) && !e.button) { e.preventDefault(); open(e.target); } }, true);
+document.addEventListener('keydown', (e) => { if (!mine(e) || e.ctrlKey || e.metaKey) return; const letter = e.key.length === 1 && e.key !== ' ' && !e.altKey && e.target.hasAttribute('data-find'); if (letter || [' ', 'ArrowDown', 'ArrowUp', 'F4'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); open(e.target, letter ? e.key : ''); } }, true); }
+const P = {
+home: 'M4 11l8-7 8 7v9H4zM10 20v-6h4v6', check: 'M5 12l5 5 9-10', bank: 'M4 10l8-6 8 6zM6 10v8M10 10v8M14 10v8M18 10v8M4 20h16', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6', scale: 'M12 4v16M7 20h10M5 8h14M5 8l-2.5 6h5zM19 8l-2.5 6h5z', gst: 'M6 18L18 6M8 8h.01M16 16h.01', chart: 'M5 20V10M12 20V4M19 20v-7',
+ask: 'M4 5h16v11H9l-5 4zM9 10.500h6', move: 'M4 12h14M13 7l5 5-5 5', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', bin: 'M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13', none: 'M0 0', up: 'M12 16V5M7 10l5-5 5 5M5 19h14', plus: 'M12 5v14M5 12h14', firm: 'M5 20V5h9v15M14 10h5v10M8 9h3M8 13h3M3 20h18', theme: 'M19 14.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 9.500 9.500' };
+const inr = (n) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const LED = ['Purchases', 'Repairs', 'Travelling', 'Office expenses'];
+const BLANK = { party: '', no: '', date: '30 Nov 2026', amt: '', rate: '18', led: 'Purchases', nar: '' };
+const FIGS = {
+pay: { title: 'How 84,250.00 is made up', lines: [{ n: 'Tax on sales', v: '2,48,600.00' }, { n: 'Less credit from bills', v: '1,64,350.00' }], total: 'To pay', sum: '84,250.00', go: 'Open GSTR-3B' },
+sales: { title: 'Tax on sales', lines: [{ n: 'Sales at 18%', v: '2,30,400.00' }, { n: 'Sales at 5%', v: '18,200.00' }], total: 'From 64 invoices', sum: '2,48,600.00', go: 'Open the 64 invoices' },
+credit: { title: 'Credit from bills', lines: [{ n: 'GST on 42 bills', v: '1,71,900.00' }, { n: 'Less not allowed', v: '5,250.00' }, { n: 'Less not in GSTR-2B', v: '2,300.00' }], total: 'Credit you can use', sum: '1,64,350.00', go: 'Open the 42 bills' } };
+const NAV = [['Dashboard', 'home', 'Alt H'], ['Review', 'check', 'Alt R'], ['Bank statements', 'bank', 'Alt S'], ['Bills', 'bill', 'Alt B'], ['Day Book', 'book', 'Alt D'], ['Trial Balance', 'scale', 'Alt T'], ['GST', 'gst', 'Alt G']];
+const BODY = {
+Dashboard: [['Rows waiting in Review', 'November 2026', '160'], ['Bills to check', 'November 2026', '12'], ['GSTR-3B', 'Due 20 Dec 2026', '84,250.00'], ['TDS to deposit', 'Due 7 Dec 2026', '14,600.00']],
+Review: [['Mahalaxmi Packaging', '30 Nov 2026, Purchases', '1,84,500.00'], ['Ramesh K', '30 Nov 2026, not placed yet', '22,990.00'], ['MSEDCL', '29 Nov 2026, Electricity', '18,240.00'], ['Kaveri Agencies', '28 Nov 2026, Purchases', '96,300.00'], ['Sunrise Hardware', '27 Nov 2026, Repairs', '7,450.00'], ['Vertex Retail Pvt Ltd', '26 Nov 2026, received', '1,18,000.00'], ['Ramesh K', '25 Nov 2026, not placed yet', '4,500.00']],
+'Bank statements': [['November 2026', '118 ready, 42 need a ledger', '160 rows'], ['October 2026', 'Signed off', '148 rows'], ['September 2026', 'Signed off', '171 rows']],
+Bills: [['Mahalaxmi Packaging', 'MP 2611, 28 Nov 2026', '1,84,500.00'], ['Kaveri Agencies', 'KA 0934, 26 Nov 2026', '96,300.00'], ['Sunrise Hardware', 'SH 118, 24 Nov 2026', '7,450.00']],
+'Day Book': [['Payment to Mahalaxmi Packaging', '30 Nov 2026', '1,84,500.00'], ['Receipt from Vertex Retail Pvt Ltd', '29 Nov 2026', '2,36,000.00'], ['Payment to MSEDCL', '29 Nov 2026', '18,240.00']],
+'Trial Balance': [['HDFC Bank 4417', 'Bank accounts', '6,42,310.00 Dr'], ['Purchases', 'Direct expenses', '28,14,700.00 Dr'], ['Sales', 'Income', '34,57,010.00 Cr']],
+GST: [['Tax on sales', 'November 2026', '2,48,600.00'], ['Credit from bills', 'November 2026', '1,64,350.00'], ['To pay', 'Due 20 Dec 2026', '84,250.00']] };
+const CMDS = NAV.map(([name, icon, keys]) => ({ id: 's-' + name, g: 'Screens', name, icon: P[icon], keys })).concat(
+['Shree Balaji Traders', 'Vertex Retail Pvt Ltd', 'Kaveri Agencies', 'Sunrise Hardware'].map((name) => ({ id: 'c-' + name, g: 'Clients', name, icon: P.firm, keys: '' })),
+[['Post entries', P.check, 'Alt P', true], ['Upload bank statement', P.up, 'Alt U', true], ['Add bill', P.plus, 'Alt A', true], ['Change light or dark', P.theme, 'Alt L']].map(([name, icon, keys, ask]) => ({ id: 'a-' + name, g: 'Actions', name, icon, keys, ask: !!ask })));
+// Which letters of a name match: part of it (spaces ignored), else the first letters of its words, else its letters in order from the start of a word (closest together first). null when none.
+const match = (name, q) => {
+const at = [], low = name.toLowerCase(); let flat = '';
+[...low].forEach((c, i) => { if (/[a-z0-9]/.test(c)) { flat += c; at.push(i); } });
+const w = q.toLowerCase().replace(/[^a-z0-9]/g, ''); if (!w) return null;
+const starts = at.filter((i) => i === 0 || low[i - 1] === ' ');
+for (const s of starts) { const k = at.indexOf(s); if (flat.startsWith(w, k)) return { score: k === 0 ? 0 : 1, hits: at.slice(k, k + w.length) }; }
+if (w.length > 1 && starts.map((i) => low[i]).join('').startsWith(w)) return { score: 2, hits: starts.slice(0, w.length) };
+const k = flat.indexOf(w); if (k >= 0) return { score: 3, hits: at.slice(k, k + w.length) };
+if (w.length < 3) return null;
+let best = null;
+for (const s of starts) { const hits = []; for (let i = at.indexOf(s); i < at.length && hits.length < w.length; i++) if (flat[i] === w[hits.length]) hits.push(at[i]); else if (!hits.length) break; if (hits.length === w.length) { const span = hits[hits.length - 1] - s; if (!best || span < best.span) best = { span, score: 4 + Math.min(span, 90) / 100, hits }; } }
+return best;
+};
+const bits = (name, hits) => { const o = []; [...name].forEach((c, i) => { const h = hits.includes(i), l = o[o.length - 1]; if (l && l.hit === h) l.t += c; else o.push({ t: c, hit: h, miss: !h }); }); return o; };
+const ref = () => React.createRef();
+class Component extends DCLogic {
+state = { dark: false, ov: {},
+mRows: [['Mahalaxmi Packaging', 'Purchases', 'NEFT for bill MP 2611', 184500], ['Ramesh K', 'Not placed yet', 'UPI, no remark', 22990], ['MSEDCL', 'Electricity', 'November bill', 18240], ['Kaveri Agencies', 'Purchases', 'RTGS for bill KA 0934', 96300], ['Sunrise Hardware', 'Repairs', 'UPI, shutter repair', 7450]].map(([party, led, nar, n], id) => ({ id, party, led, nar, amt: inr(n) })),
+mId: 0, m: { x: 0, y: 0, org: '0 0' }, mHi: null, sHi: null, sAt: '', narr: false, mSaid: 'Five payments', gone: null,
+pId: 'pay', p: { x: 0, y: 0, org: '0 0' }, pMoves: false, pSaid: '',
+rail: 'Review', tip: { text: '', keys: '' }, t: { x: 0, y: 0, org: '0 0' }, tMoves: false,
+form: BLANK, bad: {}, ask: false, bills: [['Mahalaxmi Packaging', 'MP 2611', '28 Nov 2026', 184500], ['Kaveri Agencies', 'KA 0934', '26 Nov 2026', 96300], ['Sunrise Hardware', 'SH 118', '24 Nov 2026', 7450], ['MSEDCL', 'Nov 2026', '22 Nov 2026', 18240], ['Mahalaxmi Packaging', 'MP 2588', '14 Nov 2026', 62700], ['Kaveri Agencies', 'KA 0911', '9 Nov 2026', 41200], ['Sunrise Hardware', 'SH 097', '4 Nov 2026', 3180]].map(([party, no, date, n]) => ({ party, no, date, amt: inr(n) })),
+c: 'post', why: '', cBusy: false, cSpin: false, cErr: '', cFail: false, posted: false, removed: false, cSaid: '',
+rows: [['Mahalaxmi Packaging', '30 Nov 2026', 'Purchases', 'Suggested', -184500, 'NEFT for bill MP 2611'], ['Ramesh K', '30 Nov 2026', '', 'Needs a ledger', -22990, 'UPI, no remark'], ['Vertex Retail Pvt Ltd', '29 Nov 2026', 'Vertex Retail Pvt Ltd', 'Ready', 236000, 'RTGS for invoice 0418'], ['MSEDCL', '29 Nov 2026', 'Electricity', 'Ready', -18240, 'November bill'], ['Kaveri Agencies', '28 Nov 2026', 'Purchases', 'Suggested', -96300, 'RTGS for bill KA 0934'], ['Sunrise Hardware', '27 Nov 2026', 'Repairs', 'Ready', -7450, 'UPI, shutter repair'], ['Vertex Retail Pvt Ltd', '26 Nov 2026', 'Vertex Retail Pvt Ltd', 'Ready', 118000, 'NEFT for invoice 0402'], ['Ramesh K', '25 Nov 2026', '', 'Needs a ledger', -4500, 'Cash withdrawn at ATM']].map(([party, date, led, stage, n, nar]) => ({ party, date, led, stage, n, nar })),
+sel: 0, lW: 400, lMax: 640, drag: false, sw: 0, swD: 1,
+kq: '', kHi: 0, kY: null, kStep: '', kPage: 'Review', kClient: 'Shree Balaji Traders', kSaid: '', recent: ['s-Trial Balance', 'c-Vertex Retail Pvt Ltd', 'a-Upload bank statement'],
+hRows: [['Ramesh K', 'Not placed yet', 22990], ['Mahalaxmi Packaging', 'Purchases', 184500], ['MSEDCL', 'Electricity', 18240], ['Kaveri Agencies', 'Purchases', 96300], ['Sunrise Hardware', 'Repairs', 7450], ['Ramesh K', 'Not placed yet', 4500], ['Mahalaxmi Packaging', 'Purchases', 62700]].map(([party, led, n]) => ({ party, led, amt: inr(n) })), hId: 0, hPick: '', hDy: 0, hDrag: false };
+tm = {}; from = {};
+mStage = ref(); mBox = ref(); mList = ref(); sBox = ref(); pStage = ref(); pBox = ref(); tStage = ref(); tBox = ref(); dBox = ref(); dBody = ref(); cStage = ref(); cBox = ref(); lStage = ref(); lBox = ref(); kStage = ref(); kInput = ref(); kList = ref(); hBox = ref();
+componentWillUnmount() { Object.values(this.tm).forEach(clearTimeout); }
+still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+later(k, ms, fn) { clearTimeout(this.tm[k]); this.tm[k] = setTimeout(fn, ms); }
+focus(el) { if (el) el.focus({ preventScroll: true }); }
+
+/* Every overlay is on, out (leaving) or gone. Opening again while it leaves turns it round from where it is. */
+is(k) { return this.state.ov[k] === 'on'; }
+show(k, more, then) { clearTimeout(this.tm[k]); this.setState((s) => ({ ...more, ov: { ...s.ov, [k]: 'on' } }), then); }
+hide(k, back, ms = 140, more = {}) {
+if (!this.is(k)) return;
+this.setState((s) => ({ ...more, ov: { ...s.ov, [k]: 'out' } }), () => back && this.goBack(k));
+this.later(k, this.still() ? 0 : ms, () => this.setState((s) => ({ ov: { ...s.ov, [k]: undefined } })));
+}
+goBack(k) { const f = this.from[k] || {}; this.focus(f.el && f.el.isConnected ? f.el : f.stage && f.stage.querySelector('[data-home]')); }
+opener(k, el) { this.from[k] = { el, stage: el.closest('.stage') }; }
+left(k, e, keep) {
+const to = e.relatedTarget;
+if (!this.is(k) || (to && (e.currentTarget.contains(to) || (keep && to.matches(keep)))) || to === this.from[k].el || !document.hasFocus()) return;
+if (to) this.hide(k); else { this.hide(k); setTimeout(() => { if (document.activeElement === document.body) this.goBack(k); }); }
+}
+/* Under the thing pressed when it fits, above it when it does not, and never past the sides. */
+place(a, box, stage, gap = 6) {
+const r = a.getBoundingClientRect(), s = stage.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+const top = r.top - s.top, bot = r.bottom - s.top, up = bot + gap + h + 4 > s.height && (top - gap - h >= 4 || top > s.height - bot);
+const x = Math.max(8, Math.min(r.right - s.left - w, s.width - w - 8)), y = up ? top - gap - h : bot + gap;
+return { x, y, up, org: `${r.left - s.left + r.width / 2 - x}px ${up ? '100%' : '0'}` };
+}
+trap(e, box) {
+if (e.key !== 'Tab') return;
+const all = [...box.querySelectorAll('button:not([disabled]),input,select,textarea')].filter((x) => x.offsetParent && x.tabIndex >= 0), a = document.activeElement, first = all[0], last = all[all.length - 1];
+if (e.shiftKey ? a === first || a === box : a === last) { e.preventDefault(); this.focus(e.shiftKey ? last : first); }
+}
+hold = (e) => e.preventDefault();
+
+/* 1 menu */
+openMenu(id, el, at) {
+this.opener('menu', el);
+this.show('menu', { mId: id, mHi: null }, () => {
+this.setState((s) => ({ m: this.place(el, this.mBox.current, this.mStage.current), ov: { ...s.ov, sub: undefined } }));
+const all = this.its(this.mList); this.focus(at === 'first' ? all[0] : at === 'last' ? all[all.length - 1] : this.mList.current);
+});
+}
+its = (r) => [...r.current.querySelectorAll('.item')];
+openSub(go) {
+if (!this.is('menu')) return;
+const b = this.mBox.current, s = this.mStage.current.getBoundingClientRect(), r = b.getBoundingClientRect(), it = b.querySelector('[data-it=move]');
+const l = r.left - s.left, room = s.width - (l + 226), y = it.offsetTop - 5;
+const at = l >= 214 ? `right: 230px; top: ${y}px; transform-origin: 100% 20px` : room >= 214 ? `left: 230px; top: ${y}px; transform-origin: 0 20px` : `right: 10px; top: ${y + 41}px; transform-origin: 80% 0`;
+this.show('sub', { sAt: at, sHi: null }, () => go && this.focus(this.its(this.sBox)[0]));
+}
+walk(e, list) {
+const n = list.length, i = list.indexOf(document.activeElement), k = e.key;
+const to = k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowUp' ? (i <= 0 ? n - 1 : i - 1) : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+if (to >= 0) { e.preventDefault(); this.focus(list[to]); return true; }
+if (k.length === 1 && k !== ' ' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+const now = Date.now(); this.typed = now - (this.typedAt || 0) < 600 ? this.typed + k.toLowerCase() : k.toLowerCase(); this.typedAt = now;
+const from = this.typed.length > 1 ? Math.max(i, 0) : i + 1, order = [...list.slice(from), ...list.slice(0, from)];
+this.focus(order.find((x) => x.querySelector('span').textContent.toLowerCase().startsWith(this.typed))); e.preventDefault(); return true;
+}
+}
+mKey = (e) => {
+if (this.short(e, this.state.mId)) return;
+if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); this.hide('menu', true); return; }
+if (e.key === 'ArrowRight' && document.activeElement.dataset.it === 'move') { e.preventDefault(); this.openSub(true); return; }
+this.walk(e, this.its(this.mList));
+};
+sKey = (e) => {
+e.stopPropagation();
+if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); this.focus(this.mBox.current.querySelector('[data-it=move]')); this.hide('sub'); return; }
+if (e.key === 'Tab') { e.preventDefault(); this.hide('menu', true); return; }
+this.walk(e, this.its(this.sBox));
+};
+short(e, id) {
+const k = e.key.toLowerCase(), act = e.altKey && !e.ctrlKey ? { a: 'ask', c: 'copy', n: 'narr' }[k] : k === 'delete' && !e.altKey ? 'del' : null;
+if (!act) return false; e.preventDefault(); this.act(act, id); return true;
+}
+act(what, id) {
+const r = this.state.mRows.find((x) => x.id === id); if (!r) return;
+const set = (o, said) => this.setState((s) => ({ mRows: s.mRows.map((x) => x.id === id ? { ...x, ...o } : x), mSaid: said, gone: null }));
+if (what === 'narr') { this.setState((s) => ({ narr: !s.narr })); return; }
+if (what === 'ask') set({ asked: !r.asked }, r.asked ? `Question on ${r.party} taken back` : `Asked the client about ${r.party}`);
+if (what === 'copy') { const say = (t) => this.setState({ mSaid: t, gone: null }); try { navigator.clipboard.writeText(r.amt).then(() => say(`Copied ${r.amt}`), () => say('This browser did not allow the copy')); } catch (x) { say('This browser did not allow the copy'); } }
+if (LED.includes(what)) set({ led: what }, `Moved ${r.party} to ${what}`);
+if (what === 'del') {
+const i = this.state.mRows.indexOf(r), rows = this.state.mRows.filter((x) => x !== r), next = rows[Math.min(i, rows.length - 1)];
+this.setState({ mRows: rows, gone: { r, i }, mSaid: `Deleted ${r.party}, ${r.amt}` }, () => { this.from.menu = { el: next && this.mStage.current.querySelector(`[data-more="${next.id}"]`), stage: this.mStage.current }; if (this.is('menu')) this.hide('menu', true); else this.goBack('menu'); });
+return;
+}
+this.hide('menu', true);
+}
+undoDel = () => { const { r, i } = this.state.gone; this.setState((s) => ({ mRows: [...s.mRows.slice(0, i), r, ...s.mRows.slice(i)], gone: null, mSaid: `${r.party} is back` }), () => this.focus(this.mStage.current.querySelector(`[data-more="${r.id}"]`))); };
+
+/* 2 popover */
+openFig(id, e) {
+const el = e.currentTarget, on = this.is('pop');
+if (on && this.state.pId === id) { this.hide('pop', true); return; }
+this.opener('pop', el);
+this.show('pop', { pId: id, pMoves: on }, () => { this.setState({ p: this.place(el, this.pBox.current, this.pStage.current, 8) }); this.focus(this.pBox.current); });
+}
+
+/* 3 tooltip */
+tipFor(e, tip, now) {
+const el = e.currentTarget, on = this.is('tip'), go = () => this.show('tip', { tip, tMoves: this.is('tip') }, () => {
+const b = this.tBox.current, r = el.getBoundingClientRect(), s = this.tStage.current.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, side = !!el.closest('.rail');
+const x = side ? r.right - s.left + 8 : Math.max(8, Math.min(r.left - s.left, s.width - w - 8)), y = side ? r.top - s.top + (r.height - h) / 2 : r.bottom - s.top + 7;
+this.setState({ t: { x, y, org: side ? '0 50%' : '30px 0' } });
+});
+clearTimeout(this.tm.tipOff);
+if (now || on || Date.now() - (this.tipGone || 0) < 300) { clearTimeout(this.tm.tipOn); go(); } else this.later('tipOn', 500, go);
+}
+tipFocus(e, tip) { if (e.currentTarget.matches(':focus-visible')) this.tipFor(e, tip, true); }
+tLeave = () => { clearTimeout(this.tm.tipOn); if (this.is('tip')) this.later('tipOff', 100, () => { this.tipGone = Date.now(); this.hide('tip', false, 100); }); };
+tHold = () => clearTimeout(this.tm.tipOff);
+tKey = (e) => { if (e.key === 'Escape') { clearTimeout(this.tm.tipOn); this.hide('tip', false, 100); } };
+
+/* 4 dialog */
+dOpen = (e) => { this.opener('dlg', e.currentTarget); this.show('dlg', { form: BLANK, bad: {}, ask: false }, () => { this.dBody.current.scrollTop = 0; this.focus(this.dBox.current.querySelector('#ov-party')); }); };
+dTry = () => {
+if (Object.keys(BLANK).every((k) => BLANK[k] === this.state.form[k])) { this.hide('dlg', true); return; }
+if (this.state.ask) { this.dKeep(); return; }
+this.was = this.dBox.current.contains(document.activeElement) && document.activeElement.matches('input,select,textarea') ? document.activeElement : null;
+this.setState({ ask: true }, () => this.focus(this.dBox.current.querySelector('[data-keep]')));
+};
+dKeep = () => this.setState({ ask: false }, () => this.focus(this.was || this.dBox.current.querySelector('#ov-party')));
+dDrop = () => this.hide('dlg', true);
+dKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); this.dTry(); } else this.trap(e, this.dBox.current); };
+amount = () => { const n = Number(this.state.form.amt.replace(/[,\s]/g, '')); return n > 0 && isFinite(n) ? n : 0; };
+dSave = (e) => {
+e.preventDefault(); if (!this.is('dlg') || this.state.ask) return;
+const f = this.state.form, bad = { party: !f.party.trim(), amt: !this.amount() };
+if (bad.party || bad.amt) { this.setState({ bad }, () => { const el = this.dBox.current.querySelector(bad.party ? '#ov-party' : '#ov-amt'); el.scrollIntoView({ block: 'nearest' }); this.focus(el); }); return; }
+this.setState((s) => ({ bills: [{ party: f.party.trim(), no: f.no.trim() || 'No number', date: f.date, amt: inr(this.amount() * (1 + f.rate / 100)), fresh: true }, ...s.bills.map((b) => ({ ...b, fresh: false }))] }));
+this.hide('dlg', true);
+};
+
+/* 5 confirm */
+ask(c, e) { this.opener('cfm', e.currentTarget); this.show('cfm', { c, why: '', cErr: '', cBusy: false, cSpin: false }, () => { const b = this.cBox.current; this.focus(b.querySelector('#ov-why2') || b.querySelector('[data-first=yes]') || b); }); }
+cClose = () => { if (!this.state.cBusy) this.hide('cfm', true); };
+cKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); this.cClose(); } else this.trap(e, this.cBox.current); };
+cGo = () => {
+const { c, why, cBusy, cFail } = this.state; if (cBusy || !this.is('cfm')) return;
+if (c === 'remove' && !why.trim()) { this.focus(this.cBox.current.querySelector('#ov-why2')); return; }
+this.setState({ cBusy: true, cErr: '' });
+this.later('spin', 150, () => this.setState({ cSpin: true }));
+this.later('work', 1200, () => {
+this.setState({ cBusy: false, cSpin: false }, () => {
+if (cFail) { this.setState({ cErr: c === 'post' ? 'No connection, so nothing was posted. Try again.' : 'No connection, so nothing was removed. Try again.' }); return; }
+this.from.cfm.el = null;
+this.setState(c === 'post' ? { posted: true, cSaid: '118 rows posted to the Day Book.' } : { removed: true, cSaid: 'November statement removed.' }, () => this.hide('cfm', true));
+});
+});
+};
+
+/* 6 side panel */
+goRow(i, keep) {
+const { rows, sel } = this.state; if (i < 0 || i >= rows.length) return;
+const on = this.is('pan');
+this.setState((s) => ({ sel: i, sw: on && i !== sel ? s.sw + 1 : s.sw, swD: i > sel ? 1 : -1 }), () => { const b = this.lBox.current; if (b) b.querySelector('.pb').scrollTop = 0; this.from.pan = { el: this.rowBtn(i), stage: this.lStage.current }; if (!keep) this.focus(this.rowBtn(i)); });
+}
+rowBtn = (i) => this.lStage.current.querySelector(`[data-row="${i}"]`);
+openRow(i) {
+if (this.is('pan')) { this.goRow(i); return; }
+const phone = matchMedia('(max-width: 720px)').matches, w = this.lStage.current.clientWidth;
+this.from.pan = { el: this.rowBtn(i), stage: this.lStage.current };
+this.show('pan', { sel: i, sw: 0, lMax: Math.max(320, Math.min(640, w - 240)) }, () => this.focus(phone ? this.lBox.current.querySelector('[aria-label="Next entry"]') : this.rowBtn(i)));
+}
+lKey = (e) => {
+if (e.key === 'Escape' && this.is('pan')) { e.preventDefault(); this.hide('pan', true); return; }
+if (e.target.dataset.row === undefined) return;
+const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); this.goRow(this.state.sel + d); }
+};
+lPost = () => {
+const { rows, sel } = this.state, r = rows[sel]; if (!r.led || r.stage === 'Posted') return;
+this.setState({ rows: rows.map((x, i) => i === sel ? { ...x, stage: 'Posted' } : x) }, () => this.goRow(sel + 1, true));
+};
+wide = (w) => this.setState((s) => ({ lW: Math.round(Math.max(320, Math.min(s.lMax, w))) }));
+eDown = (e) => { this.d0 = { x: e.clientX, w: this.state.lW }; e.currentTarget.setPointerCapture(e.pointerId); this.setState({ drag: true }); };
+eMove = (e) => { if (this.d0) this.wide(this.d0.w + this.d0.x - e.clientX); };
+eUp = () => { this.d0 = null; this.setState({ drag: false }); };
+eKey = (e) => { const d = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (d) { e.preventDefault(); this.wide(this.state.lW + d); } };
+
+/* 7 command box */
+kSeen = { recent: [], client: '' }; // as they were when the box opened, so the list does not jump while it closes
+kFind() { const q = this.state.kq.trim(), only = !this.state.kStep && q.startsWith('>'); return { q: only ? q.slice(1).trim() : q, only }; }
+found() {
+const { kStep } = this.state, { q, only } = this.kFind(), from = kStep ? CMDS.filter((c) => c.g === 'Clients') : only ? CMDS.filter((c) => c.g === 'Actions') : CMDS;
+if (!q) {
+const { recent, client } = this.kSeen;
+const list = kStep ? [['Open now', from.filter((c) => c.name === client)], ['Other clients', from.filter((c) => c.name !== client)]] : [...(only ? [] : [['Recent', recent.map((id) => CMDS.find((c) => c.id === id))]]), ...['Clients', 'Screens', 'Actions'].map((g) => [g, from.filter((c) => c.g === g)])];
+return list.filter(([, items]) => items.length).map(([name, items]) => ({ name, items: items.map((c) => ({ ...c, hits: [] })) }));
+}
+const hit = from.map((c) => ({ ...c, ...(match(c.name, q) || { score: 9 }) })).filter((c) => c.score < 9).sort((a, b) => a.score - b.score);
+return [...new Set(hit.map((c) => c.g))].map((name) => ({ name, items: hit.filter((c) => c.g === name) }));
+}
+flat = () => this.found().flatMap((g) => g.items);
+kMove(i) { this.setState({ kHi: i }, this.kSee); }
+kSee = () => {
+const l = this.kList.current, el = l && l.querySelector('[aria-selected=true]'); if (!el) { this.setState({ kY: null }); return; }
+const y = el.offsetTop; this.setState({ kY: y });
+const top = this.state.kHi === 0 ? 0 : y - 5; if (top < l.scrollTop) l.scrollTop = top; else if (y + el.offsetHeight + 5 > l.scrollTop + l.clientHeight) l.scrollTop = y + el.offsetHeight + 5 - l.clientHeight;
+};
+kOpen = () => this.kShow('');
+kShow(kStep) { if (this.is('cmd')) return; this.kSeen = { recent: this.state.recent, client: this.state.kClient }; const a = document.activeElement, st = this.kStage.current; this.from.cmd = { el: st.contains(a) && !a.closest('.cmd') ? a : st.querySelector('.find'), stage: st }; this.show('cmd', { kq: '', kHi: 0, kY: null, kStep }, () => { this.focus(this.kInput.current); this.kSee(); }); }
+kGo(kStep) { this.setState({ kStep, kq: '', kHi: 0 }, () => { this.focus(this.kInput.current); this.kSee(); }); }
+kBack = () => this.kGo('');
+kClose = () => this.hide('cmd', true);
+kKey = (e) => {
+const n = this.flat().length, d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+if (d) { e.preventDefault(); if (n) this.kMove((this.state.kHi + d + n) % n); }
+else if (e.key === 'Enter') { e.preventDefault(); const c = this.flat()[this.state.kHi]; if (c && !e.repeat) this.pick(c); }
+else if (e.key === 'Backspace' && this.state.kStep && !e.target.value) { e.preventDefault(); if (!e.repeat) this.kBack(); }
+else if (e.key === 'Escape') { e.preventDefault(); this.kClose(); }
+else if (e.key === 'Tab') e.preventDefault();
+};
+kStageKey = (e) => {
+const k = e.key.toLowerCase();
+if (e.ctrlKey && k === 'k') { e.preventDefault(); if (this.is('cmd')) this.kClose(); else this.kOpen(); return; }
+if (e.altKey && !e.ctrlKey) { const c = CMDS.find((x) => x.keys === 'Alt ' + k.toUpperCase()); if (c) { e.preventDefault(); this.run(c); } }
+};
+pick(c) { const { kStep } = this.state; if (kStep) this.done(CMDS.find((x) => x.id === 'a-' + kStep), { kClient: c.name, kSaid: `${kStep} for ${c.name} opens here in the real app.` }); else this.run(c); }
+run(c) {
+if (c.ask) { if (this.is('cmd')) this.kGo(c.name); else this.kShow(c.name); return; }
+const more = c.g === 'Screens' ? { kPage: c.name, kSaid: '' } : c.g === 'Clients' ? { kClient: c.name, kSaid: '' } : (theme(() => this.setState({ dark: !this.state.dark })), { kSaid: '' });
+this.done(c, more);
+}
+done(c, more) {
+this.setState((s) => ({ ...more, recent: [c.id, ...s.recent.filter((x) => x !== c.id)].slice(0, 3) })); this.hide('cmd', true);
+}
+
+/* 8 phone sheet */
+hOpen(i, e) { const r = this.state.hRows[i]; this.opener('sht', e.currentTarget); this.show('sht', { hId: i, hPick: LED.includes(r.led) ? r.led : LED[0], hDy: 0, hDrag: false }, () => this.focus(this.hBox.current.querySelector('input:checked'))); }
+hClose = () => this.hide('sht', true, 160, { hDrag: false });
+hKey = (e) => {
+if (e.key === 'Escape') { e.preventDefault(); this.hClose(); return; }
+if (e.key === 'Tab') { const b = this.hBox.current, all = [b.querySelector('.x'), b.querySelector('input:checked'), b.querySelector('.btn')], i = all.indexOf(document.activeElement); e.preventDefault(); this.focus(all[(i + (e.shiftKey ? -1 : 1) + 3) % 3]); }
+};
+gDown = (e) => { if (e.target.closest('button') || !this.is('sht')) return; this.g = { y: e.clientY, ly: e.clientY, lt: e.timeStamp, v: 0, dy: 0 }; e.currentTarget.setPointerCapture(e.pointerId); this.setState({ hDrag: true }); };
+gMove = (e) => { const g = this.g; if (!g) return; const dt = e.timeStamp - g.lt; if (dt > 0) { g.v = (e.clientY - g.ly) / dt; g.ly = e.clientY; g.lt = e.timeStamp; } g.dy = Math.max(0, e.clientY - g.y); this.setState({ hDy: g.dy }); };
+gUp = (e) => { const g = this.g; if (!g) return; this.g = null; const quick = g.v > .5 && e.timeStamp - g.lt < 80 && g.dy > 12; if (g.dy > 90 || quick) this.hClose(); else this.setState({ hDrag: false, hDy: 0 }); };
+gCancel = () => { if (this.g) { this.g = null; this.setState({ hDrag: false, hDy: 0 }); } };
+
+renderVals() {
+const s = this.state, ov = s.ov, cls = (base, k) => base + (ov[k] === 'out' ? ' out' : ''), up = (k) => !!ov[k], px = (o) => `${o.x}px ${o.y}px`, inert = (k) => (this.is(k) ? '' : undefined);
+const mr = s.mRows.find((r) => r.id === s.mId) || { party: '' };
+const item = (id, icon, label, o = {}) => ({ id, icon: P[icon], label, role: 'menuitem', cls: 'item' + (id === 'del' ? ' del' : ''), sep: false, keys: '', run: () => this.act(id, s.mId), over: (e) => { this.focus(e.currentTarget); if (this.is('sub')) this.later('sub2', 200, () => this.hide('sub')); clearTimeout(this.tm.sub1); }, focus: (e) => this.setState({ mHi: { id, y: e.currentTarget.offsetTop } }), ...o });
+const cur = s.rows[s.sel], posted = cur.stage === 'Posted', paid = cur.n < 0, amt = inr(Math.abs(cur.n)), led = cur.led || 'Not placed yet', TAG = { Suggested: 'tag', Ready: 'tag g', 'Needs a ledger': 'tag b', Posted: 'tag g' };
+const groups = up('cmd') ? this.found() : []; let n = -1;
+const total = this.amount() * (1 + s.form.rate / 100), rm = s.c === 'remove', post = s.c === 'post', noWhy = rm && !s.why.trim();
+const on = {}; Object.keys(BLANK).forEach((k) => { on[k] = (e) => { const v = e.target.value; this.setState((x) => ({ form: { ...x.form, [k]: v }, bad: { ...x.bad, [k]: false } })); }; });
+const fg = {}; Object.keys(FIGS).forEach((k) => { fg[k] = (e) => this.openFig(k, e); fg[k + 'X'] = String(this.is('pop') && s.pId === k); });
+const tips = (name, keys) => ({ text: name, keys });
+const why = { text: 'Pick a ledger first, then you can post it.', keys: '' };
+return {
+root: 'k' + (s.dark ? ' dark' : ''), themeLabel: s.dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !s.dark })), hold: this.hold, yes: true,
+/* 1 */ mStage: this.mStage, mBox: this.mBox, mList: this.mList, sBox: this.sBox, mKey: this.mKey, sKey: this.sKey, undoDel: this.undoDel, mSaid: s.mSaid, mUndo: !!s.gone,
+mRows: s.mRows.map((r) => ({ ...r, line: s.narr ? r.nar : r.led, asked: !!r.asked, moreLabel: `More for ${r.party}`, exp: String(this.is('menu') && s.mId === r.id), open: (e) => { if (this.is('menu') && s.mId === r.id) this.hide('menu', true); else this.openMenu(r.id, e.currentTarget, e.detail === 0 ? 'first' : ''); }, key: (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.openMenu(r.id, e.currentTarget, e.key === 'ArrowDown' ? 'first' : 'last'); } else { this.opener('menu', e.currentTarget); this.short(e, r.id); } } })),
+menuUp: up('menu'), menuCls: cls('ov pop float mnu', 'menu'), mPos: px(s.m), mOrg: s.m.org, mLabel: `More for ${mr.party}`, mBlur: (e) => this.left('menu', e), mGlide: !!s.mHi, mGlideCls: 'glide' + (s.mHi && s.mHi.id === 'del' ? ' bad' : ''), mGlideY: s.mHi ? s.mHi.y : 0,
+mItems: [item('ask', 'ask', mr.asked ? 'Take back question' : 'Ask the client', { keys: 'Alt A' }), item('copy', 'copy', 'Copy amount', { keys: 'Alt C' }),
+item('move', 'move', 'Move to', { pop: 'menu', exp: String(this.is('sub')), run: (e) => { clearTimeout(this.tm.sub1); if (this.is('sub') && e.detail !== 0) return; this.openSub(e.detail === 0); }, over: (e) => { this.focus(e.currentTarget); clearTimeout(this.tm.sub2); if (!this.is('sub')) this.later('sub1', 100, () => this.openSub(false)); } }),
+item('narr', s.narr ? 'check' : 'none', 'Show narration', { role: 'menuitemcheckbox', checked: String(s.narr), keys: 'Alt N', sep: true }), item('del', 'bin', 'Delete entry', { keys: 'Del', sep: true })],
+subUp: up('sub') && up('menu'), subCls: cls('ov pop sub-m', 'sub'), subPos: s.sAt, sHold: () => clearTimeout(this.tm.sub2), sGlide: !!s.sHi, sGlideY: s.sHi ? s.sHi.y : 0,
+ledgers: LED.map((name) => ({ name, tick: mr.led === name, on: String(mr.led === name), run: () => this.act(name, s.mId), over: (e) => { clearTimeout(this.tm.sub2); this.focus(e.currentTarget); }, focus: (e) => this.setState({ sHi: { y: e.currentTarget.offsetTop } }) })),
+/* 2 */ pStage: this.pStage, pBox: this.pBox, figs: fg, fig: FIGS[s.pId], popUp: up('pop'), popCls: cls('ov pop float made' + (s.pMoves ? ' moves' : ''), 'pop'), pPos: px(s.p), pOrg: s.p.org, pBlur: (e) => this.left('pop', e, '[data-fig]'), pClose: () => this.hide('pop', true), pSaid: s.pSaid, pGo: () => { this.setState({ pSaid: `${FIGS[s.pId].go} goes to that screen.` }); this.hide('pop', true); },
+pKey: (e) => { if (e.key === 'Escape') { e.preventDefault(); this.hide('pop', true); return; } if (e.key !== 'Tab') return; const b = [...this.pBox.current.querySelectorAll('button')], a = document.activeElement; if (e.shiftKey ? a === b[0] || a === this.pBox.current : a === b[b.length - 1]) { if (e.shiftKey) e.preventDefault(); this.hide('pop', true); } },
+/* 3 */ tStage: this.tStage, tBox: this.tBox, tKey: this.tKey, tLeave: this.tLeave, tHold: this.tHold, railName: s.rail, rail: NAV.map(([name, icon, keys]) => ({ name, icon: P[icon], cur: s.rail === name ? 'page' : undefined, pick: () => { clearTimeout(this.tm.tipOn); this.setState({ rail: name }); this.hide('tip', false, 100); }, over: (e) => this.tipFor(e, tips(name)), focus: (e) => this.tipFocus(e, tips(name)) })),
+offOver: (e) => this.tipFor(e, why), offFocus: (e) => this.tipFocus(e, why), tipUp: up('tip'), tipCls: cls('tip float' + (s.tMoves ? ' moves' : ''), 'tip'), tip: s.tip, tPos: px(s.t), tOrg: s.t.org,
+/* 4 */ dBox: this.dBox, dBody: this.dBody, dInert: inert('dlg'), dUp: up('dlg'), dScrim: cls('scrim', 'dlg'), dCls: cls('ov dlg full', 'dlg'), dOpen: this.dOpen, dTry: this.dTry, dKey: this.dKey, dSave: this.dSave, dKeep: this.dKeep, dDrop: this.dDrop, dPlain: !s.ask, dAsk: s.ask, dTotal: inr(total), form: s.form, on, bad: { party: s.bad.party ? 'true' : undefined, partyOk: !s.bad.party, amt: s.bad.amt ? 'true' : undefined, amtOk: !s.bad.amt },
+billCount: `${s.bills.length} in November 2026`, bills: s.bills.slice(0, 7).map((b) => ({ ...b, cls: 'row' + (b.fresh ? ' fresh' : '') })),
+/* 5 */ cStage: this.cStage, cBox: this.cBox, cInert: inert('cfm'), cUp: up('cfm'), cScrim: cls('scrim', 'cfm'), cCls: cls('ov dlg', 'cfm'), cKey: this.cKey, cClose: this.cClose, cGo: this.cGo, isPost: post, isRemove: rm, isBlocked: s.c === 'blocked', cTitle: post ? 'Post 118 rows to the Day Book?' : rm ? 'Remove the November statement?' : 'October cannot be removed yet', cNo: s.c === 'blocked' ? 'Close' : rm ? 'Keep it' : 'Cancel', cYes: s.c !== 'blocked', cYesText: s.cSpin ? (rm ? 'Removing' : 'Posting') : rm ? 'Remove statement' : 'Post 118 rows', cYesCls: 'btn' + (rm ? ' bad rm' : ' po') + (noWhy ? ' off' : ''), cYesOff: noWhy || s.cBusy ? 'true' : undefined, yesFirst: post ? 'yes' : 'no', keepFirst: 'no', cBusy: s.cBusy, cSpin: s.cSpin, cErr: !!s.cErr, cErrText: s.cErr, cFail: s.cFail, cFailFlip: () => this.setState({ cFail: !s.cFail }), why: s.why, whyOn: (e) => this.setState({ why: e.target.value }), whyHelp: noWhy ? 'Type a reason to turn on Remove. It is kept with your name.' : 'This is kept with your name.', goesPosted: s.posted ? 'The 118 posted entries' : 'No posted entries yet',
+stmts: [{ name: 'November 2026', line: s.posted ? '118 posted, 42 need a ledger' : '118 ready, 42 need a ledger', now: true }, ...[['October 2026', 148], ['September 2026', 171], ['August 2026', 139], ['July 2026', 155]].map(([name, c]) => ({ name, line: `${c} rows, signed off` }))].filter((x) => !x.now || !s.removed).map((x) => ({ ...x, canPost: !!x.now && !s.posted, rmLabel: `Remove ${x.name}`, post: (e) => this.ask('post', e), remove: (e) => this.ask(x.now ? 'remove' : 'blocked', e) })), cSaid: s.cSaid, cBackUp: !!s.cSaid, cPutBack: () => this.setState({ posted: false, removed: false, cSaid: '' }, () => this.focus(this.cStage.current.querySelector('[data-home]'))),
+/* 6 */ lStage: this.lStage, lBox: this.lBox, lKey: this.lKey, lUp: up('pan'), lCls: cls('panel', 'pan'), lW: s.lW, lMax: s.lMax, atOn: this.is('pan'), atY: s.sel * 46, edgeCls: 'edge' + (s.drag ? ' on' : ''), eDown: this.eDown, eMove: this.eMove, eUp: this.eUp, eKey: this.eKey, eReset: () => this.wide(400), lPrev: () => this.goRow(s.sel - 1, true), lNext: () => this.goRow(s.sel + 1, true), lClose: () => this.hide('pan', true), lPost: this.lPost, swapCls: s.sw ? (s.sw % 2 ? 'sa' : 'sb') : '', swapD: s.swD * 10 + 'px',
+rows: s.rows.map((r, i) => ({ ...r, i, led: r.led || 'Not placed yet', tag: TAG[r.stage], amt: inr(Math.abs(r.n)), out: r.n < 0 ? inr(-r.n) : '', inn: r.n > 0 ? inr(r.n) : '', tab: i === s.sel ? 0 : -1, on: String(this.is('pan') && i === s.sel), open: () => this.openRow(i) })),
+cur: { ...cur, label: `Entry for ${cur.party}`, of: `${s.sel + 1} of ${s.rows.length}`, first: s.sel === 0 ? 'true' : undefined, last: s.sel === s.rows.length - 1 ? 'true' : undefined, tag: TAG[cur.stage], amt, way: paid ? 'Paid' : 'Received', pick: cur.led, posted, opts: [...new Set([...LED, 'Electricity', 'Drawings', 'Vertex Retail Pvt Ltd'])], set: (e) => { const v = e.target.value; this.setState((x) => ({ rows: x.rows.map((r, i) => i === x.sel ? { ...r, led: v, stage: v ? 'Ready' : 'Needs a ledger' } : r) })); }, dr: paid ? led : 'HDFC Bank 4417', cr: paid ? 'HDFC Bank 4417' : led, help: posted ? 'In the Day Book' : cur.led ? '' : 'Pick a ledger first', postCls: 'btn' + (posted || !cur.led ? ' off' : ''), postOff: posted || !cur.led ? 'true' : undefined, postText: posted ? 'Posted' : s.sel === s.rows.length - 1 ? 'Post' : 'Post and go to next' },
+/* 7 */ kStage: this.kStage, kInput: this.kInput, kList: this.kList, kInert: inert('cmd'), kUp: up('cmd'), kScrim: cls('scrim', 'cmd'), kCls: cls('ov dlg cmd', 'cmd'), kOpen: this.kOpen, kClose: this.kClose, kKey: this.kKey, kStageKey: this.kStageKey, kq: s.kq, kType: (e) => { this.setState({ kq: e.target.value }); this.kMove(0); }, kGlide: s.kY !== null, kGlideY: s.kY || 0, kNone: groups.length === 0, kActive: groups.length ? 'ov-o' + s.kHi : undefined, kPage: s.kPage, kClient: s.kClient, kSaid: s.kSaid, kStep: s.kStep, kTop: !s.kStep, kBack: this.kBack, kStepBack: `Back from ${s.kStep}`, kLabel: s.kStep ? `Which client? ${s.kStep}` : 'Search', kHint: s.kStep ? 'Which client?' : 'Screens, clients and actions', kEnter: s.kStep ? 'choose' : 'open', kNoneText: `${s.kStep ? 'No client' : this.kFind().only ? 'No action' : 'Nothing'} matches ${this.kFind().q}`,
+kNav: NAV.map(([name, icon]) => ({ name, icon: P[icon], cls: 'nv' + (s.kPage === name ? ' on' : '') })), kRows: BODY[s.kPage].map(([a, b, c]) => ({ a, b, c })),
+kGroups: groups.map((g) => ({ name: g.name, items: g.items.map((c) => { const i = ++n; return { ...c, dom: 'ov-o' + i, sel: String(i === s.kHi), bits: bits(c.name, c.hits), over: () => i !== this.state.kHi && this.kMove(i), run: () => this.pick(c) }; }) })),
+/* 8 */ hBox: this.hBox, hInert: inert('sht'), hUp: up('sht'), hScrim: cls('scrim' + (s.hDrag ? ' drag' : ''), 'sht'), hFade: Math.max(0, 1 - s.hDy / 360).toFixed(2), hCls: cls('sht' + (s.hDrag ? ' drag' : ''), 'sht'), hDy: s.hDy, hKey: this.hKey, hClose: this.hClose, gDown: this.gDown, gMove: this.gMove, gUp: this.gUp, gCancel: this.gCancel, hTitle: s.hRows[s.hId].party, hAmt: s.hRows[s.hId].amt, hRows: s.hRows.map((r, i) => ({ ...r, open: (e) => this.hOpen(i, e) })), hOpts: LED.map((name) => ({ name, on: s.hPick === name, pick: () => this.setState({ hPick: name }) })), hSave: () => { this.setState({ hRows: s.hRows.map((r, i) => i === s.hId ? { ...r, led: s.hPick } : r) }); this.hClose(); }
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choices and pickers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{--bg:#f0f0f1;--side:#f8f8f9;--card:#fff;--ink:#111113;--mute:#63636b;--soft:#8d8d95;--line:#eeeeef;--rule:#dcdce0;--ctl:#8a8a93;--field:#f5f5f6;--hover:#f4f4f5;--sel:#eff4ff;--btn:#111113;--onb:#fff;--blue:#2563eb;--orange:#e0702a;--link:#1d4fc4;--red:#c42b2b;--green-bg:#e5f5ec;--green:#17653a;--grey-bg:#f0f0f1;--grey:#55555c;--amber-bg:#fdf0df;--amber:#874a00;--blue-bg:#e6edfd;--blue-tx:#1d4fc4;--red-bg:#fdeaea;--red-tx:#a61f1f;--s1:0 1px 2px rgba(0,0,0,.04);--s2:0 1px 3px rgba(0,0,0,.1);--s3:0 12px 32px -10px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.06);--scrim:rgba(17,17,19,.36);--out:cubic-bezier(.2,.8,.2,1);--io:cubic-bezier(.5,0,.2,1);color-scheme:light;min-width:0;background:var(--bg);color:var(--ink);font:400 14px/20px Geist,Inter,"Segoe UI",sans-serif}
+.k.dark{--bg:#0f1012;--side:#0a0b0c;--card:#1a1b1e;--ink:#f2f2f3;--mute:#a1a1aa;--soft:#85858e;--line:#29292e;--rule:#3a3a41;--ctl:#74747e;--field:#232428;--hover:#232428;--sel:#1c2740;--btn:#f2f2f3;--onb:#111113;--blue:#4f86f7;--orange:#d9773a;--link:#8db2ff;--red:#e5534b;--green-bg:#173526;--green:#83d8a6;--grey-bg:#2c2d31;--grey:#c0c0c8;--amber-bg:#3b2a12;--amber:#f0bc74;--blue-bg:#1d2f57;--blue-tx:#a6c4ff;--red-bg:#451d1d;--red-tx:#ffa9a2;--s1:none;--s2:none;--s3:0 16px 40px -10px rgba(0,0,0,.7),0 0 0 1px #34353b;--scrim:rgba(0,0,0,.6);color-scheme:dark}
+:where(.k button,.k input,.k select,.k textarea){font:inherit;color:inherit;letter-spacing:inherit}:where(.k button){cursor:pointer}:where(.k h1,.k h2,.k h3,.k p){margin:0}.k :focus-visible{outline:2px solid var(--blue);outline-offset:2px}.k .num{font-variant-numeric:tabular-nums}.k svg{flex:none}
+.board{padding:36px 40px 44px;min-height:100%}.board>header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:26px}.board h1{font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}.board>header p{color:var(--mute);font-size:15px;margin-top:4px;max-width:70ch}
+.spec{background:var(--card);border-radius:16px;padding:22px;box-shadow:var(--s1);min-width:0}.spec h2{font-size:16px;font-weight:600;margin-bottom:4px}.spec .what{color:var(--mute);margin-bottom:18px;max-width:64ch}.spec .rules{display:grid;gap:6px;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);list-style:none;font-size:13px;line-height:19px;color:var(--mute)}.spec .rules b{color:var(--ink);font-weight:500}
+.lab{font-size:13px;color:var(--mute);margin-bottom:8px}
+.btn{height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;padding:0 16px;border-radius:10px;border:1px solid transparent;background:var(--btn);color:var(--onb);font-weight:500;transition:background .16s,border-color .16s,opacity .16s,transform .12s var(--out)}.btn:hover{background:color-mix(in srgb,var(--btn) 86%,var(--card))}.btn:active{transform:scale(.975)}.btn.sec{background:var(--card);color:var(--ink);border-color:var(--rule)}.btn.sec:hover{background:var(--hover)}.btn.ghost{background:transparent;color:var(--ink)}.btn.ghost:hover{background:var(--hover)}.btn.bad{background:var(--red);color:#fff}.k.dark .btn.bad{color:#1b0605}.btn[disabled]{opacity:.45;pointer-events:none}.btn.sm{height:32px;padding:0 12px;border-radius:8px;font-size:13px}.btn.ic{width:40px;padding:0}.btn.sm.ic{width:32px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font-size:13px;line-height:20px;font-weight:500;white-space:nowrap;background:var(--grey-bg);color:var(--grey)}.tag.g{background:var(--green-bg);color:var(--green)}.tag.a{background:var(--amber-bg);color:var(--amber)}.tag.b{background:var(--blue-bg);color:var(--blue-tx)}.tag.r{background:var(--red-bg);color:var(--red-tx)}
+.inp{width:100%;height:40px;border:1px solid var(--rule);border-radius:9px;background:var(--card);padding:0 12px;transition:border-color .16s,box-shadow .16s}.inp:hover{border-color:var(--ctl)}.inp:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.inp::placeholder{color:var(--mute);opacity:1}
+.pop{background:var(--card);border-radius:12px;box-shadow:var(--s3);padding:5px}.item{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}.item:hover,.item.hi{background:var(--hover)}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}@keyframes popOut{to{opacity:0;transform:translateY(-2px) scale(.985)}}
+@media (prefers-reduced-motion:reduce){.k *,.k *::before,.k *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.k[data-still],.k[data-still] *,.k[data-still] *::before,.k[data-still] *::after{transition-property:transform,translate,scale,opacity!important}
+::view-transition{pointer-events:none}::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:1}
+.gd{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c7{grid-column:span 7}
+.stack{display:grid;gap:16px;grid-template-rows:1fr auto;min-width:0}
+.gd .spec{display:flex;flex-direction:column;position:relative}.gd .spec.up{z-index:5}.demo{flex:1;min-width:0}
+.wrap{position:relative}.fl{display:block;font-size:13px;font-weight:500;margin-bottom:6px}
+.row{display:flex;align-items:center;gap:12px}.grow{flex:1;min-width:0}.mut{color:var(--mute)}.sm13{font-size:13px}.end{text-align:right}
+.bank{background:var(--field);border-radius:10px;padding:11px 14px;margin-bottom:16px}
+.fbox{position:relative}.fbox .inp{padding-right:40px}.fbox .chev{position:absolute;right:4px;top:4px;width:32px;height:32px;border:0;background:none;border-radius:7px;display:grid;place-items:center;color:var(--mute);padding:0}
+.chev svg,.selb svg{transition:transform .18s var(--io)}.turn svg{transform:rotate(180deg)}
+.inp.bad{border-color:var(--red)}.inp[disabled]{background:var(--field);color:var(--mute);border-color:var(--line);-webkit-text-fill-color:var(--mute);opacity:1}
+.hint{font-size:13px;line-height:20px;min-height:20px;margin-top:6px;color:var(--mute)}.err{color:var(--red-tx)}.under{opacity:0}
+.pv{position:absolute;left:0;top:calc(100% + 6px);z-index:20;opacity:1;transform:none;transform-origin:top left;transition:opacity .2s var(--out),transform .2s var(--out);outline:0}
+@starting-style{.pv{opacity:0;transform:translateY(-4px) scale(.98)}}
+.pv.shut{opacity:0;transform:translateY(-2px) scale(.985);transition-duration:.14s;pointer-events:none}
+.lp{width:100%;display:flex;flex-direction:column;padding:0}
+.lv{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.ls{position:relative;overflow-y:auto;overscroll-behavior:contain;outline:0;flex:1 1 auto;min-height:0;max-height:360px;padding:5px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.hl{position:absolute;left:5px;right:5px;top:0;border-radius:8px;background:var(--hover);transition:transform .14s var(--io),height .14s var(--io),opacity .12s;pointer-events:none}
+.op{position:relative;display:flex;align-items:center;gap:12px;min-height:36px;padding:7px 10px;border-radius:8px;cursor:default;-webkit-user-select:none;user-select:none;line-height:20px}
+.op .nm{flex:1;min-width:0}.op .why{display:block;font-size:13px;line-height:18px;color:var(--mute)}.op .gr{font-size:13px;color:var(--mute);text-align:right}
+.op mark{background:var(--blue-bg);color:var(--blue-tx);border-radius:3px}
+.op .tk{width:16px;height:16px;flex:none;color:var(--blue)}.cat{display:contents}
+.hd{position:sticky;top:-5px;z-index:2;background:var(--card);padding:9px 10px 5px;font-size:13px;line-height:18px;font-weight:500;color:var(--mute)}
+.new{border-top:1px solid var(--line);padding:5px;flex:none}.new .op{transition:background .12s;font-weight:500}.new .op.hi{background:var(--hover)}.new .op svg{color:var(--mute)}
+.none{padding:22px 16px 20px;text-align:center}
+.sk{height:10px;border-radius:5px;background:var(--grey-bg)}
+.form{padding:16px;display:grid;gap:14px;opacity:1;transition:opacity .2s var(--out),transform .2s var(--out)}@starting-style{.form{opacity:0;transform:translateX(12px)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.ent{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}.ent .row{min-height:36px}.ent .row>span:first-child{width:52px;color:var(--mute)}
+.selb{width:100%;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid var(--rule);border-radius:9px;background:var(--card);text-align:left;transition:border-color .16s,box-shadow .16s}.selb:hover{border-color:var(--ctl)}.selb:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}.selb svg{color:var(--mute)}.selb[disabled]{background:var(--field);color:var(--mute);border-color:var(--line);cursor:default}
+.sl{position:relative;padding:5px;outline:0}
+.fbar{display:flex;align-items:flex-start;gap:8px}
+#s-mf .demo{min-height:104px}.k .sl:focus-visible{outline:0}.cnt{min-width:20px;height:20px;padding:0 6px;border-radius:6px;background:var(--grey-bg);color:var(--ink);font-size:13px;line-height:20px;text-align:center}
+.chips{position:relative;display:flex;flex-wrap:wrap;gap:6px;min-height:40px;padding:4px 0;flex:1;min-width:0}
+.chip{display:none;align-items:center;gap:4px;height:32px;padding:0 4px 0 11px;border-radius:8px;background:var(--grey-bg);font-size:13px;white-space:nowrap;opacity:1;scale:1;transition:opacity .18s var(--out),scale .18s var(--out)}.chip.on,.chip.out{display:inline-flex}@starting-style{.chip.on{opacity:0;scale:.94}}.chip.out{position:absolute;opacity:0;scale:.94;transition-duration:.14s;pointer-events:none}
+.chip button{width:24px;height:24px;border:0;border-radius:6px;background:none;display:grid;place-items:center;padding:0;color:var(--mute);transition:background .14s,color .14s}.chip button:hover{background:var(--rule);color:var(--ink)}
+.srch{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-bottom:1px solid var(--line);color:var(--mute);transition:border-color .16s}.srch:focus-within{border-color:var(--blue)}.srch input{flex:1;min-width:0;height:40px;border:0;padding:0;background:none;color:var(--ink)}.k .srch input:focus{outline:0}.srch input::placeholder{color:var(--mute);opacity:1}
+.chip.txt{background:none;padding:0}.chip.txt button{width:auto;height:32px;padding:0 8px;font-size:13px;color:var(--ink);font-weight:500}.chip.txt button:hover{background:var(--hover)}
+.cb{position:relative;display:inline-grid;width:18px;height:18px;flex:none}.cb input{appearance:none;margin:0;width:18px;height:18px;border:1.5px solid var(--ctl);border-radius:5px;background:var(--card);transition:background .14s,border-color .14s;cursor:inherit}.cb svg{position:absolute;inset:0;pointer-events:none;color:var(--card)}
+.cb path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .12s var(--io),opacity 0s .12s}
+.cb input:checked,.cb input:indeterminate{background:var(--blue);border-color:var(--blue)}
+.cb input:checked:not(:indeterminate)~svg .t1,.cb input:indeterminate~svg .t2{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .2s var(--io),opacity 0s}
+.cb.on{background:var(--blue);border-radius:5px;border:0}.box{width:18px;height:18px;border:1.5px solid var(--ctl);border-radius:5px;transition:background .14s,border-color .14s}.on>.box{background:var(--blue);border-color:var(--blue)}.on>svg .t1{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .2s var(--io),opacity 0s}
+.cb input[disabled]{background:var(--field);border-color:var(--rule)}
+.pick{-webkit-user-select:none;user-select:none;display:flex;align-items:center;gap:12px;min-height:40px;padding:0 10px;margin:0 -10px;border-radius:8px;cursor:pointer;transition:background .14s}.pick:hover{background:var(--hover)}.pick.sel{background:var(--sel)}.pick.off{cursor:default;color:var(--mute);background:none}
+.top{border-bottom:1px solid var(--rule);border-radius:0;margin:0 0 4px;padding:0}.top:hover{background:none}
+.rb{appearance:none;margin:0;width:18px;height:18px;border:1.5px solid var(--ctl);border-radius:50%;background-color:var(--card);box-shadow:inset 0 0 0 9px var(--card);flex:none;transition:border-color .14s,box-shadow .16s var(--out),background-color 0s .16s;cursor:inherit}.rb:checked{border-color:var(--blue);background-color:var(--blue);box-shadow:inset 0 0 0 3.5px var(--card);transition-delay:0s}.rb[disabled]{border-color:var(--rule);background-color:var(--field);box-shadow:none}
+.fs{border:0;padding:0;margin:0;min-width:0}.fs legend{padding:0;font-size:13px;font-weight:500;margin-bottom:6px}
+.rrow{display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:18px}.rrow label{display:flex;align-items:center;gap:9px;min-height:32px;cursor:pointer}
+.rc{display:grid;gap:8px}.rc label{display:flex;gap:12px;padding:11px 14px;border:1px solid var(--rule);border-radius:10px;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}.rc label:hover{border-color:var(--ctl)}.rc label.sel{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:var(--sel)}.rc label.off{cursor:default;background:var(--field);border-color:var(--line)}.rc .rb{margin-top:1px}.rc b{display:block;font-weight:500}.rc label:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}.rc .rb:focus-visible{outline:0}
+.swr{display:flex;align-items:center;gap:14px;padding:10px 0}.swr+.swr{border-top:1px solid var(--line)}.swr label{font-weight:500;display:block;cursor:pointer}
+.sw{position:relative;width:42px;height:26px;border-radius:13px;border:0;padding:0;flex:none;background:var(--ctl);transition:background .18s var(--io);touch-action:pan-y}.sw.on{background:var(--blue)}.sw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:var(--s2);display:grid;place-items:center;transition:transform .18s var(--io)}.k.dark .sw i{background:var(--ink)}.k.dark .sw .ring{border-color:var(--card);border-right-color:transparent}.sw.drag i{transition:none}.sw[disabled]{opacity:.45;cursor:default}
+.ring{width:12px;height:12px;border-radius:50%;border:2px solid var(--mute);border-right-color:transparent;animation:turn .7s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.seg{position:relative;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--grey-bg);border-radius:11px;padding:3px;max-width:100%}.k.dark .seg{background:var(--bg)}
+.seg .pill{position:absolute;left:3px;top:3px;bottom:3px;border-radius:8px;background:var(--card);box-shadow:var(--s2);transition:transform .22s var(--io)}.k.dark .seg .pill{background:var(--grey-bg)}
+.seg button{position:relative;height:34px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:8px;padding:0 16px;color:var(--mute);font-weight:500;transition:color .18s}.seg button:hover,.seg button[aria-checked=true]{color:var(--ink)}.seg.s button{height:28px;font-size:13px;padding:0 13px}
+.segs{display:grid;gap:14px}.segr{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.fc{position:relative;display:flex;flex-wrap:wrap;gap:8px}.fc .blob{position:absolute;left:0;top:0;border-radius:9px;background:var(--sel);box-shadow:inset 0 0 0 1.5px var(--blue);transition:transform .22s var(--io),width .22s var(--io),height .22s var(--io);pointer-events:none}
+.fc button{position:relative;height:36px;padding:0 13px;border-radius:9px;border:1px solid var(--rule);background:none;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;transition:border-color .16s}.fc button .num{color:var(--mute)}.fc button:hover{border-color:var(--ctl)}.fc button[aria-checked=true]{border-color:transparent}.fc button[disabled]{color:var(--soft);border-color:var(--line);cursor:default}.fc button[disabled] .num{color:inherit}
+.tb{width:100%;border-collapse:collapse;margin-top:14px}.tb th{font-size:13px;font-weight:500;color:var(--mute);text-align:left;padding:0 12px 7px 0;border-bottom:1px solid var(--rule)}.tb td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}.tb tr:last-child td{border-bottom:0}.tb th:last-child,.tb td:last-child{text-align:right;padding-right:0}
+@media (max-width:1040px){.gd>*{grid-column:1/-1}.board{padding:24px 16px 32px}.spec{padding:18px}.stack{grid-template-rows:auto}}
+@media (max-width:520px){.fbar{flex-wrap:wrap}.chips{flex-basis:100%}.two{grid-template-columns:1fr}.dt{display:none}.op .gr{max-width:40%}.fc button{padding:0 11px}}
+</style>
+</helmet>
+<div class="{{ root }}"><div class="board">
+<header><div><h1>Choices and pickers</h1><p>Everything that lets a person choose. All of it works from the keyboard.</p></div><button class="btn sec flip" onClick="{{ flip }}">{{ themeLabel }}</button></header>
+<div class="gd">
+
+<section class="{{ lp.card }}" id="s-lp"><h2>Ledger picker</h2><p class="what">For every place that asks for a ledger. Click or tab to the field, then type.</p>
+<div class="demo">
+<div class="bank row"><div class="grow"><div style="font-weight: 500">NEFT to MAHALAXMI PACK</div><div class="mut sm13">HDFC Bank 4417, 30 Nov 2026</div></div><div class="end"><div class="num" style="font-weight: 500">1,84,500.00</div><div class="mut sm13">Paid</div></div></div>
+<div class="wrap" ref="{{ lp.wrapRef }}" onBlur="{{ lp.blur }}">
+<label class="fl" for="lp-in">Ledger</label>
+<div class="fbox"><input id="lp-in" class="{{ lp.inpClass }}" ref="{{ lp.inRef }}" role="combobox" aria-expanded="{{ lp.open }}" aria-controls="lp-list" aria-autocomplete="list" aria-activedescendant="{{ lp.actId }}" aria-invalid="{{ lp.bad }}" aria-describedby="lp-hint" autocomplete="off" spellcheck="false" placeholder="{{ lp.ph }}" value="{{ lp.value }}" disabled="{{ lp.posted }}" onInput="{{ lp.input }}" onFocus="{{ lp.focus }}" onClick="{{ lp.click }}" onKeyDown="{{ lp.key }}">
+<button class="{{ lp.chev }}" tabindex="-1" aria-label="Show ledgers" disabled="{{ lp.posted }}" onMouseDown="{{ lp.chevDown }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{ lp.show }}" hint-placeholder-val="{{ false }}"><div class="{{ lp.popClass }}" ref="{{ lp.popRef }}" tabindex="-1">
+<sc-if value="{{ lp.isList }}" hint-placeholder-val="{{ true }}"><div class="lv" id="lp-list" role="listbox" aria-label="Ledgers" onMouseDown="{{ lp.hold }}">
+<sc-if value="{{ lp.loading }}" hint-placeholder-val="{{ false }}"><div class="ls" tabindex="-1" role="presentation"><div class="hd" role="status">Loading ledgers</div><sc-for list="{{ lp.bones }}" as="b" hint-placeholder-count="5"><div class="op"><div class="grow"><div class="sk" style="width: {{ b.a }}"></div></div><div class="sk" style="width: {{ b.b }}"></div></div></sc-for></div></sc-if>
+<sc-if value="{{ lp.ready }}" hint-placeholder-val="{{ true }}"><div class="ls" tabindex="-1" role="presentation" ref="{{ lp.listRef }}"><div class="hl" aria-hidden="true"></div>
+<sc-for list="{{ lp.rows }}" as="r" hint-placeholder-count="6"><div class="cat" role="presentation"><sc-if value="{{ r.head }}" hint-placeholder-val="{{ false }}"><div class="hd" role="presentation">{{ r.head }}</div></sc-if>
+<div class="op" role="option" id="{{ r.id }}" data-i="{{ r.i }}" aria-selected="{{ r.active }}" onClick="{{ r.pick }}" onPointerMove="{{ r.over }}"><div class="nm"><span><sc-for list="{{ r.segs }}" as="s" hint-placeholder-count="1"><sc-if value="{{ s.m }}" hint-placeholder-val="{{ false }}"><mark>{{ s.t }}</mark></sc-if><sc-if value="{{ s.p }}" hint-placeholder-val="{{ true }}"><span>{{ s.t }}</span></sc-if></sc-for></span><sc-if value="{{ r.why }}" hint-placeholder-val="{{ false }}"><span class="why">{{ r.why }}</span></sc-if></div><sc-if value="{{ r.group }}" hint-placeholder-val="{{ true }}"><span class="gr">{{ r.group }}</span></sc-if><sc-if value="{{ r.chosen }}" hint-placeholder-val="{{ false }}"><svg class="tk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></div></div></sc-for>
+<sc-if value="{{ lp.none }}" hint-placeholder-val="{{ false }}"><div class="none" role="status"><div style="font-weight: 500">{{ lp.noneHead }}</div><div class="mut sm13">{{ lp.noneSub }}</div></div></sc-if></div></sc-if>
+<sc-if value="{{ lp.canNew }}" hint-placeholder-val="{{ true }}"><div class="new" role="presentation"><div class="{{ lp.newClass }}" id="lp-new" role="option" aria-selected="{{ lp.newOn }}" onClick="{{ lp.toForm }}" onPointerMove="{{ lp.overNew }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="nm">{{ lp.newText }}</span></div></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ lp.isForm }}" hint-placeholder-val="{{ false }}"><div class="form" role="group" aria-label="New ledger" onKeyDown="{{ lp.formKey }}">
+<div style="font-weight: 600">New ledger</div>
+<div class="two"><div><label class="fl" for="nl-name">Name</label><input id="nl-name" class="{{ lp.nameClass }}" ref="{{ lp.nameRef }}" value="{{ lp.name }}" onInput="{{ lp.setName }}" autocomplete="off" aria-invalid="{{ lp.nameBad }}" aria-describedby="nl-err"><sc-if value="{{ lp.nameErr }}" hint-placeholder-val="{{ false }}"><div class="hint err" id="nl-err" role="alert">{{ lp.nameErr }}</div></sc-if></div>
+<div class="wrap" onBlur="{{ grp.blur }}"><span class="fl" id="grp-l">Group</span><div class="fbox"><button id="grp-b" class="{{ grp.btn }}" role="combobox" aria-haspopup="listbox" aria-expanded="{{ grp.open }}" aria-controls="grp-list" aria-labelledby="grp-l grp-v" aria-activedescendant="{{ grp.actId }}" onClick="{{ grp.toggle }}" onKeyDown="{{ grp.key }}"><span class="grow" id="grp-v">{{ grp.label }}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{ grp.show }}" hint-placeholder-val="{{ false }}"><div class="{{ grp.pop }}" style="width: 100%; padding: 0" onMouseDown="{{ grp.hold }}"><div class="sl" id="grp-list" role="listbox" aria-labelledby="grp-l" ref="{{ grp.ref }}"><div class="hl" aria-hidden="true"></div><sc-for list="{{ grp.opts }}" as="o" hint-placeholder-count="5"><div class="op" role="option" id="{{ o.id }}" data-i="{{ o.i }}" aria-selected="{{ o.on }}" onClick="{{ o.pick }}" onPointerMove="{{ o.over }}"><span class="nm">{{ o.name }}</span><sc-if value="{{ o.on }}" hint-placeholder-val="{{ false }}"><svg class="tk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></div></sc-for></div></div></sc-if></div></div></div>
+<div class="row" style="justify-content: flex-end; gap: 8px"><button class="btn ghost sm" onClick="{{ lp.back }}">Back to list</button><button class="btn sm" id="nl-save" onClick="{{ lp.saveNew }}">Save and use</button></div>
+</div></sc-if>
+</div></sc-if></div>
+<div class="{{ lp.hintClass }}" id="lp-hint" role="status">{{ lp.hint }}</div></div>
+<div class="ent" id="lp-ent"><div class="row"><span>Debit</span><span class="grow">{{ lp.debit }}</span><span class="num">1,84,500.00</span></div><div class="row"><span>Credit</span><span class="grow">HDFC Bank 4417</span><span class="num">1,84,500.00</span></div></div>
+<div class="row" style="margin-top: 10px; gap: 8px; flex-wrap: wrap"><button class="btn sm" id="lp-post" onClick="{{ lp.post }}">{{ lp.postText }}</button><button class="btn ghost sm" id="lp-load" onClick="{{ lp.load }}" disabled="{{ lp.posted }}">Show it loading</button></div>
+</div>
+<ul class="rules"><li><b>Order</b> Suggested and recent ledgers first, with the reason. Then every ledger under its group. Once you type, names that start with your letters lead.</li><li><b>Keyboard</b> Up and Down move, Page Up and Page Down move six, Enter takes the row, Escape closes and changes nothing.</li><li><b>Tab</b> Takes the row only if you typed or used the arrows. Tabbing past never changes the ledger.</li><li><b>Motion</b> Opens in 200 ms, closes in 140 ms. The highlight glides in 140 ms, and typing jumps it straight to the best match.</li><li><b>New ledger</b> The same box turns into a form with your words filled in. Escape goes back to the list, and a name already in use is refused.</li><li><b>Never offered</b> HDFC Bank 4417, because this row came from it.</li></ul></section>
+
+<div class="c5 stack">
+<section class="{{ vt.card }}" id="s-vt"><h2>Select</h2><p class="what">For one choice from a set list, short or long. Type to search it.</p>
+<div class="demo two"><div class="wrap" onBlur="{{ vt.blur }}"><label class="fl" for="vt-in">Voucher type</label><div class="fbox"><input id="vt-in" class="inp" ref="{{ vt.inRef }}" role="combobox" aria-expanded="{{ vt.open }}" aria-controls="vt-list" aria-autocomplete="list" aria-activedescendant="{{ vt.actId }}" autocomplete="off" spellcheck="false" placeholder="{{ vt.ph }}" value="{{ vt.value }}" onInput="{{ vt.input }}" onFocus="{{ vt.focus }}" onClick="{{ vt.show1 }}" onKeyDown="{{ vt.key }}"><button class="{{ vt.chev }}" tabindex="-1" aria-label="Show voucher types" onMouseDown="{{ vt.chevDown }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{ vt.show }}" hint-placeholder-val="{{ false }}"><div class="{{ vt.pop }}" style="width: 100%; padding: 0" onMouseDown="{{ vt.hold }}"><div class="ls" style="max-height: 268px" tabindex="-1" id="vt-list" role="listbox" aria-label="Voucher types" ref="{{ vt.ref }}"><div class="hl" aria-hidden="true"></div><sc-for list="{{ vt.opts }}" as="o" hint-placeholder-count="5"><div class="op" role="option" id="{{ o.id }}" data-i="{{ o.i }}" aria-selected="{{ o.on }}" onClick="{{ o.pick }}" onPointerMove="{{ o.over }}"><span class="nm"><sc-for list="{{ o.segs }}" as="g" hint-placeholder-count="1"><sc-if value="{{ g.m }}" hint-placeholder-val="{{ false }}"><mark>{{ g.t }}</mark></sc-if><sc-if value="{{ g.p }}" hint-placeholder-val="{{ true }}"><span>{{ g.t }}</span></sc-if></sc-for></span><sc-if value="{{ o.on }}" hint-placeholder-val="{{ false }}"><svg class="tk" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></div></sc-for><sc-if value="{{ vt.none }}" hint-placeholder-val="{{ false }}"><div class="none"><div style="font-weight: 500">{{ vt.noneText }}</div><div class="mut sm13">Check the spelling, or clear it to see all.</div></div></sc-if></div></div></sc-if></div><div class="hint" role="status">{{ vt.hint }}</div></div>
+<div><span class="fl" id="off-l">Financial year</span><button class="selb" disabled="{{ yes }}" aria-labelledby="off-l off-v"><span class="grow" id="off-v">2025 to 2026</span></button><div class="hint">Locked, because the year is closed.</div></div></div>
+<ul class="rules"><li><b>Search</b> Narrows with every letter. Names that start with it come first.</li><li><b>Keyboard</b> Arrows move, Enter takes the row, Escape keeps the old one.</li><li><b>Motion</b> Opens in 200 ms, closes in 140 ms.</li><li><b>A few choices</b> A plain list. A letter jumps to its row. See Group in New ledger.</li></ul></section>
+
+<section class="{{ mf.card }}" id="s-mf"><h2>Filter with many choices</h2><p class="what">For narrowing a table by more than one value at a time.</p>
+<div class="demo"><div class="fbar"><div class="wrap" onBlur="{{ mf.blur }}" onKeyDown="{{ mf.esc }}"><button class="btn sec" id="mf-b" ref="{{ mf.btnRef }}" aria-haspopup="listbox" aria-expanded="{{ mf.open }}" aria-label="{{ mf.aria }}" onClick="{{ mf.toggle }}" onKeyDown="{{ mf.btnKey }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>Stage<sc-if value="{{ mf.n }}" hint-placeholder-val="{{ true }}"><span class="cnt num">{{ mf.n }}</span></sc-if></button>
+<sc-if value="{{ mf.show }}" hint-placeholder-val="{{ false }}"><div class="{{ mf.pop }}" style="width: 262px; padding: 0" tabindex="-1"><div class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.500 4.500"></path></svg><input id="mf-in" ref="{{ mf.inRef }}" role="combobox" aria-expanded="true" aria-controls="mf-list" aria-autocomplete="list" aria-activedescendant="{{ mf.actId }}" aria-label="Search stages" autocomplete="off" spellcheck="false" placeholder="Search stages" value="{{ mf.q }}" onInput="{{ mf.input }}" onKeyDown="{{ mf.key }}"></div><div class="ls" style="max-height: 226px" id="mf-list" role="listbox" aria-multiselectable="true" aria-label="Stage" tabindex="-1" ref="{{ mf.ref }}" onMouseDown="{{ mf.hold }}"><div class="hl" aria-hidden="true"></div><sc-for list="{{ mf.opts }}" as="o" hint-placeholder-count="6"><div class="op" role="option" id="{{ o.id }}" data-i="{{ o.i }}" aria-selected="{{ o.on }}" onClick="{{ o.pick }}" onPointerMove="{{ o.over }}"><span class="{{ o.cb }}" aria-hidden="true"><span class="box"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path class="t1" pathLength="1" d="M6.500 12.500l4 4 7.500-8.500"></path></svg></span><span class="nm"><sc-for list="{{ o.segs }}" as="g" hint-placeholder-count="1"><sc-if value="{{ g.m }}" hint-placeholder-val="{{ false }}"><mark>{{ g.t }}</mark></sc-if><sc-if value="{{ g.p }}" hint-placeholder-val="{{ true }}"><span>{{ g.t }}</span></sc-if></sc-for></span><span class="gr num">{{ o.n }}</span></div></sc-for><sc-if value="{{ mf.none }}" hint-placeholder-val="{{ false }}"><div class="none"><div style="font-weight: 500">{{ mf.noneText }}</div><div class="mut sm13">What you ticked stays ticked.</div></div></sc-if></div>
+<div class="new row" style="justify-content: space-between"><button class="btn ghost sm" id="mf-clear" onClick="{{ mf.clear }}">Clear all</button><button class="btn sec sm" id="mf-done" onClick="{{ mf.done }}">Done</button></div></div></sc-if></div>
+<div class="chips" ref="{{ mf.chipRef }}" role="group" aria-label="Chosen stages"><sc-for list="{{ mf.chips }}" as="c" hint-placeholder-count="6"><span class="{{ c.cls }}" data-c="{{ c.id }}"><span>{{ c.name }}</span><button aria-label="{{ c.aria }}" onClick="{{ c.remove }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg></button></span></sc-for><span class="{{ mf.moreCls }}" data-c="more"><button id="mf-more" onClick="{{ mf.showAll }}">{{ mf.more }}</button></span><span class="{{ mf.clearCls }}" data-c="clear"><button id="mf-clear2" onClick="{{ mf.clear2 }}">Clear all</button></span></div></div>
+<div class="hint num" id="mf-hint" role="status">{{ mf.hint }}</div></div>
+<ul class="rules"><li><b>Search</b> Narrows with every letter. Ticks stay, even on rows you cannot see.</li><li><b>Stays open</b> Tick as many as you like. Done or Escape closes it.</li><li><b>Chips</b> Four show, then “2 more”, so the page never moves. The gap closes in 220 ms.</li><li><b>Keyboard</b> Arrows move, Enter ticks. Removing a chip goes to the next one.</li></ul></section>
+</div>
+
+<section class="spec c4" id="s-cb"><h2>Checkbox</h2><p class="what">For choosing rows in a table, or saying yes to one thing.</p>
+<div class="demo"><label class="pick top"><span class="cb"><input id="cb-all" type="checkbox" ref="{{ cb.allRef }}" checked="{{ cb.all }}" onChange="{{ cb.flipAll }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="t1" pathLength="1" d="M6.500 12.500l4 4 7.500-8.500"></path><path class="t2" pathLength="1" d="M7 12h10"></path></svg></span><span class="grow" style="font-weight: 500">Select all</span><span class="mut sm13 num" id="cb-sum">{{ cb.sum }}</span></label>
+<sc-for list="{{ cb.rows }}" as="r" hint-placeholder-count="5"><label class="{{ r.cls }}"><span class="cb"><input type="checkbox" class="cb-row" checked="{{ r.on }}" disabled="{{ r.off }}" onChange="{{ r.flip }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="t1" pathLength="1" d="M6.500 12.500l4 4 7.500-8.500"></path></svg></span><span class="grow">{{ r.name }}</span><span class="num">{{ r.amt }}</span></label></sc-for></div>
+<ul class="rules"><li><b>Select all</b> Shows a dash when only some are ticked. Pressing it then ticks the rest.</li><li><b>Motion</b> The tick draws itself in 200 ms and goes in 120 ms.</li><li><b>Many rows</b> Tick one, hold Shift and click another. Everything between follows.</li><li><b>Off</b> A posted row cannot be ticked, and Select all leaves it out.</li></ul></section>
+
+<section class="spec c4" id="s-rb"><h2>Radio buttons and cards</h2><p class="what">One answer from two to five. Use cards when each answer needs a line to explain it.</p>
+<div class="demo"><fieldset class="fs"><legend>GST registration</legend><div class="rrow"><sc-for list="{{ rb.kinds }}" as="r" hint-placeholder-count="3"><label><input class="rb" type="radio" name="gstkind" checked="{{ r.on }}" onChange="{{ r.pick }}"><span>{{ r.name }}</span></label></sc-for></div></fieldset>
+<fieldset class="fs"><legend>When should rows be posted?</legend><div class="rc"><sc-for list="{{ rb.cards }}" as="r" hint-placeholder-count="3"><label class="{{ r.cls }}"><input class="rb" type="radio" name="posthow" checked="{{ r.on }}" disabled="{{ r.off }}" onChange="{{ r.pick }}"><span><b>{{ r.name }}</b><span class="mut sm13">{{ r.what }}</span></span></label></sc-for></div></fieldset></div>
+<ul class="rules"><li><b>Click</b> Anywhere on the words or the card.</li><li><b>Keyboard</b> Tab goes to the chosen one. Arrows move and choose, and skip any that are off.</li><li><b>Motion</b> The dot grows in 160 ms as the border turns blue.</li><li><b>Off</b> Stays readable, and its line says why.</li></ul></section>
+
+<section class="spec c4" id="s-sw"><h2>Switch</h2><p class="what">For a setting that saves the moment you change it. Click it or drag it.</p>
+<div class="demo"><sc-for list="{{ sw }}" as="s" hint-placeholder-count="3"><div class="swr"><div class="grow"><label for="{{ s.id }}">{{ s.name }}</label><div class="{{ s.msgCls }}" role="status">{{ s.msg }}</div></div><button id="{{ s.id }}" class="{{ s.cls }}" role="switch" aria-checked="{{ s.on }}" aria-busy="{{ s.busy }}" disabled="{{ s.off }}" onClick="{{ s.click }}" onPointerDown="{{ s.down }}"><i style="transform: {{ s.x }}"><sc-if value="{{ s.spin }}" hint-placeholder-val="{{ false }}"><span class="ring" aria-hidden="true"></span></sc-if></i></button></div></sc-for></div>
+<ul class="rules"><li><b>Saving</b> It moves at once. A small spinner shows in the knob if saving takes over 150 ms.</li><li><b>Failure</b> It slides back by itself and says so in red. The second one here always fails.</li><li><b>Drag</b> It follows your finger. Let go past halfway to change it.</li><li><b>Keyboard</b> Space or Enter. A press while saving is ignored.</li><li><b>Motion</b> The knob slides across in 180 ms.</li></ul></section>
+
+<section class="spec c5" id="s-sg"><h2>Segmented control</h2><p class="what">For two or three ways to see the same thing, where one is always on.</p>
+<div class="demo segs"><div class="segr"><div class="seg" role="radiogroup" aria-label="Theme" onKeyDown="{{ th.key }}"><span class="pill" style="{{ th.pill }}" aria-hidden="true"></span><sc-for list="{{ th.opts }}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{ o.on }}" tabindex="{{ o.tab }}" onClick="{{ o.pick }}"><sc-if value="{{ o.sun }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1 1M17 17l1 1M6 18l1-1M17 7l1-1"></path></svg></sc-if><sc-if value="{{ o.moon }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 9.500 9.500"></path></svg></sc-if>{{ o.name }}</button></sc-for></div><span class="mut sm13">Changes this whole page</span></div>
+<div class="segr"><div class="seg s" role="radiogroup" aria-label="Period" onKeyDown="{{ pd.key }}"><span class="pill" style="{{ pd.pill }}" aria-hidden="true"></span><sc-for list="{{ pd.opts }}" as="o" hint-placeholder-count="3"><button role="radio" aria-checked="{{ o.on }}" tabindex="{{ o.tab }}" onClick="{{ o.pick }}">{{ o.name }}</button></sc-for></div><span class="mut sm13 num" id="pd-out">{{ pd.out }}</span></div>
+<div><div class="segr"><div class="seg" role="radiogroup" aria-label="Paid or received" onKeyDown="{{ pr.key }}"><span class="pill" style="{{ pr.pill }}" aria-hidden="true"></span><sc-for list="{{ pr.opts }}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{ o.on }}" tabindex="{{ o.tab }}" onClick="{{ o.pick }}">{{ o.name }}</button></sc-for></div><span class="mut sm13">Swaps the two sides of the entry</span></div>
+<div class="ent" id="pr-ent"><div class="row"><span>Debit</span><span class="grow">{{ pr.dr }}</span><span class="num">42,300.00</span></div><div class="row"><span>Credit</span><span class="grow">{{ pr.cr }}</span><span class="num">42,300.00</span></div></div></div></div>
+<ul class="rules"><li><b>Motion</b> The pill glides in 220 ms, and turns round smoothly if you change your mind.</li><li><b>Keyboard</b> Tab lands on the chosen one. Left and Right move and choose, and go round at the ends.</li><li><b>Width</b> Every part is as wide as the longest word, so nothing shifts.</li></ul></section>
+
+<section class="spec c7" id="s-fc"><h2>Filter chips</h2><p class="what">For the few filters people use all day, kept in view above the table with their counts.</p>
+<div class="demo"><div class="fc" role="radiogroup" aria-label="Show rows" ref="{{ fc.ref }}" onKeyDown="{{ fc.key }}"><span class="blob" aria-hidden="true"></span><sc-for list="{{ fc.opts }}" as="o" hint-placeholder-count="5"><button role="radio" aria-checked="{{ o.on }}" tabindex="{{ o.tab }}" disabled="{{ o.off }}" onClick="{{ o.pick }}">{{ o.name }}<span class="num">{{ o.n }}</span></button></sc-for></div>
+<table class="tb"><thead><tr><th scope="col" class="dt">Date</th><th scope="col">Party</th><th scope="col">Stage</th><th scope="col">Amount</th></tr></thead><tbody><sc-for list="{{ fc.rows }}" as="r" hint-placeholder-count="4"><tr><td class="dt num mut">{{ r.d }}</td><td>{{ r.p }}</td><td><span class="{{ r.tag }}">{{ r.s }}</span></td><td class="num">{{ r.a }}</td></tr></sc-for></tbody></table></div>
+<ul class="rules"><li><b>One at a time</b> For several at once, use the filter with many choices.</li><li><b>Motion</b> The blue outline glides to the chip you choose in 220 ms and takes its width.</li><li><b>Empty</b> A chip with 0 rows is faded and cannot be chosen, so nobody lands on an empty table.</li><li><b>Keyboard</b> Tab lands on the chosen chip. Arrows move, choose, and skip the faded one.</li></ul></section>
+</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1945}}'>
+// Light and dark: the new look opens as a circle from the control that was pressed. Colour fades are off meanwhile, so nothing flickers.
+const theme = (change) => {
+const root = document.documentElement, ks = [...document.querySelectorAll('.k')], look = () => ks.map((k) => k.classList.contains('dark')).join();
+const off = () => requestAnimationFrame(() => requestAnimationFrame(() => ks.forEach((k) => k.removeAttribute('data-still'))));
+ks.forEach((k) => k.setAttribute('data-still', ''));
+if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); off(); return; }
+const t = window.event && window.event.target, b = (t && t.closest && t.closest('button, [role=option]') || root).getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, w = innerWidth, h = innerHeight, r = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+const v = document.startViewTransition(async () => { const was = look(); change(); for (let i = 0; i < 50 && look() === was; i++) await new Promise((ok) => setTimeout(ok, 0)); });
+v.ready.then(() => { off(); root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] }, { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }); }).catch(off);
+v.finished.catch(() => {});
+};
+const GROUPS = ['Direct expenses', 'Indirect expenses', 'Indirect income', 'Fixed assets', 'Loans and advances', 'Sundry creditors', 'Sundry debtors', 'Unsecured loans'];
+const LEDGERS = [
+['Capital account', 'Aarav Shah capital|Drawings'], ['Bank and cash', 'HDFC Bank 4417|ICICI Bank 2208|Petty cash'], ['Direct expenses', 'Carriage inward|Factory wages|Packing materials|Power and fuel'], ['Duties and taxes', 'Input CGST|Input IGST|Input SGST|Output CGST|Output SGST|TDS payable'], ['Fixed assets', 'Computers|Furniture and fittings|Plant and machinery'],
+['Indirect expenses', 'Audit fees|Bank charges|Electricity, MSEDCL|Insurance|Interest on loan|Office rent|Printing and stationery|Repairs and maintenance|Salaries|Telephone and internet|Travelling'], ['Indirect income', 'Discount received|Interest received'], ['Purchases', 'Purchase, local 18%|Purchase, other states'], ['Sales', 'Sales, local 18%|Sales, other states'],
+['Sundry creditors', 'Kaveri Agencies|Mahalaxmi Packaging|Mahalaxmi Transport|Sunrise Hardware'], ['Sundry debtors', 'Ramesh K|Vertex Retail Pvt Ltd']
+].flatMap(([g, n]) => n.split('|').map(name => ({ name, g })));
+const TYPES = ['Bank Payment', 'Bank Receipt', 'Branch Sales', 'Branch Transfer', 'Cash Payment', 'Cash Receipt', 'Cash Sales', 'Contra', 'Credit note', 'Debit note', 'Delivery note', 'Export Sales', 'GST Payment', 'Import Purchase', 'Job work in', 'Job work out', 'Journal', 'Material in', 'Material out', 'Memorandum', 'Payment', 'Payroll', 'Physical stock', 'Purchase', 'Purchase order', 'Receipt', 'Receipt note', 'Reversing journal', 'Salary Payment', 'Sales', 'Sales order', 'Stock journal'];
+const STAGES = [['need', 'Need a ledger', 42], ['sug', 'Suggested', 76], ['ready', 'Ready to post', 118], ['hold', 'On hold', 9], ['back', 'Sent back', 6], ['client', 'Waiting for client', 14], ['bill', 'Waiting for bill', 21], ['dup', 'Possible duplicate', 3], ['differ', 'Amount differs', 5], ['tds', 'TDS to check', 8], ['gst', 'GST to check', 11], ['rev', 'Reversed', 4], ['posted', 'Posted', 436], ['signed', 'Signed off', 512]];
+const ALLROWS = STAGES.reduce((t, x) => t + x[2], 0), cnt = n => n.toLocaleString('en-IN');
+const BANKROWS = [['Mahalaxmi Packaging', 184500], ['Kaveri Agencies', 42300], ['Sunrise Hardware', 9875.5], ['Ramesh K', 25000], ['Vertex Retail Pvt Ltd', 236000], ['MSEDCL, posted', 18240]];
+const FEW = [['30 Nov 2026', 'Ramesh K', 'need', '25,000.00'], ['29 Nov 2026', 'Mahalaxmi Packaging', 'ready', '1,84,500.00'], ['28 Nov 2026', 'Unknown UPI payment', 'need', '3,200.00'], ['27 Nov 2026', 'Vertex Retail Pvt Ltd', 'ready', '2,36,000.00'], ['26 Nov 2026', 'Sunrise Hardware', 'need', '9,875.50'], ['25 Nov 2026', 'Kaveri Agencies', 'ready', '42,300.00'], ['24 Nov 2026', 'Unknown cheque 004182', 'need', '12,000.00'], ['24 Nov 2026', 'Bank charges', 'ready', '590.00'], ['24 Nov 2026', 'MSEDCL', 'posted', '18,240.00'], ['23 Nov 2026', 'Office rent', 'posted', '55,000.00'], ['22 Nov 2026', 'Vertex Retail Pvt Ltd', 'posted', '1,12,000.00'], ['21 Nov 2026', 'Kaveri Agencies', 'posted', '61,750.00']];
+const FC = [['wait', 'All waiting', 160], ['need', 'Need a ledger', 42], ['ready', 'Ready to post', 118], ['posted', 'Posted', 436], ['dup', 'Duplicates', 0]];
+const STAGE = { need: ['Needs a ledger', 'tag b'], ready: ['Ready', 'tag g'], posted: ['Posted', 'tag g'] };
+const EASE = 'cubic-bezier(.5,0,.2,1)';
+const inr = n => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+class Component extends DCLogic {
+state = { dark: false, pop: {}, act: { lp: 0, vt: 0, grp: 0, mf: 0 }, val: { vt: 'Payment', grp: 'Indirect expenses' },
+vq: '', vMoved: false, mq: '', extra: [], recent: [['Kaveri Agencies', 'Used 4 minutes ago'], ['Office rent', 'Used today']], led: '', text: '', moved: false, form: false, name: '', nameErr: '', bad: false, posted: false, loading: false,
+stage: { need: 'on', ready: 'on' }, ticks: [0, 1], kind: 'Regular', how: 0,
+sw: [{ on: true, st: '' }, { on: false, st: '' }, { on: false, st: '' }, { on: true, st: '' }], period: 0, side: 0, fc: 'wait' };
+R = {}; T = {}; jump = {}; seen = {};
+ref(k) { return this.R[k] || (this.R[k] = React.createRef()); }
+el(k) { return this.R[k] && this.R[k].current; }
+later(k, fn, ms) { clearTimeout(this.T[k]); this.T[k] = setTimeout(fn, ms); }
+calm() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+componentDidMount() {
+this.after();
+if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.blob(true)); if (this.el('fc')) { this.ro.observe(this.el('fc')); this.el('fc').querySelectorAll('button').forEach(b => this.ro.observe(b)); } }
+}
+componentDidUpdate() { this.after(); }
+componentWillUnmount() { Object.values(this.T).forEach(clearTimeout); if (this.ro) this.ro.disconnect(); if (this.dropDrag) this.dropDrag(); }
+after() {
+const all = this.el('all'); if (all) { const n = this.state.ticks.length; all.indeterminate = n > 0 && n < 5; }
+if (this.want) { const e = document.getElementById(this.want); this.want = null; if (e) e.focus({ preventScroll: true }); }
+this.size(); ['lp', 'vt', 'grp', 'mf'].forEach(k => this.glide(k)); this.blob(); this.slide();
+}
+/* the highlight: jumps on open and while typing, glides on arrows and mouse */
+glide(k) {
+const box = this.el(k + 'List'); if (!box) { this.seen[k] = false; return; }
+const hl = box.querySelector('.hl'), row = box.querySelector('[data-i="' + this.state.act[k] + '"]'), hop = !this.seen[k] || this.jump[k];
+this.seen[k] = true; this.jump[k] = false;
+if (!row) { hl.style.opacity = 0; return; }
+if (hop || hl.style.opacity === '0') { hl.style.transition = 'none'; }
+hl.style.opacity = 1; hl.style.height = row.offsetHeight + 'px'; hl.style.transform = 'translateY(' + row.offsetTop + 'px)';
+if (hl.style.transition) { hl.offsetWidth; hl.style.transition = ''; }
+if (this.reveal === k) { this.reveal = null; const head = k === 'lp' && !this.state.text.trim() ? 32 : 5, top = row.offsetTop, end = top + row.offsetHeight + 5; if (this.state.act[k] === 0) box.scrollTop = 0; else if (top - head < box.scrollTop) box.scrollTop = top - head; else if (end > box.scrollTop + box.clientHeight) box.scrollTop = end - box.clientHeight; }
+}
+/* the ledger box changes height smoothly between list, form and fewer rows */
+size() {
+const e = this.el('lpPop'), s = this.state; if (!e) { this.tall = 0; return; }
+const key = [s.form, s.text, s.loading, s.nameErr].join('|'); if (this.tall && key === this.tallKey) return;
+const now = this.grow && this.grow.playState === 'running' ? e.offsetHeight : this.tall; if (this.grow) this.grow.cancel();
+const to = e.offsetHeight; this.tallKey = key; this.tall = to;
+if (now && now !== to && !this.calm()) this.grow = e.animate([{ height: now + 'px', overflow: 'hidden' }, { height: to + 'px', overflow: 'hidden' }], { duration: 200, easing: EASE });
+}
+blob(hop) {
+const box = this.el('fc'); if (!box) return; const b = box.querySelector('[aria-checked="true"]'), p = box.querySelector('.blob'); if (!b) return;
+const jump = hop === true && this.blobFor === this.state.fc || !this.blobFor; if (jump && this.blobAt === b.offsetLeft + ',' + b.offsetTop + ',' + b.offsetWidth) return;
+if (jump) p.style.transition = 'none';
+p.style.width = b.offsetWidth + 'px'; p.style.height = b.offsetHeight + 'px'; p.style.transform = 'translate(' + b.offsetLeft + 'px,' + b.offsetTop + 'px)';
+if (jump) { p.offsetWidth; p.style.transition = ''; }
+this.blobFor = this.state.fc; this.blobAt = b.offsetLeft + ',' + b.offsetTop + ',' + b.offsetWidth;
+}
+/* popovers stay on the page until their exit has finished */
+open = (k, more) => { clearTimeout(this.T['p' + k]); this.setState(s => ({ pop: { ...s.pop, [k]: 1 }, ...(more ? more(s) : {}) })); };
+close = (k, more) => { if (this.state.pop[k] === 1) this.later('p' + k, () => this.setState(s => ({ pop: { ...s.pop, [k]: 0 }, ...(k === 'lp' ? { form: false, text: '', loading: false } : {}) })), 140); this.setState(s => ({ pop: { ...s.pop, [k]: s.pop[k] ? 2 : 0 }, ...(more || {}) })); };
+move(k, i, keys) { if (keys) this.reveal = k; if (this.state.act[k] !== i) this.setState(s => ({ act: { ...s.act, [k]: i } })); }
+left(e, fn) { const to = e.relatedTarget; if (to ? e.currentTarget.contains(to) : document.activeElement === e.target) return; fn(); }
+/* ledger picker */
+found(s = this.state) {
+const own = 'HDFC Bank 4417', all = [...LEDGERS, ...s.extra].filter(l => l.name !== own), by = n => all.find(l => l.name === n), q = s.text.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+if (!q) { const sug = [['Mahalaxmi Packaging', 'Used for this party 14 times'], ['Packing materials', 'Used once for this party, in October']];
+return [...sug.map(([n, why], i) => ({ ...by(n), why, head: i ? '' : 'Suggested', right: 1 })), ...s.recent.map(([n, why], i) => ({ ...by(n), why, head: i ? '' : 'Recent', right: 1 })), ...[...all].sort((a, b) => a.g.localeCompare(b.g) || a.name.localeCompare(b.name)).map((l, i, x) => ({ ...l, head: i && x[i - 1].g === l.g ? '' : l.g }))]; }
+return all.filter(l => words.every(w => l.name.toLowerCase().includes(w))).sort((a, b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1) || a.name.localeCompare(b.name)).map(l => ({ ...l, right: 1, words }));
+}
+segs(name, words) {
+if (!words) return [{ t: name, p: true }]; const hit = Array(name.length).fill(false), low = name.toLowerCase();
+words.forEach(w => { for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) hit.fill(true, i, i + w.length); });
+const out = []; [...name].forEach((c, i) => { const l = out[out.length - 1]; if (l && l.m === hit[i]) l.t += c; else out.push({ t: c, m: hit[i], p: !hit[i] }); }); return out;
+}
+lpOpen = () => { if (this.state.pop.lp === 1 || this.state.posted) return; this.jump.lp = true; this.reveal = 'lp'; this.open('lp', s => ({ form: false, text: '', moved: false, nameErr: '', act: { ...s.act, lp: 0 } })); };
+lpPick = n => { const was = this.state.recent.filter(r => r[0] !== n); this.close('lp', { led: n, bad: false, recent: [[n, 'Used just now'], ...was].slice(0, 3) }); this.hush = true; const f = this.el('lpIn'); if (f) f.focus(); this.hush = false; };
+toForm = () => { this.want = 'nl-name'; this.setState(s => ({ form: true, name: s.text.trim(), nameErr: '', val: { ...s.val, grp: 'Indirect expenses' } })); };
+backToList = () => { this.want = 'lp-in'; this.jump.lp = true; this.setState({ form: false, nameErr: '' }); };
+saveNew = () => {
+const name = this.state.name.trim().replace(/\s+/g, ' '), twin = [...LEDGERS, ...this.state.extra].find(l => l.name.toLowerCase() === name.toLowerCase());
+if (!name || twin) { this.want = 'nl-name'; this.setState({ nameErr: name ? twin.name + ' already exists.' : 'Give the ledger a name.' }); return; }
+this.setState(s => ({ extra: [...s.extra, { name, g: s.val.grp }] })); this.lpPick(name);
+};
+lpKey = e => {
+const s = this.state, on = s.pop.lp === 1 && !s.form, n = this.found().length, exact = this.exact(), last = n - 1 + (exact ? 0 : 1), a = s.act.lp, step = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[e.key];
+if (s.pop.lp !== 1 && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey && !e.altKey) this.lpOpen();
+if (step) { e.preventDefault(); if (!on) return this.lpOpen(); if (s.loading) return; if (!s.moved) this.setState({ moved: true }); this.move('lp', clamp(a + step, 0, last), true); }
+else if (e.key === 'Enter' && on) { e.preventDefault(); this.take(); }
+else if (e.key === 'Tab' && on && !e.shiftKey && (s.moved || s.text.trim()) && a < n && !s.loading) this.lpPick(this.found()[a].name);
+else if (e.key === 'Escape' && s.pop.lp === 1) { e.preventDefault(); e.stopPropagation(); this.close('lp'); }
+};
+own() { const q = this.state.text.trim().toLowerCase(); return !!q && !this.found().length && 'hdfc bank 4417'.includes(q); }
+exact() { const q = this.state.text.trim().toLowerCase(); return this.own() || !!q && [...LEDGERS, ...this.state.extra].some(l => l.name.toLowerCase() === q); }
+take() { if (this.state.loading) return; const f = this.found(), a = this.state.act.lp; if (a < f.length) this.lpPick(f[a].name); else if (!this.exact()) this.toForm(); }
+lpVals() {
+const s = this.state, open = s.pop.lp === 1, show = !!s.pop.lp, f = show ? this.found() : [], a = s.act.lp, lg = [...LEDGERS, ...s.extra].find(l => l.name === s.led), t = s.text.trim(), typed = open && !s.form;
+return { card: 'spec c7' + (show ? ' up' : ''), wrapRef: this.ref('lpWrap'), inRef: this.ref('lpIn'), popRef: this.ref('lpPop'), listRef: this.ref('lpList'), nameRef: this.ref('lpName'),
+open, show, isList: !s.form, isForm: s.form, loading: s.loading, ready: !s.loading, bones: [['46%', '88px'], ['34%', '104px'], ['52%', '72px'], ['40%', '96px'], ['30%', '80px']].map(([a, b]) => ({ a, b })),
+inpClass: 'inp' + (s.bad ? ' bad' : ''), bad: s.bad, posted: s.posted, chev: 'chev' + (open ? ' turn' : ''), popClass: 'pop pv lp' + (s.pop.lp === 2 ? ' shut' : ''),
+value: open ? s.text : s.led, ph: s.led || 'Type to search ledgers', actId: typed && !s.loading ? (a < f.length ? 'lp-o' + a : this.exact() ? undefined : 'lp-new') : undefined,
+input: e => { const raw = e.target.value, text = !open && s.led && raw.startsWith(s.led) ? raw.slice(s.led.length) : raw; this.jump.lp = true; this.reveal = 'lp'; this.open('lp', st => ({ text, form: false, act: { ...st.act, lp: 0 } })); },
+focus: () => { if (this.hush) return; if (s.form && open) return this.setState({ form: false }); this.lpOpen(); }, click: this.lpOpen, key: this.lpKey, blur: e => this.left(e, () => this.close('lp')), hold: e => e.preventDefault(),
+chevDown: e => { e.preventDefault(); if (s.posted) return; if (open) this.close('lp'); else { this.lpOpen(); this.el('lpIn').focus(); } },
+rows: f.map((l, i) => ({ id: 'lp-o' + i, i, head: l.head, why: l.why, group: l.right ? l.g : '', segs: this.segs(l.name, l.words), active: i === a, chosen: l.name === s.led, pick: () => this.lpPick(l.name), over: () => this.move('lp', i) })),
+none: !!t && !f.length, noneHead: this.own() ? 'HDFC Bank 4417 is where this row came from' : 'No ledger matches “' + t + '”', noneSub: this.own() ? 'Choose the ledger on the other side.' : 'Check the spelling, or press Enter to make it.', canNew: !s.loading && !this.exact(), newOn: a === f.length, newClass: 'op' + (a === f.length ? ' hi' : ''), newText: t ? 'New ledger “' + t + '”' : 'New ledger', overNew: () => this.move('lp', f.length), toForm: this.toForm,
+name: s.name, setName: e => this.setState({ name: e.target.value, nameErr: '' }), nameErr: s.nameErr, nameBad: !!s.nameErr, nameClass: 'inp' + (s.nameErr ? ' bad' : ''), back: this.backToList, saveNew: this.saveNew,
+formKey: e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.backToList(); } else if (e.key === 'Enter' && e.target.id === 'nl-name') { e.preventDefault(); this.saveNew(); } },
+hint: s.bad ? 'Choose a ledger before posting this row.' : s.posted ? 'Posted. Undo the posting to change the ledger.' : lg ? lg.g : 'No ledger chosen yet.', hintClass: 'hint' + (s.bad ? ' err' : '') + (show ? ' under' : ''), debit: s.led || 'No ledger yet',
+post: () => { if (s.posted) return this.setState({ posted: false }); if (s.led) return this.setState({ posted: true }); this.setState({ bad: true }); this.hush = true; this.el('lpIn').focus(); this.hush = false; }, postText: s.posted ? 'Undo posting' : 'Post row',
+load: () => { this.el('lpIn').focus(); this.jump.lp = true; this.open('lp', () => ({ loading: true, form: false })); this.later('load', () => { this.jump.lp = true; this.setState({ loading: false }); }, 1400); } };
+}
+/* searchable select */
+vtFound(q = this.state.vq) { const t = q.trim().toLowerCase(), w = t.split(/\s+/).filter(Boolean); return t ? TYPES.filter(n => w.every(x => n.toLowerCase().includes(x))).sort((a, b) => (a.toLowerCase().startsWith(t) ? 0 : 1) - (b.toLowerCase().startsWith(t) ? 0 : 1) || a.localeCompare(b)) : TYPES; }
+vtOpen = () => { if (this.state.pop.vt === 1) return; this.jump.vt = true; this.reveal = 'vt'; this.open('vt', s => ({ vq: '', vMoved: false, act: { ...s.act, vt: Math.max(0, TYPES.indexOf(s.val.vt)) } })); };
+vtPick = n => { this.close('vt', { val: { ...this.state.val, vt: n } }); this.hush = true; const f = this.el('vtIn'); if (f) f.focus(); this.hush = false; };
+vtKey = e => {
+const s = this.state, on = s.pop.vt === 1, f = this.vtFound(), a = s.act.vt, step = { ArrowDown: 1, ArrowUp: -1, PageDown: 6, PageUp: -6 }[e.key];
+if (!on && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey && !e.altKey) this.vtOpen();
+if (step) { e.preventDefault(); if (!on) return this.vtOpen(); if (!s.vMoved) this.setState({ vMoved: true }); this.move('vt', clamp(a + step, 0, Math.max(0, f.length - 1)), true); }
+else if (e.key === 'Enter') { e.preventDefault(); if (!on) this.vtOpen(); else if (f[a]) this.vtPick(f[a]); }
+else if (e.key === 'Tab' && on && !e.shiftKey && (s.vMoved || s.vq.trim()) && f[a]) this.vtPick(f[a]);
+else if (e.key === 'Escape' && on) { e.preventDefault(); e.stopPropagation(); this.close('vt'); }
+};
+vtVals() {
+const s = this.state, open = s.pop.vt === 1, show = !!s.pop.vt, f = show ? this.vtFound() : [], w = s.vq.trim().toLowerCase().split(/\s+/).filter(Boolean), a = s.act.vt;
+return { card: 'spec' + (show ? ' up' : ''), open, show, inRef: this.ref('vtIn'), ref: this.ref('vtList'), pop: 'pop pv' + (s.pop.vt === 2 ? ' shut' : ''), chev: 'chev' + (open ? ' turn' : ''), value: open ? s.vq : s.val.vt, ph: s.val.vt, actId: open && f[a] ? 'vt-o' + a : undefined,
+input: e => { const raw = e.target.value, q = !open && raw.startsWith(s.val.vt) ? raw.slice(s.val.vt.length) : raw; this.jump.vt = true; this.reveal = 'vt'; this.open('vt', st => ({ vq: q, act: { ...st.act, vt: q.trim() ? 0 : Math.max(0, TYPES.indexOf(st.val.vt)) } })); },
+focus: () => { if (!this.hush) this.vtOpen(); }, show1: this.vtOpen, key: this.vtKey, blur: e => this.left(e, () => this.close('vt')), hold: e => e.preventDefault(),
+chevDown: e => { e.preventDefault(); if (open) this.close('vt'); else { this.vtOpen(); this.el('vtIn').focus(); } },
+opts: f.map((n, i) => ({ i, id: 'vt-o' + i, on: n === s.val.vt, segs: this.segs(n, w.length ? w : null), pick: () => this.vtPick(n), over: () => this.move('vt', i) })),
+none: show && !f.length, noneText: 'No voucher type matches “' + s.vq.trim() + '”', hint: open && w.length ? f.length + ' of ' + TYPES.length + ' types' : TYPES.length + ' types' };
+}
+/* short select, used inside the new ledger form */
+selVals(k, list) {
+const s = this.state, open = s.pop[k] === 1, a = s.act[k], cur = list.indexOf(s.val[k]);
+const show = i => { this.jump[k] = true; this.open(k, st => ({ act: { ...st.act, [k]: i } })); }, pick = i => this.close(k, { val: { ...this.state.val, [k]: list[i] } });
+const letter = c => { const now = Date.now(), t = (now - (this.lt || 0) < 700 ? this.buf : '') + c.toLowerCase(); this.lt = now; const same = [...t].every(x => x === t[0]), q = same ? t[0] : t; this.buf = t; const from = open ? a : cur, start = same ? from + 1 : from; for (let j = 0; j < list.length; j++) { const i = (start + j + list.length) % list.length; if (list[i].toLowerCase().startsWith(q)) return i; } return -1; };
+return { card: 'spec' + (s.pop[k] ? ' up' : ''), open, show: !!s.pop[k], label: s.val[k], btn: 'selb' + (open ? ' turn' : ''), pop: 'pop pv' + (s.pop[k] === 2 ? ' shut' : ''), ref: this.ref(k + 'List'), actId: open ? k + '-o' + a : undefined, hold: e => e.preventDefault(),
+toggle: () => open ? this.close(k) : show(cur), blur: e => this.left(e, () => this.close(k)),
+opts: list.map((name, i) => ({ name, i, id: k + '-o' + i, on: i === cur, pick: () => pick(i), over: () => this.move(k, i) })),
+key: e => {
+const go = { ArrowDown: a + 1, ArrowUp: a - 1, Home: 0, End: list.length - 1 }[e.key];
+if (go !== undefined) { e.preventDefault(); if (open) this.move(k, clamp(go, 0, list.length - 1), true); else show(e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : cur); }
+else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (open) pick(a); else show(cur); }
+else if (e.key === 'Tab') { if (open) pick(a); }
+else if (e.key === 'Escape') { if (open) { e.preventDefault(); e.stopPropagation(); this.close(k); } }
+else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { const i = letter(e.key); if (i >= 0) { if (open) this.move(k, i, true); else show(i); } }
+} };
+}
+/* filter with chips: note places, change, then slide the rest from where they were */
+note() { const box = this.el('chips'); this.was = {}; box.querySelectorAll('.chip.on').forEach(c => { const r = c.getBoundingClientRect(); this.was[c.dataset.c] = [r.left, r.top]; }); }
+slide() {
+if (!this.was) return; const was = this.was, box = this.el('chips'); this.was = null; this.run = this.run || {};
+box.querySelectorAll('.chip').forEach(c => { const id = c.dataset.c; if (this.run[id]) { this.run[id].cancel(); this.run[id] = null; } if (!c.classList.contains('on') || !was[id] || this.calm()) return; const b = box.getBoundingClientRect(), x = was[id][0] - b.left - c.offsetLeft, y = was[id][1] - b.top - c.offsetTop; if (Math.abs(y) > 4) this.run[id] = c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }); else if (Math.abs(x) > .5) this.run[id] = c.animate([{ transform: 'translate(' + x + 'px,' + y + 'px)' }, { transform: 'none' }], { duration: 220, easing: EASE }); });
+}
+setStage(ids) {
+this.note(); const box = this.el('chips'), b = box.getBoundingClientRect(), next = {}, any = ids.length > 0;
+[...STAGES.map(x => x[0]), 'clear'].forEach(id => { const st = this.state.stage[id] || (id === 'clear' && this.chosen().length ? 'on' : ''), on = id === 'clear' ? any : ids.includes(id), c = box.querySelector('[data-c="' + id + '"]');
+if (on) { next[id] = 'on'; clearTimeout(this.T['c' + id]); c.style.left = c.style.top = ''; }
+else if (st === 'on' && !this.was[id]) next[id] = '';
+else if (st === 'on') { next[id] = 'out'; const w = this.was[id]; if (w) { c.style.left = w[0] - b.left + 'px'; c.style.top = w[1] - b.top + 'px'; } delete this.was[id]; this.later('c' + id, () => this.setState(s => ({ stage: { ...s.stage, [id]: '' } })), 140); }
+else next[id] = st; });
+this.setState({ stage: next });
+}
+chosen() { return STAGES.map(x => x[0]).filter(id => this.state.stage[id] === 'on'); }
+mfVals() {
+const s = this.state, w = s.mq.trim().toLowerCase().split(/\s+/).filter(Boolean), f = STAGES.filter(x => w.every(q => x[1].toLowerCase().includes(q))), open = s.pop.mf === 1, a = s.act.mf, on = this.chosen(), n = on.length, rows = STAGES.filter(x => on.includes(x[0])).reduce((t, x) => t + x[2], 0);
+const flip = id => this.setStage(on.includes(id) ? on.filter(x => x !== id) : [...on, id]), show = () => { this.jump.mf = true; this.want = 'mf-in'; this.reveal = 'mf'; this.open('mf', st => ({ mq: '', act: { ...st.act, mf: 0 } })); }, home = () => { this.close('mf'); this.el('mfBtn').focus(); };
+return { card: 'spec' + (s.pop.mf ? ' up' : ''), open, show: !!s.pop.mf, n: n || '', aria: 'Stage, ' + (n ? n + ' chosen' : 'none chosen'), pop: 'pop pv' + (s.pop.mf === 2 ? ' shut' : ''), btnRef: this.ref('mfBtn'), ref: this.ref('mfList'), chipRef: this.ref('chips'), actId: f[a] ? 'mf-o' + a : undefined, inRef: this.ref('mfIn'), q: s.mq, hold: e => e.preventDefault(), none: !f.length, noneText: 'No stage matches “' + s.mq.trim() + '”', input: e => { const mq = e.target.value; this.jump.mf = true; this.reveal = 'mf'; this.setState(st => ({ mq, act: { ...st.act, mf: 0 } })); },
+toggle: () => open ? home() : show(), btnKey: e => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); show(); } }, blur: e => this.left(e, () => this.close('mf')), esc: e => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); home(); } }, done: home,
+opts: f.map(([id, name, c], i) => ({ id: 'mf-o' + i, i, segs: this.segs(name, w.length ? w : null), n: c, on: on.includes(id), cb: 'cb' + (on.includes(id) ? ' on' : ''), pick: () => flip(id), over: () => this.move('mf', i) })),
+key: e => { const go = { ArrowDown: a + 1, ArrowUp: a - 1, PageDown: a + 6, PageUp: a - 6 }[e.key]; if (go !== undefined) { e.preventDefault(); this.move('mf', clamp(go, 0, Math.max(0, f.length - 1)), true); } else if (e.key === 'Enter' || e.key === ' ' && !s.mq) { e.preventDefault(); if (f[a]) flip(f[a][0]); } },
+clear: () => { this.setStage([]); this.el('mfIn').focus(); }, clear2: () => { this.setStage([]); this.el('mfBtn').focus(); },
+chips: STAGES.map(([id, name]) => ({ id, name, aria: 'Remove ' + name, cls: 'chip ' + (on.indexOf(id) > 3 ? '' : s.stage[id] || ''), remove: () => { const i = on.indexOf(id), next = i < 3 && on[i + 1] || on[i - 1]; this.setStage(on.filter(x => x !== id)); const f = next ? this.el('chips').querySelector('[data-c="' + next + '"] button') : this.el('mfBtn'); f.focus(); } })), moreCls: 'chip txt' + (n > 4 ? ' on' : ''), more: n > 4 ? n - 4 + ' more' : '', showAll: show, clearCls: 'chip txt ' + (s.stage.clear === undefined ? (n ? 'on' : '') : s.stage.clear),
+hint: n ? 'Showing ' + cnt(rows) + ' of ' + cnt(ALLROWS) + ' rows' : 'Showing all ' + cnt(ALLROWS) + ' rows' };
+}
+cbVals() {
+const t = this.state.ticks, all = t.length === 5, sum = t.reduce((x, i) => x + BANKROWS[i][1], 0);
+return { allRef: this.ref('all'), all, flipAll: () => this.setState({ ticks: all ? [] : [0, 1, 2, 3, 4] }), sum: t.length ? t.length + ' chosen, ' + inr(sum) : 'None chosen',
+rows: BANKROWS.map(([name, amt], i) => ({ name, amt: inr(amt), off: i === 5, on: t.includes(i), cls: 'pick' + (i === 5 ? ' off' : t.includes(i) ? ' sel' : ''), flip: e => { const on = !t.includes(i), from = e.nativeEvent.shiftKey && this.lastTick !== undefined ? this.lastTick : i, set = new Set(t); for (let j = Math.min(from, i); j <= Math.max(from, i); j++) on ? set.add(j) : set.delete(j); this.lastTick = i; this.setState({ ticks: [...set].sort() }); } })) };
+}
+setSw(i, x) { this.setState(s => ({ sw: s.sw.map((w, j) => j === i ? { ...w, ...x } : w) })); }
+saveSw(i, on) {
+if (this.state.sw[i].st === 'wait' || this.state.sw[i].st === 'busy') return; this.setSw(i, { on, st: 'wait' });
+const ok = () => { this.setSw(i, { st: 'saved' }); this.later('sw' + i, () => this.setSw(i, { st: '' }), 1600); };
+if (i === 2) return this.later('sw' + i, ok, 100);
+this.later('sw' + i, () => { this.setSw(i, { st: 'busy' }); this.later('sw' + i, () => { if (i === 1) return this.setSw(i, { on: !on, st: 'fail' }); ok(); }, 950); }, 150);
+}
+swDown(i, e) {
+const w = this.state.sw[i]; if (e.button || w.st === 'wait' || w.st === 'busy') return; const x0 = e.clientX, base = w.on ? 16 : 0; let at = base, moved = false;
+const mv = ev => { const dx = ev.clientX - x0; if (Math.abs(dx) > 3) moved = true; if (moved) { at = clamp(base + dx, 0, 16); this.setSw(i, { drag: at }); } }, off = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); this.dropDrag = null; }, stop = () => { off(); this.setSw(i, { drag: null }); },
+up = () => { stop(); if (!moved) return; this.skip = true; this.later('skip', () => { this.skip = false; }, 0); if (at > 8 !== w.on) this.saveSw(i, at > 8); };
+window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop); this.dropDrag = off;
+}
+swVals() {
+const T = [['Remind clients about papers', 'Sends an SMS on the 5th.'], ['Fetch GSTR-2B every month', 'Runs on the 15th.'], ['Compact table rows', 'Saves too fast to need a spinner.'], ['Two step sign in', 'Your firm keeps this on.']];
+return this.state.sw.map((w, i) => { const at = w.drag != null ? w.drag : w.on ? 16 : 0, busy = w.st === 'wait' || w.st === 'busy'; return { id: 'sw' + i, name: T[i][0], on: w.on, off: i === 3, busy, spin: w.st === 'busy', x: 'translateX(' + at + 'px)', cls: 'sw' + (at > 8 ? ' on' : '') + (w.drag != null ? ' drag' : ''),
+msg: w.st === 'busy' ? 'Saving' : w.st === 'saved' ? 'Saved' : w.st === 'fail' ? 'Could not save.' : T[i][1], msgCls: 'sm13 ' + (w.st === 'fail' ? 'err' : 'mut'), click: () => { if (!this.skip) this.saveSw(i, !w.on); }, down: e => this.swDown(i, e) }; });
+}
+/* one of a few: arrow keys move and choose */
+segVals(names, cur, set, offs = []) {
+return { pill: { width: 'calc((100% - 6px) / ' + names.length + ')', transform: 'translateX(' + cur * 100 + '%)' }, opts: names.map((name, i) => ({ name, on: i === cur, tab: i === cur ? 0 : -1, off: !!offs[i], pick: () => set(i) })),
+key: e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); let i = cur; do i = (i + d + names.length) % names.length; while (offs[i]); set(i); e.currentTarget.querySelectorAll('[role=radio]')[i].focus(); } };
+}
+renderVals() {
+const s = this.state, th = this.segVals(['Light', 'Dark'], s.dark ? 1 : 0, i => theme(() => this.setState({ dark: i === 1 }))), pd = this.segVals(['Month', 'Quarter', 'Year'], s.period, period => this.setState({ period })), pr = this.segVals(['Paid', 'Received'], s.side, side => this.setState({ side }));
+th.opts[0].sun = true; th.opts[1].moon = true; pd.out = ['1 Nov to 30 Nov 2026', '1 Oct to 31 Dec 2026', '1 Apr 2026 to 31 Mar 2027'][s.period];
+const pair = ['Kaveri Agencies', 'HDFC Bank 4417']; pr.dr = pair[s.side]; pr.cr = pair[1 - s.side];
+const fc = this.segVals(FC.map(x => x[1]), FC.findIndex(x => x[0] === s.fc), i => this.setState({ fc: FC[i][0] }), FC.map(x => !x[2])); fc.opts.forEach((o, i) => { o.n = FC[i][2]; }); fc.ref = this.ref('fc');
+fc.rows = FEW.filter(r => s.fc === 'wait' ? r[2] !== 'posted' : r[2] === s.fc).slice(0, 4).map(([d, p, st, a]) => ({ d, p, s: STAGE[st][0], tag: STAGE[st][1], a }));
+return { root: 'k' + (s.dark ? ' dark' : ''), themeLabel: s.dark ? 'Show light' : 'Show dark', flip: () => theme(() => this.setState({ dark: !s.dark })), yes: true, lp: this.lpVals(), vt: this.vtVals(), grp: this.selVals('grp', GROUPS), mf: this.mfVals(), cb: this.cbVals(), sw: this.swVals(), th, pd, pr, fc,
+rb: { kinds: ['Regular', 'Composition', 'Not registered'].map(name => ({ name, on: s.kind === name, pick: () => this.setState({ kind: name }) })), cards: [['After I check them', 'Every row waits in Review for you.'], ['When the ledger is certain', 'Rows seen before are posted. The rest wait.'], ['As soon as they are read', 'Off. Only a senior CA can choose this.']].map(([name, what], i) => ({ name, what, off: i === 2, on: s.how === i, cls: i === 2 ? 'off' : s.how === i ? 'sel' : '', pick: () => this.setState({ how: i }) })) } };
+}
+}
+</script>
+</body>
+</html>
